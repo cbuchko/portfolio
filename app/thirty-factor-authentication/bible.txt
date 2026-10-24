@@ -8,3 +8,6 @@ Audit character stuff liek Quotes
 I also saw two people crash out because they just were barely too slow to submit the App Code - Might still be too hard! 
 They were to slow to click the submit button which is an interesting observation
 Maybe there even needs to be a buffer so they are forced to clearly miss it
+
+BIRD CALLS: Is there opportunity to cook on the visuals? Maybe we have real birds flying around, maybe its more fleshed out?
+Maybe it's like Pokemon Snap and you have to take a picture of a bird LOL

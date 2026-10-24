@@ -120,6 +120,10 @@ export const LegalNameContent = ({
           Forgot your name?
         </button>
       )}
+      {/* Warms the lazy Post-It font (next level) so the notes don't flash a fallback face. */}
+      <span aria-hidden className="liebe-heide absolute opacity-0 pointer-events-none select-none">
+        Aa
+      </span>
     </>
   )
 }

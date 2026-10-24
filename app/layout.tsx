@@ -55,10 +55,13 @@ const horoscopeBody = Crimson_Pro({
   variable: '--horoscope-body',
 })
 
+// Post-It notes only. Not preloaded: the color font is large.
 const liebeHeide = localFont({
-  src: '../public/fonts/liebe-heide/liebeheide-color.otf',
+  src: '../public/fonts/liebe-heide/liebeheide-color.woff2',
   variable: '--liebe-heide',
   weight: '400',
+  display: 'swap',
+  preload: false,
 })
 
 export const metadata: Metadata = {
