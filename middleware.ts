@@ -43,5 +43,10 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image).*)'],
+  // The image optimizer refetches public files with no Host header. If this
+  // matcher runs on those paths, that internal response comes back empty and
+  // next/image reports "received null".
+  matcher: [
+    '/((?!_next/static|_next/image|.*\\.(?:png|PNG|jpe?g|JPE?G|gif|webp|WEBP|avif|AVIF|ico|svg|mp3|mp4|wav|m4a|pdf|jfif|woff2|otf|ttf)$).*)',
+  ],
 }
