@@ -15,6 +15,7 @@ export type GameSite = {
  */
 export const GAMES: GameSite[] = [
   { path: '/idle_game' },
+  { path: '/group-chat-wrapped' },
   {
     path: '/thirty-factor-authentication',
     host: 'thirtyfactorauthentication.com',

@@ -88,4 +88,10 @@ export const WebsiteProjects: ProjectProps[] = [
     body: 'An idle game where you incrementally build a website from scratch. Watch chaos ensue as your creation grows!',
     link: '/idle_game',
   },
+  {
+    img: '/group-chat-wrapped/cover.png',
+    body: 'Group Chat Wrapped. Drop in an iMessage export and get a local, shareable recap of the lore. Nothing leaves your machine.',
+    link: '/group-chat-wrapped',
+    allowMobileNavigation: true,
+  },
 ]
