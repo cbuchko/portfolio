@@ -3,7 +3,7 @@ import { CoverCandidate, FeaturedPhoto } from './types'
 
 const NEARBY_MS = 2 * 60 * 1000
 const BURST_MS = 20 * 60 * 1000
-const COVER_CANDIDATE_LIMIT = 48
+const COVER_CANDIDATE_LIMIT = 80
 
 const CAPTION_PATTERNS: Array<{ re: RegExp; score: number }> = [
   { re: /\b(photo|pic|picture|selfie|shot)\s+of\s+us\b/i, score: 10 },
@@ -45,19 +45,14 @@ export const groupFitScore = (count: number, participantCount: number) => {
   }
 
   if (count === 1) return 0.08
-
-  const ideal = Math.max(2, groupSize * 0.6)
-  if (count >= ideal) {
-    const t = (count - ideal) / Math.max(0.001, groupSize - ideal)
-    return 1 - t * 0.12
-  }
-
-  return 0.28 + 0.72 * ((count - 1) / Math.max(1, ideal - 1))
+  if (count >= groupSize) return 1
+  return 0.12 + 0.88 * (count / groupSize)
 }
 
 export const visiblePeopleCount = (faceCount: number, personCount: number, participantCount: number) => {
-  if (faceCount >= 3) return faceCount
-  return Math.max(faceCount, Math.min(personCount, participantCount))
+  if (faceCount >= 2) return Math.max(faceCount, Math.min(personCount, faceCount + 1))
+  if (personCount >= 3 && faceCount >= 1) return Math.min(personCount, participantCount)
+  return Math.max(faceCount, Math.min(personCount, 2))
 }
 
 export const crowdPeopleCount = (faceCount: number, personCount: number) =>
@@ -79,7 +74,7 @@ const nearbyText = (messages: ChatMessage[], index: number) => {
   return parts.join(' ')
 }
 
-const candidateRank = (candidate: CoverCandidate) =>
+export const candidateRank = (candidate: CoverCandidate) =>
   candidate.captionScore * 8 +
   candidate.reactionCount * 3 +
   candidate.replyCount * 2 +
@@ -145,13 +140,29 @@ export const pickCoverCandidates = (
     })
   }
 
-  ranked.filter((candidate) => candidate.captionScore > 0).slice(0, 12).forEach(add)
-  ranked.filter((candidate) => candidate.cameraScore >= 3).slice(0, 28).forEach(add)
-  ranked.slice(0, 16).forEach(add)
+  ranked.filter((candidate) => candidate.captionScore > 0).slice(0, 16).forEach(add)
+  ranked.filter((candidate) => candidate.cameraScore >= 3).slice(0, 36).forEach(add)
+  ranked.slice(0, 24).forEach(add)
   ranked
     .filter((candidate) => candidate.reactionCount >= 2)
-    .slice(0, 10)
+    .slice(0, 36)
     .forEach(add)
+  ranked
+    .filter((candidate) => candidate.reactionCount >= 1)
+    .slice(0, 16)
+    .forEach(add)
+
+  const timedCamera = timed
+    .filter((item) => item.timestampMs)
+    .sort((a, b) => a.timestampMs - b.timestampMs)
+  const spreadStep = Math.max(1, Math.floor(timedCamera.length / 18))
+  const spreadPaths = new Set<string>()
+  for (let index = 0; index < timedCamera.length; index += spreadStep) {
+    const match = scored.find((candidate) => candidate.path === timedCamera[index].photo.path)
+    if (!match) continue
+    spreadPaths.add(match.path)
+    add(match)
+  }
 
   const bySender = new Map<string, typeof scored>()
   scored.forEach((candidate) => {
@@ -166,9 +177,12 @@ export const pickCoverCandidates = (
       .forEach(add)
   })
 
-  return [...picked.values()]
-    .sort((a, b) => candidateRank(b) - candidateRank(a))
-    .slice(0, COVER_CANDIDATE_LIMIT)
+  const rankedPicked = [...picked.values()].sort((a, b) => candidateRank(b) - candidateRank(a))
+  const top = rankedPicked.slice(0, COVER_CANDIDATE_LIMIT - 16)
+  const extras = rankedPicked.filter(
+    (candidate) => spreadPaths.has(candidate.path) && !top.some((item) => item.path === candidate.path)
+  )
+  return [...top, ...extras].slice(0, COVER_CANDIDATE_LIMIT)
 }
 
 export const fallbackCoverPath = (

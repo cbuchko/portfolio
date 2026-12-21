@@ -1,4 +1,5 @@
 import { formatHour, formatShortDate, percent } from '../stats/helpers'
+import { reactionGlyph } from '../stats/reactions'
 import { WrappedStats } from '../stats/types'
 
 export type SectionKind =
@@ -12,10 +13,10 @@ export type SectionKind =
   | 'emojis'
   | 'reactions'
   | 'most-reacted'
-  | 'reply-chain'
   | 'phrase'
   | 'games'
   | 'shares'
+  | 'memes'
   | 'superlatives'
   | 'you'
   | 'share'
@@ -34,7 +35,6 @@ const SOURCE_LABEL: Record<string, string> = {
   tiktok: 'TikTok',
   youtube: 'YouTube',
   reddit: 'Reddit',
-  gif: 'GIFs',
 }
 
 export const sourceLabel = (source: string) => SOURCE_LABEL[source] ?? source
@@ -53,14 +53,14 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
     kind: 'intro',
     kicker: 'Group Chat Wrapped',
     title: chatTitle,
-    body: `${stats.participantCount} people · ${dateRange}`,
+    body: dateRange,
   })
 
   sections.push({
     id: 'totals',
     kind: 'totals',
     kicker: 'Totals',
-    title: `${stats.messageCount.toLocaleString()} messages`,
+    title: 'The totals',
     body: dateRange,
   })
 
@@ -70,7 +70,6 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       kind: 'heatmap',
       kicker: 'Activity',
       title: 'Every day in the chat',
-      body: 'Darker squares are quieter days. Brighter squares are the days that popped off.',
     })
   }
 
@@ -79,7 +78,7 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       id: 'leaderboard',
       kind: 'leaderboard',
       kicker: 'The cast',
-      title: topTalker.name,
+      title: `${topTalker.name} was the MVP`,
       body: `${topTalker.count.toLocaleString()} messages · ${percent(topTalker.count, socialTotal)}% of the chat`,
     })
   }
@@ -90,7 +89,7 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       kind: 'photos',
       kicker: 'Photos',
       title: 'Photos',
-      body: `${stats.photoCount.toLocaleString()} photos`,
+      body: `${stats.photoCount.toLocaleString()} ${stats.photoCount === 1 ? 'photo' : 'photos'}`,
     })
   }
 
@@ -100,7 +99,7 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       kind: 'hours',
       kicker: 'Peak hour',
       title: formatHour(stats.peakHour.hour),
-      body: `${stats.peakHour.count.toLocaleString()} messages`,
+      body: `${stats.peakHour.count.toLocaleString()} ${stats.peakHour.count === 1 ? 'message' : 'messages'} at the peak`,
     })
   }
 
@@ -109,8 +108,8 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       id: 'busiest-day',
       kind: 'busiest-day',
       kicker: 'Busiest days',
-      title: stats.busiestDays[0].label,
-      body: `${stats.busiestDays[0].count.toLocaleString()} messages`,
+      title: 'Biggest day',
+      body: `${stats.busiestDays[0].label} · ${stats.busiestDays[0].count.toLocaleString()} messages`,
     })
   }
 
@@ -118,9 +117,9 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
     sections.push({
       id: 'emojis',
       kind: 'emojis',
-      kicker: 'Top emoji',
-      title: stats.topEmojiStory.emoji,
-      body: `${stats.topEmojiStory.count.toLocaleString()} ${stats.topEmojiStory.count === 1 ? 'time' : 'times'}`,
+      kicker: 'Favourite emoji',
+      title: 'Favourite emoji',
+      body: 'Each person and the emoji they used most',
     })
   }
 
@@ -129,8 +128,8 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       id: 'reactions',
       kind: 'reactions',
       kicker: 'Reactions',
-      title: stats.topReactions[0].label,
-      body: `${stats.topReactions[0].count.toLocaleString()} ${stats.topReactions[0].count === 1 ? 'time' : 'times'}`,
+      title: 'Reactions',
+      body: `${reactionGlyph(stats.topReactions[0].label)} · ${stats.topReactions[0].count.toLocaleString()} ${stats.topReactions[0].count === 1 ? 'time' : 'times'}`,
     })
   }
 
@@ -141,16 +140,6 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       kicker: 'Most reacted',
       title: 'Most reacted',
       body: `Top ${stats.mostReacted.length}`,
-    })
-  }
-
-  if (stats.biggestReplyChain) {
-    sections.push({
-      id: 'reply-chain',
-      kind: 'reply-chain',
-      kicker: 'Reply chain',
-      title: `${stats.biggestReplyChain.size} messages`,
-      body: `${stats.biggestReplyChain.rootSender} started it`,
     })
   }
 
@@ -169,7 +158,7 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       kind: 'games',
       kicker: 'Games',
       title: 'Games',
-      body: `${stats.gameStats.playCount.toLocaleString()} shares`,
+      body: `${stats.gameStats.playCount.toLocaleString()} ${stats.gameStats.playCount === 1 ? 'play' : 'plays'}`,
     })
   }
 
@@ -179,7 +168,17 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       kind: 'shares',
       kicker: 'Shared links',
       title: 'Shared from other apps',
-      body: `${stats.shareStats.shareCount.toLocaleString()} shares`,
+      body: `${stats.shareStats.shareCount.toLocaleString()} ${stats.shareStats.shareCount === 1 ? 'share' : 'shares'}`,
+    })
+  }
+
+  if (stats.memeHits?.length) {
+    sections.push({
+      id: 'memes',
+      kind: 'memes',
+      kicker: 'GIFs and memes',
+      title: 'GIFs and memes',
+      body: `${stats.memeHits.length.toLocaleString()} from the chat`,
     })
   }
 
@@ -198,7 +197,6 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
       kind: 'you',
       kicker: 'You',
       title: stats.user.name,
-      body: `#${stats.user.rank} · ${stats.user.messageCount.toLocaleString()} ${stats.user.messageCount === 1 ? 'message' : 'messages'}`,
     })
   }
 
@@ -207,7 +205,7 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
     kind: 'share',
     kicker: 'Share',
     title: 'Share cards',
-    body: 'Three dense cards for the group chat.',
+    body: 'Save a card for the chat.',
   })
 
   return sections

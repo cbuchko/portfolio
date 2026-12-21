@@ -1,14 +1,17 @@
 'use client'
 
-import { MutableRefObject, useMemo, useState } from 'react'
+import { MutableRefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatHour, percent } from '../stats/helpers'
-import { reactionGlyph } from '../stats/reactions'
-import { ChatSnippet, FeaturedPhoto, PersonCount, ReactedMessage, ShareHit, WrappedStats } from '../stats/types'
+import { ChatSnippet, FeaturedPhoto, MemeHit, PersonCount, ReactedMessage, ShareHit, WrappedStats } from '../stats/types'
 import { buildSections, sourceLabel, StorySection } from '../story/slides'
 import { ActivityHeatmap } from './ActivityHeatmap'
 import { Carousel } from './Carousel'
+import { FilterControl } from './FilterControl'
 import { MessageBubble } from './MessageBubble'
-import { MessageRun, MessageThread } from './MessageThread'
+import { PersonEmojiBoard } from './PersonEmojiBoard'
+import { PhraseField } from './PhraseField'
+import { MessageScatter } from './MessageScatter'
+import { MessageThread } from './MessageThread'
 import { ReactionCloud } from './ReactionCloud'
 import { ShareCard } from './ShareCard'
 import { SHARE_POSTERS, SharePoster, SharePosterKind } from './SharePoster'
@@ -25,13 +28,35 @@ type RecapPageProps = {
   onSavePoster: (kind: SharePosterKind) => void
   onSaveAll: () => void
   onReset: () => void
+  onProgress?: (label: string) => void
 }
 
 type BoardMode = 'messages' | 'photos' | 'reactions'
 
-const THREAD_GAP_MS = 2 * 60 * 1000
-const ALL_SHARE_LIMIT = 8
-const ALL_SHARE_PER_SOURCE = 2
+const ALL_SHARE_LIMIT = 24
+const ALL_SHARE_PER_SOURCE = 6
+
+const reactionTotal = (item: {
+  reactions?: string[] | { value: string }[]
+  reactionCount?: number
+}) => item.reactionCount ?? item.reactions?.length ?? 0
+
+const byEngagement = <
+  T extends {
+    reactions?: string[] | { value: string }[]
+    reactionCount?: number
+    replyCount?: number
+    timestampMs?: number
+  },
+>(
+  items: T[]
+) =>
+  [...items].sort(
+    (a, b) =>
+      reactionTotal(b) - reactionTotal(a) ||
+      (b.replyCount ?? 0) - (a.replyCount ?? 0) ||
+      (a.timestampMs ?? 0) - (b.timestampMs ?? 0)
+  )
 
 const reactedToSnippet = (message: ReactedMessage): ChatSnippet => ({
   id: message.id,
@@ -48,20 +73,6 @@ const reactedToSnippet = (message: ReactedMessage): ChatSnippet => ({
   replyToId: message.replyToId,
   context: message.context,
 })
-
-const groupRuns = (messages: ChatSnippet[]) => {
-  const groups: ChatSnippet[][] = []
-  messages.forEach((message) => {
-    const current = groups[groups.length - 1]
-    const previous = current?.[current.length - 1]
-    if (previous && message.timestampMs - previous.timestampMs <= THREAD_GAP_MS) {
-      current.push(message)
-      return
-    }
-    groups.push([message])
-  })
-  return groups
-}
 
 const mixShares = (items: ShareHit[]) => {
   const counts = new Map<string, number>()
@@ -107,21 +118,35 @@ const RankList = ({ rows, total }: { rows: PersonCount[]; total: number }) => {
   )
 }
 
+const shortDayLabel = (isoDate: string, fallback: string) => {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  if (!year || !month || !day) return fallback
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
 const BubbleList = ({
   messages,
   photoUrls,
   photosExpected,
   compact,
   label,
+  resetKey,
+  preserveOrder,
 }: {
   messages: ChatSnippet[]
   photoUrls: Record<string, string>
   photosExpected?: boolean
   compact?: boolean
   label: string
+  resetKey?: string | number
+  preserveOrder?: boolean
 }) => (
-  <Carousel label={label} compact={compact}>
-    {messages.map((message) => (
+  <Carousel label={label} compact={compact} resetKey={resetKey} variant="pack">
+    {(preserveOrder ? messages : byEngagement(messages)).map((message) => (
       <MessageThread
         key={message.id}
         message={message}
@@ -137,13 +162,16 @@ const PhotoCarousel = ({
   photoUrls,
   photosExpected,
   compact,
+  resetKey,
 }: {
   photos: FeaturedPhoto[]
   photoUrls: Record<string, string>
   photosExpected?: boolean
   compact?: boolean
+  resetKey?: string | number
 }) => {
-  const visible = photosExpected ? photos : photos.filter((photo) => photoUrls[photo.path])
+  const loaded = photos.filter((photo) => photoUrls[photo.path])
+  const visible = loaded.length || !photosExpected ? loaded : photos
   if (!visible.length && !photosExpected) {
     return (
       <div className="gcw-empty">
@@ -161,8 +189,8 @@ const PhotoCarousel = ({
     )
   }
   return (
-    <Carousel label="photos" compact={compact}>
-      {visible.map((photo) => (
+    <Carousel label="photos" compact={compact} resetKey={resetKey}>
+      {byEngagement(visible).map((photo) => (
         <figure
           key={photo.path}
           className={`gcw-photo-plain ${photo.reactions?.length ? 'has-tapbacks' : ''}`}
@@ -181,9 +209,65 @@ const PhotoCarousel = ({
   )
 }
 
+const MemeCarousel = ({
+  items,
+  photoUrls,
+  photosExpected,
+  compact,
+}: {
+  items: MemeHit[]
+  photoUrls: Record<string, string>
+  photosExpected?: boolean
+  compact?: boolean
+}) => {
+  const loaded = items.filter((item) => photoUrls[item.path])
+  const visible = loaded.length || !photosExpected ? loaded : items
+  if (!visible.length && !photosExpected) {
+    return (
+      <div className="gcw-empty">
+        <strong>GIFs and memes need the attachments folder</strong>
+        <p>Add the attachments folder to show GIFs, screenshots, and meme images from the chat.</p>
+      </div>
+    )
+  }
+  if (!visible.length) {
+    return (
+      <div className="gcw-empty">
+        <strong>GIFs and memes are still loading</strong>
+        <p>They show up once this recap opens.</p>
+      </div>
+    )
+  }
+  return (
+    <Carousel label="GIFs and memes" compact={compact}>
+      {visible.map((item) => (
+        <figure
+          key={item.path}
+          className={`gcw-photo-plain ${item.snippet.reactions.length ? 'has-tapbacks' : ''}`}
+        >
+          <TapbackCluster
+            reactions={item.snippet.reactions}
+            details={item.snippet.reactionDetails}
+            sentByMe={item.snippet.sentByMe}
+          />
+          {photoUrls[item.path] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photoUrls[item.path]} alt={`${item.kind === 'gif' ? 'GIF' : 'Meme'} from ${item.snippet.sender}`} />
+          ) : (
+            <div className="gcw-photo-pending" />
+          )}
+          <figcaption>
+            {item.snippet.sender}
+            {item.kind === 'gif' ? ' · GIF' : ''}
+          </figcaption>
+        </figure>
+      ))}
+    </Carousel>
+  )
+}
+
 const SectionHead = ({ section }: { section: StorySection }) => (
   <header className="gcw-section-head">
-    <p className="gcw-kicker">{section.kicker}</p>
     <h2>{section.title}</h2>
     {section.body && <p className="gcw-body">{section.body}</p>}
   </header>
@@ -200,10 +284,16 @@ export function RecapPage({
   onSavePoster,
   onSaveAll,
   onReset,
+  onProgress,
 }: RecapPageProps) {
   const sections = useMemo(() => buildSections(stats, chatTitle), [stats, chatTitle])
+  const pageRef = useRef<HTMLDivElement>(null)
+  const posterStageRef = useRef<HTMLDivElement>(null)
+  const hourBarsRef = useRef<HTMLDivElement>(null)
   const [boardMode, setBoardMode] = useState<BoardMode>('messages')
   const [posterKind, setPosterKind] = useState<SharePosterKind>('numbers')
+  const [posterScale, setPosterScale] = useState(1)
+  const [posterHeight, setPosterHeight] = useState(720)
   const photoPeople = stats.photosByPersonStandouts.length
     ? stats.photosByPersonStandouts
     : stats.photosByPerson.map((row) => ({ name: row.name, photos: stats.featuredPhotoPaths }))
@@ -211,6 +301,10 @@ export function RecapPage({
   const [selectedHour, setSelectedHour] = useState(stats.peakHour?.hour ?? 0)
   const [selectedDay, setSelectedDay] = useState(0)
   const [selectedReaction, setSelectedReaction] = useState(stats.topReactions[0]?.label ?? '')
+  const emojiPeople = stats.emojiByPerson ?? []
+  const firstEmojiPerson = emojiPeople.find((person) => person.emojis[0]) ?? emojiPeople[0]
+  const [selectedEmojiPerson, setSelectedEmojiPerson] = useState(firstEmojiPerson?.name ?? '')
+  const [selectedEmoji, setSelectedEmoji] = useState(firstEmojiPerson?.emojis[0]?.label ?? '')
   const [shareApp, setShareApp] = useState('all')
   const [sharePerson, setSharePerson] = useState('all')
   const socialTotal = stats.socialMessageCount || stats.messageCount
@@ -235,18 +329,120 @@ export function RecapPage({
   const axisHours = [0, 6, 12, 18, 23]
   const hourMessages = stats.hourSamples[selectedHour] ?? stats.peakHour?.sampleMessages ?? []
   const dayStory = stats.busiestDays[selectedDay] ?? stats.busiestDay
-  const reactionExamples = (stats.reactionExamples[selectedReaction] ?? []).map(reactedToSnippet)
+  const reactionExamples = [...(stats.reactionExamples[selectedReaction] ?? [])]
+    .sort((a, b) => {
+      const selectedCount = (message: ReactedMessage) =>
+        message.reactionDetails?.filter((reaction) => reaction.value === selectedReaction).length ??
+        message.reactions.filter((reaction) => reaction === selectedReaction).length
+      return (
+        selectedCount(b) - selectedCount(a) ||
+        b.reactionCount - a.reactionCount ||
+        a.timestampMs - b.timestampMs
+      )
+    })
+    .map(reactedToSnippet)
+  const memeHits = stats.memeHits ?? []
+  const selectedEmojiPersonRow =
+    emojiPeople.find((person) => person.name === selectedEmojiPerson) ?? firstEmojiPerson
+  const selectedEmojiRow =
+    selectedEmojiPersonRow?.emojis.find((emoji) => emoji.label === selectedEmoji) ??
+    selectedEmojiPersonRow?.emojis[0]
+  const emojiExamples =
+    selectedEmojiPersonRow && selectedEmojiRow
+      ? stats.emojiExamplesByPerson?.[selectedEmojiPersonRow.name]?.[selectedEmojiRow.label] ?? []
+      : []
   const filteredShares = (stats.shareStats?.funniest ?? []).filter((item) => {
     const appOk = shareApp === 'all' || item.source === shareApp
     const personOk = sharePerson === 'all' || item.snippet.sender === sharePerson
     return appOk && personOk
   })
-  const shareItems =
-    shareApp === 'all' && sharePerson === 'all' ? mixShares(filteredShares) : filteredShares
+  const shareItems = byEngagement(
+    (shareApp === 'all' && sharePerson === 'all' ? mixShares(filteredShares) : filteredShares).map(
+      (item) => ({
+        ...item,
+        reactions: item.snippet.reactions,
+        replyCount: item.snippet.replyCount,
+        timestampMs: item.snippet.timestampMs,
+      })
+    )
+  )
   const sharePeople = stats.shareStats?.sharers.map((row) => row.name) ?? []
+  const photosVisible = photosExpected
+    ? selectedPhotos.length > 0
+    : selectedPhotos.some((photo) => photoUrls[photo.path])
+
+  useEffect(() => {
+    const root = pageRef.current
+    if (!root) return
+    const nodes = [...root.querySelectorAll<HTMLElement>('.gcw-section')]
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+        if (!visible) return
+        const index = nodes.indexOf(visible.target as HTMLElement)
+        if (index >= 0) onProgress?.(`${index + 1} / ${nodes.length}`)
+      },
+      { root, threshold: 0.55 }
+    )
+    nodes.forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [onProgress, sections])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(event.key)) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      const root = pageRef.current
+      if (!root) return
+      const nodes = [...root.querySelectorAll<HTMLElement>('.gcw-section')]
+      const current = nodes.findIndex((node) => {
+        const top = node.getBoundingClientRect().top
+        const rootTop = root.getBoundingClientRect().top
+        return Math.abs(top - rootTop) < 48
+      })
+      const delta = event.key === 'ArrowDown' || event.key === 'PageDown' ? 1 : -1
+      const next = nodes[Math.max(0, Math.min(nodes.length - 1, (current < 0 ? 0 : current) + delta))]
+      if (!next) return
+      event.preventDefault()
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      next.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    const bars = hourBarsRef.current
+    const selected = bars?.querySelector<HTMLElement>('.gcw-hour.is-peak')
+    if (!bars || !selected) return
+    bars.scrollLeft = selected.offsetLeft - bars.clientWidth / 2 + selected.clientWidth / 2
+  }, [selectedHour, compact])
+
+  useLayoutEffect(() => {
+    const stage = posterStageRef.current
+    if (!stage) return
+    const fit = () => {
+      const poster = stage.querySelector<HTMLElement>('.gcw-poster-wrap.is-active .gcw-poster')
+      if (!poster) return
+      const scale = Math.min(1, stage.clientWidth / poster.offsetWidth, stage.clientHeight / poster.offsetHeight)
+      setPosterScale(Number.isFinite(scale) && scale > 0 ? scale : 1)
+      setPosterHeight(poster.offsetHeight || 720)
+    }
+    fit()
+    const frame = window.requestAnimationFrame(fit)
+    const observer = new ResizeObserver(fit)
+    observer.observe(stage)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [posterKind])
 
   return (
-    <div className="gcw-recap-page">
+    <div className="gcw-recap-page" ref={pageRef}>
       {sections.map((section) => {
         if (section.kind === 'intro') {
           return (
@@ -262,7 +458,6 @@ export function RecapPage({
                   : undefined
               }
             >
-              <p className="gcw-kicker">{section.kicker}</p>
               <h1>{section.title}</h1>
               <p className="gcw-body">{section.body}</p>
               <div className="gcw-intro-pills">
@@ -290,7 +485,14 @@ export function RecapPage({
                   </button>
                 ))}
               </div>
-              <div className="gcw-poster-stage">
+              <div
+                className="gcw-poster-stage"
+                ref={posterStageRef}
+                style={{
+                  ['--gcw-poster-scale' as string]: String(posterScale),
+                  ['--gcw-poster-height' as string]: `${posterHeight}px`,
+                }}
+              >
                 {SHARE_POSTERS.map((poster, index) => (
                   <div
                     key={poster.kind}
@@ -300,12 +502,14 @@ export function RecapPage({
                       posterRefs.current[index] = node
                     }}
                   >
-                    <SharePoster
-                      kind={poster.kind}
-                      stats={stats}
-                      photoUrls={photoUrls}
-                      chatTitle={chatTitle}
-                    />
+                    <div className="gcw-poster-fit">
+                      <SharePoster
+                        kind={poster.kind}
+                        stats={stats}
+                        photoUrls={photoUrls}
+                        chatTitle={chatTitle}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -329,9 +533,50 @@ export function RecapPage({
           )
         }
 
+        const displaySection =
+          section.kind === 'leaderboard' && boardRows[0]
+            ? {
+                ...section,
+                title: `${boardRows[0].name} was the MVP`,
+                body: `${boardRows[0].count.toLocaleString()} ${
+                  boardMode === 'photos' ? 'photos' : boardMode === 'reactions' ? 'reactions' : 'messages'
+                } · ${percent(boardRows[0].count, boardTotal)}% of the chat`,
+              }
+            : section.kind === 'emojis' && selectedEmojiPersonRow && selectedEmojiRow
+              ? {
+                  ...section,
+                  body: `${selectedEmojiPersonRow.name} · ${selectedEmojiRow.label} · ${selectedEmojiRow.count.toLocaleString()} ${
+                    selectedEmojiRow.count === 1 ? 'time' : 'times'
+                  }`,
+                }
+              : section.kind === 'hours'
+                ? {
+                    ...section,
+                    title: formatHour(selectedHour),
+                    body: `${(stats.hours[selectedHour]?.count ?? 0).toLocaleString()} ${
+                      (stats.hours[selectedHour]?.count ?? 0) === 1 ? 'message' : 'messages'
+                    }`,
+                  }
+                : section.kind === 'busiest-day' && dayStory
+                ? {
+                    ...section,
+                    title: 'Biggest day',
+                    body: `${dayStory.count.toLocaleString()} ${
+                      dayStory.count === 1 ? 'message' : 'messages'
+                    }`,
+                  }
+                : section.kind === 'you' && stats.user
+                  ? {
+                      ...section,
+                      body: `#${stats.user.rank} · ${stats.user.messageCount.toLocaleString()} ${
+                        stats.user.messageCount === 1 ? 'message' : 'messages'
+                      } · ${percent(stats.user.messageCount, socialTotal)}% of the chat`,
+                    }
+                  : section
+
         return (
           <section key={section.id} id={section.id} className={`gcw-section gcw-section-${section.kind}`}>
-            <SectionHead section={section} />
+            <SectionHead section={displaySection} />
 
             {section.kind === 'totals' && (
               <div className="gcw-stat-grid gcw-totals-grid">
@@ -362,7 +607,7 @@ export function RecapPage({
               </div>
             )}
 
-            {section.kind === 'heatmap' && <ActivityHeatmap days={stats.dayActivity} />}
+            {section.kind === 'heatmap' && <ActivityHeatmap days={stats.dayActivity} compact={compact} />}
 
             {section.kind === 'leaderboard' && (
               <>
@@ -390,23 +635,25 @@ export function RecapPage({
 
             {section.kind === 'photos' && (
               <>
-                <div className="gcw-toggle" role="tablist" aria-label="Photos by person">
-                  {photoPeople.map((person) => (
-                    <button
-                      key={person.name}
-                      type="button"
-                      className={photoPerson === person.name ? 'is-active' : ''}
-                      onClick={() => setPhotoPerson(person.name)}
-                    >
-                      {person.name}
-                    </button>
-                  ))}
-                </div>
+                {photosVisible && photoPeople.length > 1 && (
+                  <div className="gcw-controls">
+                    <FilterControl
+                      label="Person"
+                      value={photoPerson}
+                      onChange={setPhotoPerson}
+                      options={photoPeople.map((person) => ({
+                        value: person.name,
+                        label: person.name,
+                      }))}
+                    />
+                  </div>
+                )}
                 <PhotoCarousel
                   photos={selectedPhotos}
                   photoUrls={photoUrls}
                   photosExpected={photosExpected}
                   compact={compact}
+                  resetKey={photoPerson}
                 />
               </>
             )}
@@ -414,7 +661,7 @@ export function RecapPage({
             {section.kind === 'hours' && stats.peakHour && (
               <>
                 <div className="gcw-hours">
-                  <div className="gcw-hour-bars">
+                  <div className="gcw-hour-bars" ref={hourBarsRef}>
                     {stats.hours.map((hour) => (
                       <button
                         key={hour.hour}
@@ -438,161 +685,134 @@ export function RecapPage({
                     ))}
                   </div>
                 </div>
-                <p className="gcw-note gcw-filter-note">
-                  {formatHour(selectedHour)} · {(stats.hours[selectedHour]?.count ?? 0).toLocaleString()} messages
-                </p>
-                <BubbleList
+                <MessageScatter
                   messages={hourMessages}
                   photoUrls={photoUrls}
                   photosExpected={photosExpected}
                   compact={compact}
-                  label="hour messages"
+                  resetKey={selectedHour}
                 />
               </>
             )}
 
             {section.kind === 'busiest-day' && dayStory && (
               <>
-                <p className="gcw-note gcw-filter-note">{dayStory.label}</p>
-                <div className="gcw-toggle" role="tablist" aria-label="Busiest days">
-                  {stats.busiestDays.map((day, index) => (
-                    <button
-                      key={day.isoDate}
-                      type="button"
-                      className={selectedDay === index ? 'is-active' : ''}
-                      onClick={() => setSelectedDay(index)}
-                    >
-                      {day.label.replace(/, \d{4}$/, '')}
-                    </button>
-                  ))}
-                </div>
-                <div className="gcw-day-meta">
-                  <span>
-                    {dayStory.count.toLocaleString()} messages
-                  </span>
-                  {dayStory.topTalker && (
-                    <span>
-                      {dayStory.topTalker.name} · {dayStory.topTalker.count.toLocaleString()}
-                    </span>
-                  )}
-                </div>
-                <Carousel label="day threads" compact={compact}>
-                  {groupRuns(dayStory.sampleMessages).map((run) => (
-                    <MessageRun
-                      key={run[0].id}
-                      messages={run}
-                      photoUrls={photoUrls}
-                      photosExpected={photosExpected}
+                {stats.busiestDays.length > 1 && (
+                  <div className="gcw-controls">
+                    <FilterControl
+                      label="Day"
+                      value={String(selectedDay)}
+                      onChange={(value) => setSelectedDay(Number(value))}
+                      options={stats.busiestDays.map((day, index) => ({
+                        value: String(index),
+                        label: shortDayLabel(day.isoDate, day.label),
+                      }))}
                     />
-                  ))}
-                </Carousel>
-              </>
-            )}
-
-            {section.kind === 'emojis' && stats.topEmojiStory && (
-              <>
-                <div className="gcw-emoji-hero">{stats.topEmojiStory.emoji}</div>
-                <div className="gcw-emoji-row">
-                  {stats.topEmojis.slice(1).map((emoji) => (
-                    <div key={emoji.label} className="gcw-emoji">
-                      <span>{emoji.label}</span>
-                      <small>{emoji.count.toLocaleString()}</small>
-                    </div>
-                  ))}
-                </div>
-                <BubbleList
-                  messages={stats.topEmojiStory.examples}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                  label="emoji messages"
-                />
-              </>
-            )}
-
-            {section.kind === 'reactions' && (
-              <>
-                <ReactionCloud
-                  reactions={stats.topReactions.slice(0, 16)}
-                  selected={selectedReaction}
-                  onSelect={setSelectedReaction}
-                />
-                {stats.topReactions.length > 16 && (
-                  <div className="gcw-reaction-more">
-                    {stats.topReactions.slice(16).map((reaction) => (
-                      <button
-                        key={reaction.label}
-                        type="button"
-                        className={`gcw-reaction-chip ${selectedReaction === reaction.label ? 'is-active' : ''}`}
-                        onClick={() => setSelectedReaction(reaction.label)}
-                      >
-                        {reactionGlyph(reaction.label)} · {reaction.count.toLocaleString()}
-                      </button>
-                    ))}
                   </div>
                 )}
-                <BubbleList
-                  messages={reactionExamples}
+                <MessageScatter
+                  messages={dayStory.sampleMessages}
                   photoUrls={photoUrls}
                   photosExpected={photosExpected}
                   compact={compact}
-                  label="reaction examples"
+                  resetKey={dayStory.isoDate}
                 />
               </>
             )}
 
-            {section.kind === 'most-reacted' && (
-              <Carousel label="most reacted messages" compact={compact}>
-                {stats.mostReacted.map((message, index) => (
-                  <div key={message.id} className="gcw-hof-item">
-                    <p className="gcw-hof-rank">
-                      #{index + 1} · {message.reactionCount} reactions
-                    </p>
-                    <MessageThread
-                      message={reactedToSnippet(message)}
+            {section.kind === 'emojis' && emojiPeople.length > 0 && (
+              <div className="gcw-emoji-layout">
+                <PersonEmojiBoard
+                  people={emojiPeople}
+                  selectedPerson={selectedEmojiPersonRow?.name ?? ''}
+                  selectedEmoji={selectedEmojiRow?.label ?? ''}
+                  onSelect={(person, emoji) => {
+                    setSelectedEmojiPerson(person)
+                    setSelectedEmoji(emoji)
+                  }}
+                />
+                <div className="gcw-emoji-examples">
+                  {emojiExamples.length ? (
+                    <BubbleList
+                      messages={emojiExamples}
                       photoUrls={photoUrls}
                       photosExpected={photosExpected}
+                      compact={compact}
+                      label="emoji messages"
+                      resetKey={`${selectedEmojiPersonRow?.name ?? ''}-${selectedEmojiRow?.label ?? ''}`}
                     />
-                  </div>
-                ))}
-              </Carousel>
-            )}
-
-            {section.kind === 'reply-chain' && stats.biggestReplyChain && (
-              <div className="gcw-convo">
-                {stats.biggestReplyChain.messages.map((message, index) => (
-                  <MessageBubble
-                    key={message.id}
-                    message={message}
-                    photoUrls={photoUrls}
-                    photosExpected={photosExpected}
-                    thread={index > 0}
-                  />
-                ))}
+                  ) : (
+                    <div className="gcw-empty">
+                      <strong>No examples for that emoji</strong>
+                      <p>Pick another emoji on the left to see messages.</p>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
-            {section.kind === 'phrase' && (
-              <Carousel label="phrases" compact={compact}>
-                {stats.topPhrases.map((phrase, index) => (
-                  <div key={phrase.label} className="gcw-phrase">
-                    <div className="gcw-phrase-head">
-                      <p className="gcw-phrase-rank">#{index + 1}</p>
-                      <h3>“{phrase.label}”</h3>
-                      <span>{phrase.count.toLocaleString()}×</span>
-                    </div>
-                    {phrase.examples.map((example) => (
-                      <MessageThread
-                        key={example.id}
-                        message={example}
-                        photoUrls={photoUrls}
-                        photosExpected={photosExpected}
-                      />
+            {section.kind === 'reactions' && (
+              <div className="gcw-reactions-layout">
+                <div className="gcw-reactions-cloud-col">
+                  <ReactionCloud
+                    reactions={stats.topReactions}
+                    selected={selectedReaction}
+                    onSelect={setSelectedReaction}
+                  />
+                </div>
+                <div className="gcw-reactions-examples">
+                  <BubbleList
+                    messages={reactionExamples}
+                    photoUrls={photoUrls}
+                    photosExpected={photosExpected}
+                    compact={compact}
+                    label="reaction examples"
+                    resetKey={selectedReaction}
+                    preserveOrder
+                  />
+                </div>
+              </div>
+            )}
+
+            {section.kind === 'most-reacted' && stats.mostReacted[0] && (
+              <div className={`gcw-most-reacted ${stats.mostReacted.length > 1 ? '' : 'is-solo'}`}>
+                <article
+                  className="gcw-hof-item gcw-most-reacted-hero"
+                  aria-label={`#1 · ${stats.mostReacted[0].reactionCount} reactions`}
+                >
+                  <div className="gcw-most-reacted-body">
+                    <MessageBubble
+                      message={reactedToSnippet(stats.mostReacted[0])}
+                      photoUrls={photoUrls}
+                      photosExpected={photosExpected}
+                      result
+                    />
+                  </div>
+                </article>
+                {stats.mostReacted.length > 1 && (
+                  <div className="gcw-most-reacted-rest">
+                    {stats.mostReacted.slice(1, 5).map((message, index) => (
+                      <article
+                        key={message.id}
+                        className="gcw-hof-item"
+                        aria-label={`#${index + 2} · ${message.reactionCount} reactions`}
+                      >
+                        <div className="gcw-most-reacted-body">
+                          <MessageBubble
+                            message={reactedToSnippet(message)}
+                            photoUrls={photoUrls}
+                            photosExpected={photosExpected}
+                            result
+                          />
+                        </div>
+                      </article>
                     ))}
                   </div>
-                ))}
-              </Carousel>
+                )}
+              </div>
             )}
+
+            {section.kind === 'phrase' && <PhraseField phrases={stats.topPhrases} />}
 
             {section.kind === 'games' && stats.gameStats && (
               <div className="gcw-games">
@@ -607,7 +827,7 @@ export function RecapPage({
                   <div className="gcw-game-records">
                     {stats.gameStats.records.map((record) => (
                       <div key={record.game} className="gcw-game-record">
-                        <p className="gcw-kicker">{record.game}</p>
+                        <p className="gcw-game-name">{record.game}</p>
                         {record.best && (
                           <p>
                             Best · {record.best.name} · {record.best.score}
@@ -635,58 +855,35 @@ export function RecapPage({
 
             {section.kind === 'shares' && stats.shareStats && (
               <div className="gcw-shares">
-                <div className="gcw-toggle" role="tablist" aria-label="Share apps">
-                  <button
-                    type="button"
-                    className={shareApp === 'all' ? 'is-active' : ''}
-                    onClick={() => setShareApp('all')}
-                  >
-                    All apps
-                  </button>
-                  {stats.shareStats.sources.map((source) => (
-                    <button
-                      key={source.label}
-                      type="button"
-                      className={shareApp === source.label ? 'is-active' : ''}
-                      onClick={() => setShareApp(source.label)}
-                    >
-                      {sourceLabel(source.label)} · {source.count.toLocaleString()}
-                    </button>
-                  ))}
-                </div>
-                <div className="gcw-toggle" role="tablist" aria-label="Share people">
-                  <button
-                    type="button"
-                    className={sharePerson === 'all' ? 'is-active' : ''}
-                    onClick={() => setSharePerson('all')}
-                  >
-                    All people
-                  </button>
-                  {sharePeople.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      className={sharePerson === name ? 'is-active' : ''}
-                      onClick={() => setSharePerson(name)}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-                <div className="gcw-share-findings">
-                  {stats.shareStats.topSharer && (
-                    <p>
-                      Most shares · {stats.shareStats.topSharer.name} ·{' '}
-                      {stats.shareStats.topSharer.count.toLocaleString()}
-                    </p>
-                  )}
-                  <p className="gcw-note">
-                    Link previews load from the original sites using the public post link only. Chat
-                    messages stay on this device.
-                  </p>
+                <div className="gcw-controls">
+                  <FilterControl
+                    label="App"
+                    value={shareApp}
+                    onChange={setShareApp}
+                    options={[
+                      { value: 'all', label: 'All apps' },
+                      ...stats.shareStats.sources.map((source) => ({
+                        value: source.label,
+                        label: sourceLabel(source.label),
+                      })),
+                    ]}
+                  />
+                  <FilterControl
+                    label="Person"
+                    value={sharePerson}
+                    onChange={setSharePerson}
+                    options={[
+                      { value: 'all', label: 'All people' },
+                      ...sharePeople.map((name) => ({ value: name, label: name })),
+                    ]}
+                  />
                 </div>
                 {shareItems.length ? (
-                  <Carousel label="shared posts" compact={compact}>
+                  <Carousel
+                    label="shared posts"
+                    compact={compact}
+                    resetKey={`${shareApp}-${sharePerson}`}
+                  >
                     {shareItems.map((item) => (
                       <ShareCard key={item.snippet.id} item={item} photoUrls={photoUrls} />
                     ))}
@@ -703,8 +900,17 @@ export function RecapPage({
               </div>
             )}
 
+            {section.kind === 'memes' && (
+              <MemeCarousel
+                items={memeHits}
+                photoUrls={photoUrls}
+                photosExpected={photosExpected}
+                compact={compact}
+              />
+            )}
+
             {section.kind === 'superlatives' && (
-              <Carousel label="awards" compact={compact}>
+              <Carousel label="awards" compact={compact} variant="pack">
                 {stats.awards.map((award, index) => (
                   <article key={award.title} className={`gcw-oscar ${index === 0 ? 'is-featured' : ''}`}>
                     <p className="gcw-oscar-title">{award.title}</p>
@@ -723,57 +929,13 @@ export function RecapPage({
             )}
 
             {section.kind === 'you' && stats.user && (
-              <>
-                <div className="gcw-you-hero">
-                  <strong>#{stats.user.rank}</strong>
-                  <span>
-                    {stats.user.messageCount.toLocaleString()}{' '}
-                    {stats.user.messageCount === 1 ? 'message' : 'messages'} ·{' '}
-                    {percent(stats.user.messageCount, socialTotal)}% of the chat
-                  </span>
-                </div>
-                <div className="gcw-stat-grid">
-                  <div>
-                    <strong>{stats.user.photoCount.toLocaleString()}</strong>
-                    <span>photos</span>
-                  </div>
-                  <div>
-                    <strong>{stats.user.reactionsGiven.toLocaleString()}</strong>
-                    <span>reactions given</span>
-                  </div>
-                  <div>
-                    <strong>{stats.user.topEmoji?.label ?? '—'}</strong>
-                    <span>top emoji</span>
-                  </div>
-                </div>
-                <div className="gcw-you-notes">
-                  {stats.user.peakHour && <p>Peak hour · {formatHour(stats.user.peakHour.hour)}</p>}
-                  {stats.user.topEmoji && (
-                    <p>
-                      {stats.user.topEmoji.label} · {stats.user.topEmoji.count.toLocaleString()}
-                    </p>
-                  )}
-                </div>
-                {stats.user.mostReacted && (
-                  <div className="gcw-hof-item">
-                    <p className="gcw-hof-rank">
-                      Most reacted · {stats.user.mostReacted.reactionCount}
-                    </p>
-                    <MessageThread
-                      message={reactedToSnippet(stats.user.mostReacted)}
-                      photoUrls={photoUrls}
-                      photosExpected={photosExpected}
-                    />
-                  </div>
-                )}
-                <BubbleList
-                  messages={stats.user.sampleMessages}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                  label="your messages"
-                />
-              </>
+              <BubbleList
+                messages={stats.user.sampleMessages}
+                photoUrls={photoUrls}
+                photosExpected={photosExpected}
+                compact={compact}
+                label="your messages"
+              />
             )}
           </section>
         )

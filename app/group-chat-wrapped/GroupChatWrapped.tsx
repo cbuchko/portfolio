@@ -2,9 +2,15 @@
 
 import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { useIsMobile } from '../utils/useIsMobile'
-import { fileLooksLikeCameraPhoto } from './attachments/cameraPhoto'
-import { pickCoverPhoto } from './attachments/coverDetect'
-import { filesFromList, findLocalFile, loadPhotoUrls, LocalAttachmentMap } from './attachments/localFiles'
+import { fileLooksLikeScreenshot } from './attachments/cameraPhoto'
+import { rankCoverPhotos, warmCoverDetectors } from './attachments/coverDetect'
+import {
+  filesFromList,
+  findLocalFile,
+  loadPhotoUrls,
+  LocalAttachmentMap,
+  warmHeicPool,
+} from './attachments/localFiles'
 import { processTranscriptInWorker } from './parse/run'
 import { NormalizedChat, ParseProgress } from './parse/types'
 import { collectPhotoPaths } from './stats/engine'
@@ -27,10 +33,15 @@ type Step =
   | 'cover'
   | 'story'
 
+const COVER_CHOICE_LIMIT = 12
+
 const defaultNames = (participants: string[], deducedSelfName?: string) =>
   Object.fromEntries(
     participants.map((name) => [name, name === 'Me' ? deducedSelfName ?? '' : name])
   )
+
+const uniquePaths = (paths: Array<string | undefined>) =>
+  [...new Set(paths.filter((path): path is string => Boolean(path)))]
 
 export default function GroupChatWrapped() {
   const isMobile = useIsMobile(550)
@@ -56,24 +67,35 @@ export default function GroupChatWrapped() {
   const [photoProgress, setPhotoProgress] = useState({ loaded: 0, total: 0 })
   const [coverPhotoPath, setCoverPhotoPath] = useState<string | undefined>()
   const [coverChoices, setCoverChoices] = useState<string[]>([])
-  const [loadingStage, setLoadingStage] = useState<'cover' | 'photos' | 'shares'>('photos')
+  const [coverReady, setCoverReady] = useState(false)
+  const [mediaReady, setMediaReady] = useState(false)
+  const [finishThen, setFinishThen] = useState<'cover' | 'story' | null>(null)
   const [liveShareIds, setLiveShareIds] = useState<string[] | null>(null)
+  const [memePaths, setMemePaths] = useState<string[] | null>(null)
   const [saving, setSaving] = useState(false)
+  const [recapProgress, setRecapProgress] = useState('')
 
   const displayStats = useMemo(() => {
     if (!stats) return null
     const named = applyDisplayNames(stats, names)
     const withCover = coverPhotoPath ? { ...named, introPhotoPath: coverPhotoPath } : named
-    if (!withCover.shareStats || !liveShareIds) return withCover
+    const withMemes =
+      memePaths === null
+        ? withCover
+        : {
+            ...withCover,
+            memeHits: withCover.memeHits.filter((item) => memePaths.includes(item.path)),
+          }
+    if (!withMemes.shareStats || !liveShareIds) return withMemes
     const live = new Set(liveShareIds)
     return {
-      ...withCover,
+      ...withMemes,
       shareStats: {
-        ...withCover.shareStats,
-        funniest: withCover.shareStats.funniest.filter((item) => live.has(item.snippet.id)),
+        ...withMemes.shareStats,
+        funniest: withMemes.shareStats.funniest.filter((item) => live.has(item.snippet.id)),
       },
     }
-  }, [stats, names, coverPhotoPath, liveShareIds])
+  }, [stats, names, coverPhotoPath, liveShareIds, memePaths])
 
   const reset = () => {
     setStep('landing')
@@ -85,9 +107,12 @@ export default function GroupChatWrapped() {
     setPhotoProgress({ loaded: 0, total: 0 })
     setCoverPhotoPath(undefined)
     setCoverChoices([])
+    setCoverReady(false)
+    setMediaReady(false)
+    setFinishThen(null)
     setYourName('')
     setLiveShareIds(null)
-    setLoadingStage('photos')
+    setMemePaths(null)
     createdUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
     createdUrlsRef.current = []
     attachmentsRef.current = new Map()
@@ -128,6 +153,8 @@ export default function GroupChatWrapped() {
     const map = filesFromList(event.target.files)
     attachmentsRef.current = map
     setAttachments(map)
+    warmHeicPool()
+    warmCoverDetectors()
     event.target.value = ''
   }
 
@@ -153,7 +180,7 @@ export default function GroupChatWrapped() {
     setStep('names')
   }
 
-  const startLoading = () => {
+  const confirmNames = () => {
     const cleaned = Object.fromEntries(
       Object.entries(names).map(([original, value]) => [
         original,
@@ -167,7 +194,33 @@ export default function GroupChatWrapped() {
       window.scrollTo({ top: 0 })
       return
     }
-    setStep('loading')
+    if (attachments.size && !coverReady) {
+      setFinishThen('cover')
+      setStep('loading')
+      return
+    }
+    if (attachments.size && coverChoices.length) {
+      setStep('cover')
+      window.scrollTo({ top: 0 })
+      return
+    }
+    if (!mediaReady) {
+      setFinishThen('story')
+      setStep('loading')
+      return
+    }
+    setStep('story')
+    window.scrollTo({ top: 0 })
+  }
+
+  const finishCover = () => {
+    if (!mediaReady) {
+      setFinishThen('story')
+      setStep('loading')
+      return
+    }
+    setStep('story')
+    window.scrollTo({ top: 0 })
   }
 
   useEffect(
@@ -179,104 +232,158 @@ export default function GroupChatWrapped() {
   )
 
   useEffect(() => {
-    if (step !== 'loading' || !stats) return
+    if (!stats) return
     const signal = { cancelled: false }
     createdUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
     createdUrlsRef.current = []
     const created = createdUrlsRef.current
     setPhotoUrls({})
     setCoverPhotoPath(undefined)
+    setCoverChoices([])
+    setCoverReady(!attachments.size)
+    setMediaReady(false)
     setLiveShareIds(null)
-    setLoadingStage(attachments.size ? (stats.coverCandidates.length ? 'cover' : 'photos') : 'shares')
+    setMemePaths(null)
     setPhotoProgress({
       loaded: 0,
-      total: stats.coverCandidates.length || collectPhotoPaths(stats).length,
+      total: attachments.size
+        ? collectPhotoPaths(stats).length
+        : stats.shareStats?.funniest.length ?? 0,
     })
 
     const run = async () => {
-      let chosen = stats.introPhotoPath
       let urls: Record<string, string> = {}
-      const choices = [
-        ...stats.coverCandidates.map((candidate) => candidate.path),
-        ...stats.photosByPersonStandouts.flatMap((person) => person.photos.map((photo) => photo.path)),
-        ...stats.featuredPhotoPaths.map((photo) => photo.path),
-      ].filter((path, index, list) => list.indexOf(path) === index)
+      const mergeUrls = (next: Record<string, string>) => {
+        urls = { ...urls, ...next }
+        if (!signal.cancelled) setPhotoUrls({ ...urls })
+      }
 
-      if (attachments.size && stats.coverCandidates.length) {
-        chosen = await pickCoverPhoto(
-          attachments,
-          stats.coverCandidates,
-          stats.participantCount,
+      if (attachments.size) {
+        warmHeicPool()
+        warmCoverDetectors()
+        const coverPaths = uniquePaths([
+          ...stats.coverCandidates.map((candidate) => candidate.path),
           stats.introPhotoPath,
-          signal,
-          (loaded, total) => {
-            if (!signal.cancelled) setPhotoProgress({ loaded, total })
-          }
-        )
+        ])
+        const photoPaths = uniquePaths([...coverPaths, ...collectPhotoPaths(stats)])
+        setPhotoProgress({ loaded: 0, total: photoPaths.length })
+
+        if (coverPaths.length) {
+          await loadPhotoUrls(
+            attachments,
+            coverPaths,
+            mergeUrls,
+            signal,
+            created,
+            (loaded, total) => {
+              if (!signal.cancelled) setPhotoProgress({ loaded, total: photoPaths.length })
+            }
+          )
+          if (signal.cancelled) return
+        }
+
+        const remaining = photoPaths.filter((path) => !coverPaths.includes(path))
+        const already = photoPaths.length - remaining.length
+        const remainingTask = remaining.length
+          ? loadPhotoUrls(
+              attachments,
+              remaining,
+              mergeUrls,
+              signal,
+              created,
+              (loaded, total) => {
+                if (!signal.cancelled) {
+                  setPhotoProgress({ loaded: already + loaded, total: already + total })
+                }
+              }
+            )
+          : Promise.resolve({})
+
+        const ranked = stats.coverCandidates.length
+          ? await rankCoverPhotos(
+              attachments,
+              stats.coverCandidates,
+              stats.participantCount,
+              stats.introPhotoPath,
+              signal,
+              (loaded, total) => {
+                if (!signal.cancelled) setPhotoProgress({ loaded, total })
+              },
+              urls
+            )
+          : uniquePaths([stats.introPhotoPath]).filter((path) => urls[path])
+        if (signal.cancelled) return
+
+        const visibleChoices = ranked.filter((path) => urls[path]).slice(0, COVER_CHOICE_LIMIT)
+        setCoverChoices(visibleChoices)
+        setCoverPhotoPath(visibleChoices[0] || stats.introPhotoPath)
+        setCoverReady(true)
+
+        await remainingTask
         if (signal.cancelled) return
       }
 
       if (attachments.size) {
-        const photoPaths = [
-          ...collectPhotoPaths({ ...stats, introPhotoPath: chosen }),
-          ...choices,
-        ]
-        setLoadingStage('photos')
-        setPhotoProgress({ loaded: 0, total: photoPaths.length })
-        urls = await loadPhotoUrls(
-          attachments,
-          photoPaths,
-          (next) => {
-            if (!signal.cancelled) setPhotoUrls(next)
-          },
-          signal,
-          created,
-          (loaded, total) => {
-            if (!signal.cancelled) setPhotoProgress({ loaded, total })
+        const kept: string[] = []
+        for (const item of stats.memeHits ?? []) {
+          const lower = item.path.toLowerCase()
+          if (/\.(gif|webp|bmp)$/.test(lower)) {
+            kept.push(item.path)
+            continue
           }
-        )
-        if (signal.cancelled) return
+          if (!/\.png$/.test(lower)) continue
+          const file = findLocalFile(attachments, item.path)
+          if (file && (await fileLooksLikeScreenshot(file))) kept.push(item.path)
+        }
+        if (!signal.cancelled) setMemePaths(kept)
+      } else if (!signal.cancelled) {
+        setMemePaths([])
       }
 
-      setLoadingStage('shares')
       const shareCandidates = stats.shareStats?.funniest ?? []
-      setPhotoProgress({ loaded: 0, total: shareCandidates.length })
-      const nextLiveShares = shareCandidates.length
-        ? await pickLiveShares(shareCandidates, urls, (loaded, total) => {
-            if (!signal.cancelled) setPhotoProgress({ loaded, total })
-          })
-        : []
-      if (signal.cancelled) return
-      setLiveShareIds(nextLiveShares.map((item) => item.snippet.id))
-
-      if (!attachments.size) {
-        setStep('story')
-        window.scrollTo({ top: 0 })
-        return
+      if (shareCandidates.length) {
+        const live = await pickLiveShares(shareCandidates, urls, (loaded, total) => {
+          if (!signal.cancelled) setPhotoProgress({ loaded, total })
+        })
+        if (signal.cancelled) return
+        setLiveShareIds(live.map((item) => item.snippet.id))
+      } else {
+        setLiveShareIds([])
       }
-
-      const loadedChoices = choices.filter((path) => urls[path])
-      const cameraChoices: string[] = []
-      for (const path of loadedChoices) {
-        const file = findLocalFile(attachments, path)
-        if (file && (await fileLooksLikeCameraPhoto(file, path))) cameraChoices.push(path)
-      }
-      const visibleChoices = cameraChoices.length ? cameraChoices : loadedChoices
-      const cameraChosen =
-        chosen && visibleChoices.includes(chosen)
-          ? chosen
-          : visibleChoices[0] || chosen
-      setCoverChoices(visibleChoices)
-      setCoverPhotoPath(cameraChosen)
-      setStep(visibleChoices.length ? 'cover' : 'story')
-      window.scrollTo({ top: 0 })
+      if (!signal.cancelled) setMediaReady(true)
     }
 
     void run()
     return () => {
       signal.cancelled = true
     }
-  }, [attachments, stats, step])
+  }, [attachments, stats])
+
+  useEffect(() => {
+    if (step !== 'loading' || !finishThen) return
+    if (finishThen === 'cover') {
+      if (!coverReady) return
+      if (coverChoices.length) {
+        setFinishThen(null)
+        setStep('cover')
+        window.scrollTo({ top: 0 })
+        return
+      }
+      if (!mediaReady) {
+        setFinishThen('story')
+        return
+      }
+      setFinishThen(null)
+      setStep('story')
+      window.scrollTo({ top: 0 })
+      return
+    }
+    if (mediaReady) {
+      setFinishThen(null)
+      setStep('story')
+      window.scrollTo({ top: 0 })
+    }
+  }, [coverChoices.length, coverReady, finishThen, mediaReady, step])
 
   const posterNode = (kind: SharePosterKind) => {
     const index = SHARE_POSTERS.findIndex((poster) => poster.kind === kind)
@@ -322,64 +429,74 @@ export default function GroupChatWrapped() {
         {step === 'landing' && (
           <p className="gcw-privacy">Stays on this device. Nothing is uploaded.</p>
         )}
-        {step === 'story' && <p className="gcw-privacy">{chatTitle}</p>}
+        {step === 'story' && (
+          <p className="gcw-privacy">
+            {chatTitle}
+            {recapProgress ? ` · ${recapProgress}` : ''}
+          </p>
+        )}
       </header>
 
       {step === 'landing' && (
-        <main className="gcw-panel">
-          <p className="gcw-kicker">Your chat, the Wrapped treatment</p>
-          <h1>See the lore hiding in the group chat.</h1>
-          <p className="gcw-lead">
-            Turn an iMessage export into a scrolling recap. Everything stays on this device.
-          </p>
-          <button type="button" className="gcw-btn" onClick={() => setStep('upload')}>
-            Start
-          </button>
-          <p className="gcw-disclaimer">
-            Your transcript never leaves this machine. Group Chat Wrapped does not upload, store, or
-            send chat contents anywhere. Close the tab and it is gone. Link previews may load public
-            posts from X, Instagram, TikTok, and YouTube using only the shared link.
-          </p>
-          <button type="button" className="gcw-link" onClick={() => setShowInstructions((open) => !open)}>
-            {showInstructions ? 'Hide export instructions' : 'How do I get my transcript?'}
-          </button>
-          {showInstructions && (
-            <section className="gcw-instructions">
-              <h2>Export from a Mac</h2>
-              <ol>
-                <li>Turn on Messages in iCloud and let the chat finish syncing to the Mac.</li>
-                <li>
-                  Give Terminal Full Disk Access in System Settings → Privacy & Security → Full Disk
-                  Access.
-                </li>
-                <li>
-                  Install the exporter: <code>brew install imessage-exporter</code>
-                </li>
-                <li>
-                  Export HTML: <code>imessage-exporter -f html</code>. HEIC photos are converted on
-                  this device so they can show in the recap.
-                </li>
-                <li>
-                  Open the export folder, pick the group chat <code>.html</code> file, and optionally
-                  select the matching <code>attachments</code> folder so photos can appear in the
-                  Wrapped.
-                </li>
-              </ol>
-              <p>
-                This currently needs a Mac. The Wrapped itself can be viewed on a phone after the
-                file is exported.
-              </p>
-            </section>
-          )}
+        <main className="gcw-panel gcw-landing">
+          <div className="gcw-landing-copy">
+            <h1>See the lore hiding in the group chat.</h1>
+            <p className="gcw-lead">Turn an iMessage export into a scrolling recap.</p>
+            <button type="button" className="gcw-btn" onClick={() => setStep('upload')}>
+              Start recap
+            </button>
+            <p className="gcw-disclaimer">
+              The transcript stays on this device. Link previews may load public posts using only the
+              shared link.
+            </p>
+            <button type="button" className="gcw-link" onClick={() => setShowInstructions((open) => !open)}>
+              {showInstructions ? 'Hide export instructions' : 'Export instructions'}
+            </button>
+            {showInstructions && (
+              <section className="gcw-instructions">
+                <h2>Export from a Mac</h2>
+                <ol>
+                  <li>Turn on Messages in iCloud and let the chat finish syncing to the Mac.</li>
+                  <li>
+                    Give Terminal Full Disk Access in System Settings → Privacy & Security → Full Disk
+                    Access.
+                  </li>
+                  <li>
+                    Install the exporter: <code>brew install imessage-exporter</code>
+                  </li>
+                  <li>
+                    Export HTML: <code>imessage-exporter -f html</code>. HEIC photos are converted on
+                    this device so they can show in the recap.
+                  </li>
+                  <li>
+                    Open the export folder, pick the group chat <code>.html</code> file, and optionally
+                    select the matching <code>attachments</code> folder so photos can appear in the
+                    Wrapped.
+                  </li>
+                </ol>
+                <p>
+                  Exporting needs a Mac. After that, the recap can be opened on a phone.
+                </p>
+              </section>
+            )}
+          </div>
+          <aside className="gcw-landing-aside">
+            <h2>The recap includes</h2>
+            <ul>
+              <li>Message totals and who talked most</li>
+              <li>Every day in the chat</li>
+              <li>Photos, reactions, and shared links</li>
+              <li>Cards you can save</li>
+            </ul>
+          </aside>
         </main>
       )}
 
       {step === 'upload' && (
-        <main className="gcw-panel">
-          <p className="gcw-kicker">Upload</p>
-          <h1>Add the chat, then submit.</h1>
+        <main className="gcw-panel gcw-flow">
+          <h1>Choose the transcript</h1>
           <p className="gcw-lead">
-            Choose the transcript first. Add the attachments folder if you want photos in the recap.
+            Use the HTML file from imessage-exporter. Photos are optional.
           </p>
           <label className="gcw-drop" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
             <input
@@ -421,7 +538,7 @@ export default function GroupChatWrapped() {
           {error && <p className="gcw-error">{error}</p>}
           <div className="gcw-row">
             <button type="button" className="gcw-btn" onClick={() => void runProcess()} disabled={!htmlFile}>
-              Submit
+              Build recap
             </button>
             <button type="button" className="gcw-btn gcw-btn-secondary" onClick={() => setStep('landing')}>
               Back
@@ -432,7 +549,6 @@ export default function GroupChatWrapped() {
 
       {step === 'processing' && (
         <main className="gcw-panel gcw-center">
-          <p className="gcw-kicker">Cooking the lore</p>
           <h1>{progress.stage}</h1>
           <div className="gcw-progress">
             <div style={{ width: `${progress.pct}%` }} />
@@ -442,29 +558,42 @@ export default function GroupChatWrapped() {
       )}
 
       {step === 'selfName' && (
-        <main className="gcw-panel">
-          <p className="gcw-kicker">You</p>
-          <h1>Enter your name</h1>
-          <label className="gcw-field">
-            Your name
-            <input
-              value={yourName}
-              placeholder="Required"
-              required
-              onChange={(event) => setYourName(event.target.value)}
-            />
-          </label>
-          {error && <p className="gcw-error">{error}</p>}
-          <button type="button" className="gcw-btn" onClick={confirmSelfName} disabled={!yourName.trim()}>
-            Continue
-          </button>
+        <main className="gcw-panel gcw-flow">
+          <h1>What should the recap call you?</h1>
+          <p className="gcw-lead">Your messages are labeled with this name.</p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              confirmSelfName()
+            }}
+          >
+            <label className="gcw-field">
+              Your name
+              <input
+                value={yourName}
+                autoComplete="name"
+                enterKeyHint="next"
+                required
+                onChange={(event) => setYourName(event.target.value)}
+              />
+            </label>
+            {error && <p className="gcw-error">{error}</p>}
+            <div className="gcw-row">
+              <button type="submit" className="gcw-btn" disabled={!yourName.trim()}>
+                Continue
+              </button>
+              <button type="button" className="gcw-btn gcw-btn-secondary" onClick={() => setStep('upload')}>
+                Back
+              </button>
+            </div>
+          </form>
         </main>
       )}
 
       {step === 'names' && chat && (
-        <main className="gcw-panel">
-          <p className="gcw-kicker">Names</p>
-          <h1>Optional name edits</h1>
+        <main className="gcw-panel gcw-flow">
+          <h1>Check the names</h1>
+          <p className="gcw-lead">Edit a name if the export used a phone number or a nickname.</p>
           <label className="gcw-field">
             Chat title
             <input value={chatTitle} onChange={(event) => setChatTitle(event.target.value)} />
@@ -483,28 +612,20 @@ export default function GroupChatWrapped() {
               </label>
             ))}
           </div>
-          <button type="button" className="gcw-btn" onClick={startLoading}>
-            Continue
-          </button>
+          <div className="gcw-row">
+            <button type="button" className="gcw-btn" onClick={confirmNames}>
+              Use these names
+            </button>
+            <button type="button" className="gcw-btn gcw-btn-secondary" onClick={() => setStep('selfName')}>
+              Back
+            </button>
+          </div>
         </main>
       )}
 
       {step === 'loading' && (
         <main className="gcw-panel gcw-center">
-          <p className="gcw-kicker">
-            {loadingStage === 'cover'
-              ? 'Choosing a cover'
-              : loadingStage === 'shares'
-                ? 'Checking shared links'
-                : 'Loading photos'}
-          </p>
-          <h1>
-            {loadingStage === 'cover'
-              ? 'Finding a photo of the group'
-              : loadingStage === 'shares'
-                ? 'Keeping the posts that are still up'
-                : 'Bringing the pictures in'}
-          </h1>
+          <h1>Finishing processing</h1>
           <div className="gcw-progress">
             <div
               style={{
@@ -512,44 +633,35 @@ export default function GroupChatWrapped() {
               }}
             />
           </div>
-          <p className="gcw-note">
-            {photoProgress.loaded.toLocaleString()} / {photoProgress.total.toLocaleString()}
-          </p>
         </main>
       )}
 
       {step === 'cover' && (
         <main className="gcw-panel gcw-cover-panel">
-          <p className="gcw-kicker">Cover photo</p>
-          <h1>This is the photo we found for you</h1>
-          <p className="gcw-lead">Swipe the other options if you want a different cover.</p>
+          <h1>Pick a cover photo</h1>
+          <p className="gcw-lead">Swipe to see the other options.</p>
           {coverPhotoPath && photoUrls[coverPhotoPath] && (
             <figure className="gcw-cover-hero">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photoUrls[coverPhotoPath]} alt="Suggested cover photo" />
+              <img src={photoUrls[coverPhotoPath]} alt="Selected cover photo" />
             </figure>
           )}
-          <Carousel label="cover photos" compact={isMobile}>
-            {coverChoices.map((path) => (
+          <Carousel label="cover photos" compact={isMobile} variant="thumbs">
+            {coverChoices.map((path, index) => (
               <button
                 key={path}
                 type="button"
                 className={`gcw-cover-choice ${coverPhotoPath === path ? 'is-active' : ''}`}
                 onClick={() => setCoverPhotoPath(path)}
+                aria-pressed={coverPhotoPath === path}
+                aria-label={`Cover photo ${index + 1} of ${coverChoices.length}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photoUrls[path]} alt="Cover photo option" />
+                <img src={photoUrls[path]} alt="" />
               </button>
             ))}
           </Carousel>
-          <button
-            type="button"
-            className="gcw-btn"
-            onClick={() => {
-              setStep('story')
-              window.scrollTo({ top: 0 })
-            }}
-          >
+          <button type="button" className="gcw-btn" onClick={finishCover}>
             Use this cover
           </button>
         </main>
@@ -568,6 +680,7 @@ export default function GroupChatWrapped() {
             onSavePoster={(kind) => void savePoster(kind)}
             onSaveAll={() => void saveAll()}
             onReset={reset}
+            onProgress={setRecapProgress}
           />
           {error && <p className="gcw-error">{error}</p>}
         </main>

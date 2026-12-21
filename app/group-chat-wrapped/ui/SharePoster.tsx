@@ -105,7 +105,7 @@ export function SharePoster({ kind, stats, photoUrls, chatTitle }: SharePosterPr
               <p>
                 Top reaction{' '}
                 <strong>
-                  {reactionGlyph(stats.topReactions[0].label)} {stats.topReactions[0].label}
+                  {reactionGlyph(stats.topReactions[0].label)}
                 </strong>
               </p>
             )}

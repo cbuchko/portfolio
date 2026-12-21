@@ -68,10 +68,31 @@ const guidFromHtml = (messageHtml: string, fallback: string) => {
   return fallback
 }
 
+export const uniqueReactions = (reactions: ChatReaction[]): ChatReaction[] => {
+  const seen = new Set<string>()
+  const unique: ChatReaction[] = []
+  reactions.forEach((reaction) => {
+    const key = reaction.from.trim().toLowerCase()
+    if (!key || seen.has(key)) return
+    seen.add(key)
+    unique.push(reaction)
+  })
+  return unique
+}
+
+const tapbackBlocks = (html: string) => {
+  const blocks: string[] = []
+  const open = /<div class="tapback">/g
+  let match: RegExpExecArray | null
+  while ((match = open.exec(html))) {
+    blocks.push(extractDivAt(html, match.index))
+  }
+  return blocks
+}
+
 const parseReactions = (html: string): ChatReaction[] => {
   const reactions: ChatReaction[] = []
-  const blocks = html.match(/<div class="tapback">[\s\S]*?<\/div>/g) ?? []
-  blocks.forEach((block) => {
+  tapbackBlocks(html).forEach((block) => {
     const stickerBy = decode(firstMatch(block, /<div class="sticker_tapback">([\s\S]*?)<\/div>/)).replace(
       /^by\s+/i,
       ''
@@ -94,7 +115,7 @@ const parseReactions = (html: string): ChatReaction[] => {
       value,
     })
   })
-  return reactions
+  return uniqueReactions(reactions)
 }
 
 const parseAttachments = (html: string): ChatAttachment[] => {
@@ -245,6 +266,9 @@ const mergeMessages = (existing: ChatMessage, incoming: ChatMessage): ChatMessag
     )
     if (!already) reactions.push(reaction)
   })
+  const unique = uniqueReactions(reactions)
+  reactions.length = 0
+  reactions.push(...unique)
 
   const attachments = [...existing.attachments]
   incoming.attachments.forEach((attachment) => {
@@ -329,9 +353,27 @@ export const parseImessageHtml = (
     }
   })
 
-  const messages = [...byId.values()]
+  const parsedMessages = [...byId.values()]
     .filter((message) => message.timestampMs || message.text || message.attachments.length)
     .sort((a, b) => a.timestampMs - b.timestampMs)
+
+  const rawParticipants = [...new Set(parsedMessages.map((message) => message.sender))]
+  const deducedSelfName = deduceSelfName(titleHint, rawParticipants) || undefined
+  const messages = deducedSelfName
+    ? parsedMessages.map((message) => ({
+        ...message,
+        sender: message.sender === deducedSelfName ? 'Me' : message.sender,
+        sentByMe: message.sentByMe || message.sender === deducedSelfName,
+        reactions: uniqueReactions(
+          message.reactions.map((reaction) =>
+            reaction.from === deducedSelfName ? { ...reaction, from: 'Me' } : reaction
+          )
+        ),
+      }))
+    : parsedMessages.map((message) => ({
+        ...message,
+        reactions: uniqueReactions(message.reactions),
+      }))
 
   const participants = [...new Set(messages.map((message) => message.sender))].sort((a, b) =>
     a.localeCompare(b)
@@ -347,7 +389,7 @@ export const parseImessageHtml = (
     startMs: times[0] ?? 0,
     endMs: times[times.length - 1] ?? 0,
     groupPhotoPath: parseGroupPhotoPath(html) || undefined,
-    deducedSelfName: deduceSelfName(titleHint, participants) || undefined,
+    deducedSelfName,
   }
 }
 

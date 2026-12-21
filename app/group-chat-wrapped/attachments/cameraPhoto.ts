@@ -16,10 +16,15 @@ const SCREENSHOT_SIZES = new Set([
   '1440x2560',
 ])
 
-const latin1Head = async (file: File, bytes = 512 * 1024) => {
+const cameraCache = new Map<string, Promise<boolean>>()
+
+const latin1Head = async (file: File, bytes = 128 * 1024) => {
   const buffer = await file.slice(0, bytes).arrayBuffer()
   return new TextDecoder('latin1').decode(buffer)
 }
+
+const cameraCacheKey = (file: File, path: string) =>
+  `${path}:${file.name}:${file.size}:${file.lastModified}`
 
 export const isScreenshotSize = (width: number, height: number) => {
   const key = `${width}x${height}`
@@ -30,15 +35,29 @@ export const isScreenshotSize = (width: number, height: number) => {
   return short > 0 && long / short >= 1.9 && short <= 1400
 }
 
-export const fileLooksLikeCameraPhoto = async (file: File, path: string) => {
-  const name = `${path} ${file.name}`.toLowerCase()
-  if (/\.(png|gif|bmp|svg)$/.test(name)) return false
-
+export const fileLooksLikeScreenshot = async (file: File) => {
   const head = await latin1Head(file)
-  if (/Screenshot/i.test(head)) return false
+  return /Screenshot/i.test(head)
+}
 
-  const hasCameraMake = CAMERA_MAKE_RE.test(head)
-  if (isHeicPhoto(path) || isHeicPhoto(file.name)) return hasCameraMake
-  if (/\.(jpe?g)$/i.test(name)) return hasCameraMake && /Exif/i.test(head)
-  return false
+export const fileLooksLikeCameraPhoto = (file: File, path: string) => {
+  const key = cameraCacheKey(file, path)
+  const cached = cameraCache.get(key)
+  if (cached) return cached
+
+  const request = (async () => {
+    const name = `${path} ${file.name}`.toLowerCase()
+    if (/\.(png|gif|bmp|svg)$/.test(name)) return false
+
+    const head = await latin1Head(file)
+    if (/Screenshot/i.test(head)) return false
+
+    const hasCameraMake = CAMERA_MAKE_RE.test(head)
+    if (isHeicPhoto(path) || isHeicPhoto(file.name)) return true
+    if (/\.(jpe?g)$/i.test(name)) return hasCameraMake && /Exif/i.test(head)
+    return false
+  })()
+
+  cameraCache.set(key, request)
+  return request
 }

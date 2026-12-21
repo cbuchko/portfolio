@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DayActivity } from '../stats/types'
 
 const weekday = (isoDate: string) => {
@@ -29,15 +29,36 @@ const formatDayLabel = (isoDate: string) => {
   })
 }
 
-export function ActivityHeatmap({ days }: { days: DayActivity[] }) {
-  const [active, setActive] = useState<DayActivity | null>(null)
+type Tip = {
+  isoDate: string
+  count: number
+  x: number
+  y: number
+}
+
+export function ActivityHeatmap({ days }: { days: DayActivity[]; compact?: boolean }) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [tip, setTip] = useState<(Tip & { side: 'above' | 'below' }) | null>(null)
   if (!days.length) return null
   const years = [...new Set(days.map((day) => day.isoDate.slice(0, 4)))]
-  const peak = days.reduce((best, day) => (day.count > best.count ? day : best), days[0])
-  const quiet = days.filter((day) => day.count === 0).length
+
+  const showTip = (cell: DayActivity, node: HTMLElement) => {
+    const host = hostRef.current
+    if (!host) return
+    const hostBox = host.getBoundingClientRect()
+    const box = node.getBoundingClientRect()
+    const above = box.top - hostBox.top > 56
+    setTip({
+      isoDate: cell.isoDate,
+      count: cell.count,
+      x: Math.min(hostBox.width - 72, Math.max(72, box.left - hostBox.left + box.width / 2)),
+      y: above ? box.top - hostBox.top : box.bottom - hostBox.top,
+      side: above ? 'above' : 'below',
+    })
+  }
 
   return (
-    <div className="gcw-heatmap">
+    <div className="gcw-heatmap" ref={hostRef} onMouseLeave={() => setTip(null)}>
       {years.map((year) => {
         const yearDays = days.filter((day) => day.isoDate.startsWith(year))
         const yearMax = Math.max(...yearDays.map((day) => day.count), 1)
@@ -62,12 +83,14 @@ export function ActivityHeatmap({ days }: { days: DayActivity[] }) {
                     key={cell.isoDate}
                     type="button"
                     className={`gcw-heatmap-cell is-${levelFor(cell.count, yearMax)} ${
-                      active?.isoDate === cell.isoDate ? 'is-active' : ''
+                      tip?.isoDate === cell.isoDate ? 'is-active' : ''
                     }`}
-                    aria-label={`${formatDayLabel(cell.isoDate)}, ${cell.count.toLocaleString()} messages`}
-                    onMouseEnter={() => setActive(cell)}
-                    onFocus={() => setActive(cell)}
-                    onClick={() => setActive(cell)}
+                    aria-label={`${formatDayLabel(cell.isoDate)}, ${cell.count.toLocaleString()} ${
+                      cell.count === 1 ? 'message' : 'messages'
+                    }`}
+                    onMouseEnter={(event) => showTip(cell, event.currentTarget)}
+                    onFocus={(event) => showTip(cell, event.currentTarget)}
+                    onClick={(event) => showTip(cell, event.currentTarget)}
                   />
                 )
               )}
@@ -82,37 +105,18 @@ export function ActivityHeatmap({ days }: { days: DayActivity[] }) {
         ))}
         <span>Peak · busiest days</span>
       </div>
-      <p className="gcw-heatmap-copy">
-        Dark teal squares are valleys with little or no chat. Gold and pink squares are peaks.
-        {peak ? ` The hottest day was ${formatDayLabel(peak.isoDate)} with ${peak.count.toLocaleString()} messages.` : ''}
-        {quiet ? ` ${quiet.toLocaleString()} days were completely quiet.` : ''} Hover or tap a square to read that day’s messages.
-      </p>
-      <div className="gcw-heatmap-hover" aria-live="polite">
-        {active ? (
-          <>
-            <p className="gcw-heatmap-hover-title">
-              {formatDayLabel(active.isoDate)} · {active.count.toLocaleString()}{' '}
-              {active.count === 1 ? 'message' : 'messages'}
-            </p>
-            {active.samples?.length ? (
-              <ul>
-                {active.samples.map((sample) => (
-                  <li key={sample.id}>
-                    <strong>{sample.sender}</strong>
-                    <span>{sample.text || (sample.hasPhoto ? 'a photo' : 'a message')}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="gcw-note">
-                {active.count ? 'No sample messages were kept for this day.' : 'The chat was quiet this day.'}
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="gcw-note">Hover or tap a square to see that day’s messages.</p>
-        )}
-      </div>
+      {tip && (
+        <div
+          className={`gcw-heatmap-tip is-${tip.side}`}
+          role="tooltip"
+          style={{ left: tip.x, top: tip.y }}
+        >
+          <strong>
+            {tip.count.toLocaleString()} {tip.count === 1 ? 'message' : 'messages'}
+          </strong>
+          <span>{formatDayLabel(tip.isoDate)}</span>
+        </div>
+      )}
     </div>
   )
 }

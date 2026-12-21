@@ -33,15 +33,6 @@ const fetchOk = async (url: string) => {
   }
 }
 
-const fetchStatus = async (url: string) => {
-  try {
-    const response = await fetch(url)
-    return response.status
-  } catch {
-    return 0
-  }
-}
-
 const probeShare = async (item: ShareHit, photoUrls: Record<string, string>) => {
   if (item.source === 'gif') {
     return Boolean(item.snippet.photoPath && photoUrls[item.snippet.photoPath])
@@ -67,12 +58,13 @@ const probeShare = async (item: ShareHit, photoUrls: Record<string, string>) => 
   }
 
   if (item.source === 'tiktok') {
-    const status = await fetchStatus(`https://www.tiktok.com/oembed?url=${encodeURIComponent(canonical)}`)
-    return status !== 404
+    // TikTok oEmbed refuses browser CORS, so keep the public link unless a later
+    // same-origin check can read a real 404.
+    return Boolean(canonical)
   }
 
   if (item.source === 'reddit') {
-    return item.previewUrl ? imageLoads(item.previewUrl) : true
+    return Boolean(canonical)
   }
 
   return true

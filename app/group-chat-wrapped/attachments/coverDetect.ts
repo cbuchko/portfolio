@@ -2,6 +2,7 @@ import {
   CoverCandidate,
 } from '../stats/types'
 import {
+  candidateRank,
   crowdPeopleCount,
   groupFitScore,
   visiblePeopleCount,
@@ -40,6 +41,7 @@ type Detectors = {
 }
 
 let detectorsPromise: Promise<Detectors> | null = null
+let detectorsFailed = false
 let fetchGuardInstalled = false
 
 const yieldToUi = () => new Promise((resolve) => window.setTimeout(resolve, 0))
@@ -121,13 +123,20 @@ const createWorkingDetectors = async (): Promise<Detectors> => {
 }
 
 const getDetectors = () => {
+  if (detectorsFailed) {
+    return Promise.reject(new Error('Cover photo detection is unavailable.'))
+  }
   if (!detectorsPromise) {
     detectorsPromise = createWorkingDetectors().catch((error) => {
-      detectorsPromise = null
+      detectorsFailed = true
       throw error
     })
   }
   return detectorsPromise
+}
+
+export const warmCoverDetectors = () => {
+  void getDetectors().catch(() => undefined)
 }
 
 const scoreDetectedCover = (
@@ -145,17 +154,11 @@ const scoreDetectedCover = (
     crowd > participantCount
       ? Math.min(groupFitScore(visible, participantCount), crowdFit)
       : groupFitScore(visible, participantCount)
-  if (fit < 0.28) {
-    return (
-      candidate.captionScore * 2 +
-      candidate.reactionCount +
-      candidate.cameraScore +
-      (landscape ? 1 : 0)
-    )
-  }
+  const people = Math.min(visible, Math.max(1, participantCount))
   return (
-    fit * 100 +
-    faceCount * 3 +
+    people * 1000 +
+    faceCount * 40 +
+    fit * 80 +
     candidate.captionScore * 5 +
     candidate.reactionCount * 2 +
     candidate.replyCount +
@@ -164,30 +167,47 @@ const scoreDetectedCover = (
   )
 }
 
-export const pickCoverPhoto = async (
+const cameraFallbackRank = async (map: LocalAttachmentMap, candidates: CoverCandidate[]) => {
+  const ranked: string[] = []
+  const ordered = [...candidates].sort((a, b) => candidateRank(b) - candidateRank(a))
+  for (const candidate of ordered) {
+    const file = findLocalFile(map, candidate.path)
+    if (file && (await fileLooksLikeCameraPhoto(file, candidate.path))) ranked.push(candidate.path)
+  }
+  return ranked
+}
+
+export const rankCoverPhotos = async (
   map: LocalAttachmentMap,
   candidates: CoverCandidate[],
   participantCount: number,
   fallbackPath: string | undefined,
   signal: CoverSignal,
-  onProgress?: CoverPickProgress
+  onProgress?: CoverPickProgress,
+  photoUrls: Record<string, string> = {}
 ) => {
-  if (!candidates.length) return fallbackPath
+  if (!candidates.length) return fallbackPath ? [fallbackPath] : []
 
   let detectors: Detectors
   try {
     detectors = await getDetectors()
   } catch (error) {
     console.error('Could not start local cover photo detection', error)
-    return fallbackPath
+    const fallbackRanked = await cameraFallbackRank(map, candidates)
+    if (fallbackPath && !fallbackRanked.includes(fallbackPath)) {
+      const fallbackFile = findLocalFile(map, fallbackPath)
+      if (fallbackFile && (await fileLooksLikeCameraPhoto(fallbackFile, fallbackPath))) {
+        fallbackRanked.unshift(fallbackPath)
+      }
+    }
+    return fallbackRanked
   }
 
-  let bestPath = fallbackPath
-  let bestScore = Number.NEGATIVE_INFINITY
+  const scored: Array<{ path: string; score: number }> = []
   const total = candidates.length
 
   for (let index = 0; index < candidates.length; index += 1) {
-    if (signal.cancelled) return bestPath
+    if (signal.cancelled) return scored.map((item) => item.path)
     const candidate = candidates[index]
     const file = findLocalFile(map, candidate.path)
     if (!file) {
@@ -196,12 +216,17 @@ export const pickCoverPhoto = async (
     }
 
     let url: string | null = null
+    let ownedUrl = false
     try {
       if (!(await fileLooksLikeCameraPhoto(file, candidate.path))) {
         console.info('Cover candidate skipped', candidate.path, { reason: 'not a camera photo' })
         continue
       }
-      url = await objectUrlForPhoto(map, candidate.path)
+      url = photoUrls[candidate.path] ?? null
+      if (!url) {
+        url = await objectUrlForPhoto(map, candidate.path)
+        ownedUrl = Boolean(url)
+      }
       if (!url) {
         onProgress?.(index + 1, total)
         continue
@@ -227,10 +252,11 @@ export const pickCoverPhoto = async (
           return sum + (box ? box.width * box.height : 0)
         }, 0)
       const imageArea = Math.max(1, image.naturalWidth * image.naturalHeight)
-      if (screenArea / imageArea >= 0.22) {
+      if (screenArea / imageArea >= 0.12) {
         console.info('Cover candidate skipped', candidate.path, { reason: 'screen or device' })
         continue
       }
+      const visible = visiblePeopleCount(faceCount, personCount, participantCount)
       const score = scoreDetectedCover(
         candidate,
         participantCount,
@@ -238,39 +264,55 @@ export const pickCoverPhoto = async (
         personCount,
         image.naturalWidth >= image.naturalHeight
       )
-      console.info('Cover candidate', candidate.path, { faceCount, personCount, score })
-      if (score > bestScore) {
-        bestScore = score
-        bestPath = candidate.path
-      }
+      console.info('Cover candidate', candidate.path, { faceCount, personCount, visible, score })
+      if (score >= 0) scored.push({ path: candidate.path, score })
     } catch (error) {
       console.error('Could not inspect cover candidate', candidate.path, error)
     } finally {
-      if (url) URL.revokeObjectURL(url)
+      if (ownedUrl && url) URL.revokeObjectURL(url)
     }
 
     onProgress?.(index + 1, total)
     await yieldToUi()
   }
 
-  if (bestScore === Number.NEGATIVE_INFINITY) {
-    bestPath = undefined
-    for (const candidate of candidates) {
-      const file = findLocalFile(map, candidate.path)
-      if (file && (await fileLooksLikeCameraPhoto(file, candidate.path))) {
-        bestPath = candidate.path
-        break
-      }
-    }
-    if (!bestPath && fallbackPath) {
+  const ranked = scored
+    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
+    .map((item) => item.path)
+
+  if (!ranked.length) {
+    const fallbackRanked = await cameraFallbackRank(map, candidates)
+    if (fallbackPath && !fallbackRanked.includes(fallbackPath)) {
       const fallbackFile = findLocalFile(map, fallbackPath)
       if (fallbackFile && (await fileLooksLikeCameraPhoto(fallbackFile, fallbackPath))) {
-        bestPath = fallbackPath
+        fallbackRanked.unshift(fallbackPath)
       }
     }
+    console.info('Cover photo', fallbackRanked[0] || fallbackPath, { ranked: fallbackRanked })
+    return fallbackRanked
   }
 
-  const chosen = bestPath || fallbackPath
-  console.info('Cover photo', chosen, { bestScore })
-  return chosen
+  console.info('Cover photo', ranked[0], { ranked })
+  return ranked
+}
+
+export const pickCoverPhoto = async (
+  map: LocalAttachmentMap,
+  candidates: CoverCandidate[],
+  participantCount: number,
+  fallbackPath: string | undefined,
+  signal: CoverSignal,
+  onProgress?: CoverPickProgress,
+  photoUrls: Record<string, string> = {}
+) => {
+  const ranked = await rankCoverPhotos(
+    map,
+    candidates,
+    participantCount,
+    fallbackPath,
+    signal,
+    onProgress,
+    photoUrls
+  )
+  return ranked[0] || fallbackPath
 }

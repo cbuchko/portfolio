@@ -38,7 +38,9 @@ export const metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'dark',
-  themeColor: '#12081f',
+  themeColor: '#0b0b0d',
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
 }
 
 export default function GroupChatWrappedPage() {

@@ -87,7 +87,12 @@ const TweetEmbed = ({ url, fallback }: { url: string; fallback: ReactNode }) => 
   return (
     <div ref={hostRef} className="gcw-embed gcw-embed-tweet">
       <blockquote className="twitter-tweet" data-theme="dark" data-dnt="true">
-        <a href={`https://x.com/i/status/${statusId}`}> </a>
+        <a
+          href={`https://x.com/i/status/${statusId}`}
+          onClick={(event) => event.preventDefault()}
+        >
+          {' '}
+        </a>
       </blockquote>
     </div>
   )
@@ -180,20 +185,6 @@ export function ShareCard({
       sentByMe={item.snippet.sentByMe}
     />
   )
-
-  if (source === 'gif' && localPhoto) {
-    return (
-      <figure className={`gcw-photo-plain gcw-share-photo ${item.snippet.reactions.length ? 'has-tapbacks' : ''}`}>
-        {shareReactions}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={localPhoto} alt={text || `GIF from ${sharedBy}`} />
-        <figcaption>
-          {sharedBy}
-          {item.laughScore ? ` · ${item.laughScore} laughs` : ''}
-        </figcaption>
-      </figure>
-    )
-  }
 
   const fallbackTweet = (
     <article className="gcw-tweet">
@@ -354,6 +345,37 @@ export function ShareCard({
           <span>{author}</span>
           {sharedFooter}
         </div>
+      </article>
+    )
+  }
+
+  const redditTitle = (() => {
+    if (item.title && !/^reddit$/i.test(item.title.trim())) return item.title
+    if (item.caption && !/^reddit$/i.test(item.caption.trim())) return item.caption
+    try {
+      const slug = new URL(item.url || '').pathname.split('/').filter(Boolean).at(-1) ?? ''
+      const decoded = decodeURIComponent(slug).replace(/[_-]+/g, ' ').trim()
+      if (decoded && !/^[a-z0-9]{5,8}$/i.test(decoded)) return decoded
+    } catch {
+      return item.title || text
+    }
+    return item.title || text || 'Reddit post'
+  })()
+
+  if (source === 'reddit') {
+    return (
+      <article className={`gcw-source-card is-reddit is-title ${item.snippet.reactions.length ? 'has-tapbacks' : ''}`}>
+        {shareReactions}
+        <header>
+          <span>Reddit</span>
+        </header>
+        <strong className="gcw-reddit-title">{redditTitle}</strong>
+        {item.caption && item.caption !== redditTitle ? <p>{item.caption}</p> : null}
+        <footer>
+          <span>{sharedBy}</span>
+          {item.laughScore ? <span>{item.laughScore} laughs</span> : null}
+          {time ? <span>{time}</span> : null}
+        </footer>
       </article>
     )
   }

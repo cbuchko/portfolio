@@ -132,6 +132,7 @@ export const toSnippet = (message: ChatMessage): ChatSnippet => ({
   linkTitle: message.links[0]?.caption || message.links[0]?.title,
   linkSource: message.links[0]?.source,
   replyToId: message.replyToId,
+  replyCount: 0,
 })
 
 const IMMEDIATE_GAP_MS = 2 * 60 * 1000
@@ -220,6 +221,27 @@ export const attachChatContext = (stats: WrappedStats, chat: NormalizedChat): Wr
     reactionExamples: Object.fromEntries(
       Object.entries(stats.reactionExamples).map(([label, examples]) => [label, examples.map(reacted)])
     ),
+    emojiExamples: Object.fromEntries(
+      Object.entries(stats.emojiExamples).map(([label, examples]) => [label, examples.map(snippet)])
+    ),
+    emojiExamplesByPerson: Object.fromEntries(
+      Object.entries(stats.emojiExamplesByPerson).map(([name, byEmoji]) => [
+        name,
+        Object.fromEntries(
+          Object.entries(byEmoji).map(([label, examples]) => [label, examples.map(snippet)])
+        ),
+      ])
+    ),
+    topEmojiStory: stats.topEmojiStory
+      ? {
+          ...stats.topEmojiStory,
+          examples: stats.topEmojiStory.examples.map(snippet),
+          scenes: stats.topEmojiStory.scenes.map((scene) => ({
+            before: maybeSnippet(scene.before) ?? null,
+            message: snippet(scene.message),
+          })),
+        }
+      : null,
     mostReacted: stats.mostReacted.map(reacted),
     topPhrases: stats.topPhrases.map((phrase) => ({
       ...phrase,
@@ -232,6 +254,10 @@ export const attachChatContext = (stats: WrappedStats, chat: NormalizedChat): Wr
       ...award,
       evidence: maybeSnippet(award.evidence) ?? null,
     })),
+    memeHits: (stats.memeHits ?? []).map((item) => ({
+      ...item,
+      snippet: snippet(item.snippet),
+    })),
     lore: stats.lore.map((item) => ({
       ...item,
       message: maybeSnippet(item.message),
@@ -241,21 +267,38 @@ export const attachChatContext = (stats: WrappedStats, chat: NormalizedChat): Wr
       ? {
           ...stats.user,
           mostReacted: stats.user.mostReacted ? reacted(stats.user.mostReacted) : null,
+          sampleMessages: stats.user.sampleMessages.map(snippet),
         }
       : null,
   }
 }
 
-const gramsOf = (text: string) => {
-  const words = text
+const phraseWords = (text: string, keepStopwords: boolean) =>
+  text
     .toLowerCase()
     .replace(/['\u2018\u2019]/g, "'")
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\bwww\.\S+/gi, ' ')
+    .replace(/\b[\w-]+\.(?:com|net|org|gg|io|co|app)\b/gi, ' ')
     .replace(/[^a-z0-9'\s]/g, ' ')
     .split(/\s+/)
     .map((word) => word.replace(/'/g, ''))
-    .filter((word) => word.length > 1 && !STOPWORDS.has(word))
+    .filter((word) => word.length > 1 && (keepStopwords || !STOPWORDS.has(word)))
+
+const gramsOf = (text: string, maxGram = 2) => {
+  const keepStopwords = maxGram > 2
+  const words = phraseWords(text, keepStopwords)
   const grams: string[] = []
-  for (let i = 0; i < words.length - 1; i += 1) grams.push(`${words[i]} ${words[i + 1]}`)
+  const max = Math.max(2, maxGram)
+  for (let size = 2; size <= max; size += 1) {
+    for (let i = 0; i <= words.length - size; i += 1) {
+      const slice = words.slice(i, i + size)
+      if (STOPWORDS.has(slice[0]) || STOPWORDS.has(slice[slice.length - 1])) continue
+      if (slice.every((word) => STOPWORDS.has(word))) continue
+      if (slice.some((word) => /^(www|http|https|com|net|org)$/.test(word))) continue
+      grams.push(slice.join(' '))
+    }
+  }
   return grams
 }
 
@@ -264,14 +307,17 @@ export const rankPhrases = (
   minCount = 4,
   limit = 5,
   exampleLimit = 2,
-  excludeIds?: Set<string>
+  excludeIds?: Set<string>,
+  maxGram = 2
 ): PhraseHit[] => {
   const counts = new Map<string, number>()
   const examples = new Map<string, ChatSnippet[]>()
 
   messages.forEach((message) => {
     if (!message.text) return
-    const unique = new Set(gramsOf(message.text.replace(/^Edited\s+\d+\s+\w+\s+later\s*/i, '')))
+    const cleaned = message.text.replace(/^Edited\s+\d+\s+\w+\s+later\s*/i, '').trim()
+    if (/^(https?:\/\/|www\.)\S+$/i.test(cleaned)) return
+    const unique = new Set(gramsOf(cleaned, maxGram))
     unique.forEach((gram) => {
       bump(counts, gram)
       const list = examples.get(gram) ?? []
@@ -280,14 +326,36 @@ export const rankPhrases = (
     })
   })
 
-  return sortRows(counts)
+  const ranked = sortRows(counts)
     .filter((row) => row.count >= minCount)
-    .slice(0, limit)
-    .map((row) => ({
-      label: row.label,
-      count: row.count,
-      examples: examples.get(row.label) ?? [],
-    }))
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        b.label.split(' ').length - a.label.split(' ').length ||
+        a.label.localeCompare(b.label)
+    )
+
+  const picked: CountRow[] = []
+  ranked.forEach((row) => {
+    if (picked.length >= limit) return
+    const words = row.label.split(' ')
+    const covered = picked.some((chosen) => {
+      if (chosen.label === row.label) return true
+      const longer = chosen.label.split(' ').length >= words.length ? chosen.label : row.label
+      const shorter = longer === chosen.label ? row.label : chosen.label
+      return (
+        ` ${longer} `.includes(` ${shorter} `) &&
+        chosen.count >= Math.max(minCount, Math.round(row.count * 0.55))
+      )
+    })
+    if (!covered) picked.push(row)
+  })
+
+  return picked.map((row) => ({
+    label: row.label,
+    count: row.count,
+    examples: examples.get(row.label) ?? [],
+  }))
 }
 
 export const pickEvidence = (
@@ -321,7 +389,7 @@ export const pickEvidence = (
   const picked: ChatMessage[] = []
   scored.forEach(({ message }) => {
     if (picked.length >= limit) return
-    if (picked.filter((item) => item.sender === message.sender).length >= 3) return
+    if (picked.filter((item) => item.sender === message.sender).length >= 8) return
     picked.push(message)
   })
 
@@ -329,6 +397,55 @@ export const pickEvidence = (
     scored.forEach(({ message }) => {
       if (picked.length >= limit) return
       if (!picked.includes(message)) picked.push(message)
+    })
+  }
+
+  return picked.map((message) => ({
+    ...toSnippet(message),
+    replyCount: replyCounts?.get(message.id) ?? 0,
+  }))
+}
+
+const THREAD_GAP_MS = 2 * 60 * 1000
+
+export const spreadWindow = (
+  messages: ChatMessage[],
+  limit = 28,
+  excludeIds?: Set<string>
+): ChatSnippet[] => {
+  const ordered = messages
+    .filter((message) => message.timestampMs && !excludeIds?.has(message.id))
+    .sort((a, b) => a.timestampMs - b.timestampMs)
+  if (ordered.length <= limit) return ordered.map(toSnippet)
+
+  const picked: ChatMessage[] = []
+  const used = new Set<string>()
+  const anchors = Math.max(8, Math.ceil(limit / 2))
+
+  for (let anchor = 0; anchor < anchors && picked.length < limit; anchor += 1) {
+    const index = Math.round((anchor * (ordered.length - 1)) / Math.max(1, anchors - 1))
+    let start = index
+    while (
+      start > 0 &&
+      index - start < 2 &&
+      ordered[index].timestampMs - ordered[start - 1].timestampMs <= THREAD_GAP_MS
+    ) {
+      start -= 1
+    }
+    for (let cursor = start; cursor < ordered.length && picked.length < limit && cursor < start + 3; cursor += 1) {
+      const message = ordered[cursor]
+      if (used.has(message.id)) continue
+      if (cursor > start && message.timestampMs - ordered[cursor - 1].timestampMs > THREAD_GAP_MS) break
+      used.add(message.id)
+      picked.push(message)
+    }
+  }
+
+  if (picked.length < limit) {
+    ordered.forEach((message) => {
+      if (picked.length >= limit || used.has(message.id)) return
+      used.add(message.id)
+      picked.push(message)
     })
   }
 

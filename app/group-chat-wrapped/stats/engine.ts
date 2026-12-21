@@ -10,6 +10,7 @@ import {
   formatDay,
   localIsoDate,
   messagePreview,
+  spreadWindow,
   pickEvidence,
   rankPhrases,
   sortCounts,
@@ -22,6 +23,8 @@ import {
   GameStats,
   HourBucket,
   LoreHit,
+  MemeHit,
+  PersonEmojis,
   PersonPhotos,
   ReactedMessage,
   ReplyChain,
@@ -137,6 +140,7 @@ const toReacted = (message: ChatMessage): ReactedMessage => ({
   linkTitle: message.links[0]?.title || message.links[0]?.caption,
   linkSource: message.links[0]?.source,
   replyToId: message.replyToId,
+  replyCount: 0,
 })
 
 const hourOf = (message: ChatMessage) => new Date(message.timestampMs).getHours()
@@ -156,6 +160,7 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
   const children = new Map<string, ChatMessage[]>()
   const byId = new Map(chat.messages.map((message) => [message.id, message]))
   const photosBySender = new Map<string, FeaturedPhoto[]>()
+  const emojiBySender = new Map<string, Map<string, number>>()
 
   let photoCount = 0
   let videoCount = 0
@@ -181,6 +186,12 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
 
     if (!isGameMessage(message)) {
       bump(messagesByPerson, message.sender)
+      extractEmojis(message.text).forEach((emoji) => {
+        if (GAME_EMOJI.has(emoji)) return
+        const counts = emojiBySender.get(message.sender) ?? new Map<string, number>()
+        bump(counts, emoji)
+        emojiBySender.set(message.sender, counts)
+      })
       if (message.timestampMs) {
         const date = new Date(message.timestampMs)
         hours[date.getHours()].count += 1
@@ -233,7 +244,7 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
 
   const emojiCounts = collectChatEmojis(socialMessages)
   GAME_EMOJI.forEach((emoji) => emojiCounts.delete(emoji))
-  const topEmojis = sortRows(emojiCounts).slice(0, 8)
+  const topEmojis = sortRows(emojiCounts)
   const peakHourBucket = hours.reduce<HourBucket | null>(
     (best, bucket) => (!best || bucket.count > best.count ? bucket : best),
     null
@@ -287,6 +298,12 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
   const rankedPeople = sortCounts(messagesByPerson)
   const rankedPhotos = sortCounts(photosByPerson)
   const topPhotographer = rankedPhotos[0]?.name
+  const replyCounts = new Map<string, number>()
+  children.forEach((replies, id) => replyCounts.set(id, replies.length))
+  const withReplies = <T extends { id: string }>(item: T) => ({
+    ...item,
+    replyCount: replyCounts.get(item.id) ?? 0,
+  })
 
   const peakHourMessages = peakHourBucket
     ? socialMessages.filter((message) => message.timestampMs && hourOf(message) === peakHourBucket.hour)
@@ -461,28 +478,53 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
       }
     })
     .sort((a, b) => b.laughScore - a.laughScore || b.snippet.reactions.length - a.snippet.reactions.length)
-  const funniestTweets = rankedShares.filter((item) => item.source === 'twitter').slice(0, 4)
-  const funniestOther = rankedShares.filter((item) => item.source !== 'twitter').slice(0, 4)
-  const gifMemes = chat.messages
+  const rankedMemes = chat.messages
     .map((message, index) => ({ message, index }))
-    .filter(({ message }) =>
-      message.attachments.some((item) => item.kind === 'photo' && item.path.toLowerCase().endsWith('.gif'))
+    .filter(({ message }) => {
+      if (message.links.some((link) => SOCIAL_SOURCES.has(link.source))) return false
+      return message.attachments.some((item) => item.kind === 'photo')
+    })
+    .flatMap(({ message, index }) =>
+      message.attachments
+        .filter((item) => item.kind === 'photo')
+        .map((item) => {
+          const lower = item.path.toLowerCase()
+          const gif = lower.endsWith('.gif')
+          const graphic = /\.(png|webp|bmp|gif)$/.test(lower)
+          if (!graphic) return null
+          return {
+            snippet: toSnippet(message),
+            path: item.path,
+            kind: gif ? ('gif' as const) : ('meme' as const),
+            laughScore: laughScoreFor(chat.messages, index),
+            graphic,
+            reactionCount: message.reactions.length,
+          }
+        })
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
     )
-    .map(({ message, index }) => ({
-      snippet: toSnippet(message),
-      source: 'gif',
-      title: message.text || 'GIF',
-      caption: message.text || '',
-      author: message.sender,
-      laughScore: laughScoreFor(chat.messages, index),
-    }))
-    .filter((item) => item.laughScore >= 3)
-    .sort((a, b) => b.laughScore - a.laughScore)
-    .slice(0, 4)
+    .filter((item) => item.reactionCount >= 1 || item.laughScore >= 2 || item.kind === 'gif')
+    .sort(
+      (a, b) =>
+        b.reactionCount - a.reactionCount ||
+        b.laughScore - a.laughScore ||
+        Number(b.graphic) - Number(a.graphic)
+    )
+    .filter((item, index, list) => list.findIndex((other) => other.path === item.path) === index)
+  const topGifs = rankedMemes.filter((item) => item.kind === 'gif').slice(0, 16)
+  const topMemes = rankedMemes.filter((item) => item.kind !== 'gif').slice(0, 32)
+  const memeHits: MemeHit[] = [...topGifs, ...topMemes]
+    .sort(
+      (a, b) =>
+        b.reactionCount - a.reactionCount ||
+        b.laughScore - a.laughScore ||
+        Number(b.kind === 'gif') - Number(a.kind === 'gif')
+    )
+    .map(({ snippet, path, kind, laughScore }) => ({ snippet, path, kind, laughScore }))
   const sharePool = [...SOCIAL_SOURCES].flatMap((source) =>
     rankedShares.filter((item) => item.source === source).slice(0, 20)
   )
-  const funniest = [...sharePool, ...gifMemes]
+  const funniest = sharePool
     .sort((a, b) => b.laughScore - a.laughScore)
     .filter((item, index, list) => list.findIndex((other) => other.snippet.id === item.snippet.id) === index)
   const preferredByPerson = [...new Set(shareMessages.map(({ message }) => message.sender))]
@@ -509,17 +551,7 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
         preferredByPerson,
         funniest,
       }
-    : gifMemes.length
-      ? {
-          shareCount: gifMemes.length,
-          sources: [{ label: 'gif', count: gifMemes.length }],
-          sharers: [],
-          topSource: 'gif',
-          topSharer: null,
-          preferredByPerson: [],
-          funniest: gifMemes,
-        }
-      : null
+    : null
 
   const lore: LoreHit[] = []
   let killer: { message: ChatMessage; gap: number; next?: ChatMessage } | null = null
@@ -659,9 +691,10 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
   if (gameStats) {
     gameStats.highlights = pickEvidence(
       gameHighlightPool.length ? gameHighlightPool : gameMessages,
-      4,
+      12,
       [],
-      claimedMessages
+      claimedMessages,
+      replyCounts
     )
     claimSnippets(gameStats.highlights, claimedMessages, claimedPhotos)
   }
@@ -673,10 +706,14 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
     claimSnippet(item.followup, claimedMessages, claimedPhotos)
   })
 
-  const topPhrases = rankPhrases(socialMessages, 4, 4, 2, claimedMessages)
-  topPhrases.forEach((phrase) => claimSnippets(phrase.examples, claimedMessages, claimedPhotos))
+  const topPhrases = rankPhrases(socialMessages, 3, 48, 0, undefined, 6)
 
-  const emojiExamples = topEmoji ? pickEvidence(emojiMessages, 5, [], claimedMessages) : []
+  const claimedEmojiExamples = topEmoji ? pickEvidence(emojiMessages, 16, [], claimedMessages, replyCounts) : []
+  const emojiExamples = claimedEmojiExamples.length
+    ? claimedEmojiExamples
+    : topEmoji
+      ? pickEvidence(emojiMessages, 16, [], undefined, replyCounts)
+      : []
   const emojiScenes = emojiExamples.map((example) => {
     const index = chat.messages.findIndex((message) => message.id === example.id)
     const before = index > 0 ? chat.messages[index - 1] : null
@@ -687,6 +724,37 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
   })
   claimSnippets(emojiExamples, claimedMessages, claimedPhotos)
 
+  const emojiExamplesByLabel: Record<string, ReturnType<typeof pickEvidence>> = {}
+  topEmojis.forEach((emoji) => {
+    const pool = socialMessages.filter((message) => extractEmojis(message.text).includes(emoji.label))
+    const claimed = pickEvidence(pool, 16, [], claimedMessages, replyCounts)
+    emojiExamplesByLabel[emoji.label] = claimed.length
+      ? claimed
+      : pickEvidence(pool, 16, [], undefined, replyCounts)
+  })
+
+  const emojiByPerson: PersonEmojis[] = rankedPeople.map((person) => ({
+    name: person.name,
+    emojis: sortRows(emojiBySender.get(person.name) ?? new Map()).slice(0, 5),
+  }))
+  const emojiExamplesByPerson: Record<string, Record<string, ReturnType<typeof pickEvidence>>> = {}
+  emojiByPerson.forEach((person) => {
+    emojiExamplesByPerson[person.name] = {}
+    person.emojis.forEach((emoji) => {
+      const pool = socialMessages.filter(
+        (message) =>
+          message.sender === person.name && extractEmojis(message.text).includes(emoji.label)
+      )
+      emojiExamplesByPerson[person.name][emoji.label] = pickEvidence(
+        pool,
+        16,
+        [],
+        undefined,
+        replyCounts
+      )
+    })
+  })
+
   const topReactionMessages = topReaction
     ? [...reactedMessages]
         .filter(
@@ -694,53 +762,53 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
             !claimedMessages.has(message.id) &&
             message.reactions.some((reaction) => reaction.value === topReaction.label)
         )
-        .sort((a, b) => b.reactions.length - a.reactions.length || a.timestampMs - b.timestampMs)
-        .slice(0, 4)
+        .sort(
+          (a, b) =>
+            b.reactions.filter((reaction) => reaction.value === topReaction.label).length -
+              a.reactions.filter((reaction) => reaction.value === topReaction.label).length ||
+            b.reactions.length - a.reactions.length ||
+            a.timestampMs - b.timestampMs
+        )
+        .slice(0, 8)
     : []
   const topReactionMessage = topReactionMessages[0]
   claimSnippets(topReactionMessages.map(toReacted), claimedMessages, claimedPhotos)
 
-  const rankedReactions = sortRows(reactionTypes).slice(0, 48)
+  const rankedReactions = sortRows(reactionTypes)
   const reactionExamples: Record<string, ReturnType<typeof toReacted>[]> = {}
   rankedReactions.forEach((reaction) => {
     reactionExamples[reaction.label] = [...reactedMessages]
       .filter((message) => message.reactions.some((item) => item.value === reaction.label))
-      .sort((a, b) => b.reactions.length - a.reactions.length || a.timestampMs - b.timestampMs)
-      .slice(0, 8)
-      .map(toReacted)
+      .sort(
+        (a, b) =>
+          b.reactions.filter((item) => item.value === reaction.label).length -
+            a.reactions.filter((item) => item.value === reaction.label).length ||
+          b.reactions.length - a.reactions.length ||
+          a.timestampMs - b.timestampMs
+      )
+      .slice(0, 24)
+      .map((message) => withReplies(toReacted(message)))
   })
 
   const photosByPersonStandouts: PersonPhotos[] = rankedPhotos.map((row) => {
-    const photos = standoutPhotos(photosBySender.get(row.name) ?? [], 8, claimedPhotos)
+    const photos = standoutPhotos(photosBySender.get(row.name) ?? [], 24, claimedPhotos)
     photos.forEach((photo) => claimPhoto(photo, claimedMessages, claimedPhotos))
     return { name: row.name, photos }
   })
   const photographerPhotos = photosByPersonStandouts.find((row) => row.name === topPhotographer)?.photos ?? []
-  const featuredPhotoPaths = standoutPhotos(featured, 8, claimedPhotos)
+  const featuredPhotoPaths = standoutPhotos(featured, 24, claimedPhotos)
   featuredPhotoPaths.forEach((photo) => claimPhoto(photo, claimedMessages, claimedPhotos))
 
-  const replyCounts = new Map<string, number>()
-  children.forEach((replies, id) => replyCounts.set(id, replies.length))
-  const coverCandidates = chat.groupPhotoPath
-    ? []
-    : pickCoverCandidates(featured, chat.messages, replyCounts)
-
-  const peakHourSamples = pickEvidence(
-    peakHourMessages,
-    6,
-    rankPhrases(peakHourMessages, 2, 3).map((phrase) => phrase.label),
-    claimedMessages,
-    replyCounts
-  )
-  claimSnippets(peakHourSamples, claimedMessages, claimedPhotos)
+  const coverCandidates = pickCoverCandidates(featured, chat.messages, replyCounts)
 
   const hourSamples = Array.from({ length: 24 }, (_, hour) => {
-    if (peakHourBucket && hour === peakHourBucket.hour) return peakHourSamples
     const hourMessages = socialMessages.filter(
       (message) => message.timestampMs && hourOf(message) === hour
     )
-    return pickEvidence(hourMessages, 6, [], undefined, replyCounts)
+    return spreadWindow(hourMessages, 28)
   })
+  const peakHourSamples = peakHourBucket ? hourSamples[peakHourBucket.hour] : []
+  claimSnippets(peakHourSamples, claimedMessages, claimedPhotos)
 
   const rankedDays = [...days.entries()]
     .map(([isoDate, day]) => ({ isoDate, count: day.count, ms: day.ms }))
@@ -753,7 +821,7 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
     )
     const talkers = new Map<string, number>()
     dayMessages.forEach((message) => bump(talkers, message.sender))
-    const samples = pickEvidence(dayMessages, 12, [], undefined, replyCounts)
+    const samples = spreadWindow(dayMessages, 36)
     if (busiestDay && day.isoDate === busiestDay.isoDate) {
       claimSnippets(samples, claimedMessages, claimedPhotos)
     }
@@ -797,7 +865,7 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
       user.mostReacted = fallback ? toReacted(fallback) : user.mostReacted
     }
     if (user.mostReacted) claimSnippet(user.mostReacted, claimedMessages, claimedPhotos)
-    user.sampleMessages = pickEvidence(userMessages, 3, [], claimedMessages)
+    user.sampleMessages = pickEvidence(userMessages, 16, [], claimedMessages, replyCounts)
     claimSnippets(user.sampleMessages, claimedMessages, claimedPhotos)
   }
 
@@ -835,6 +903,9 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
     topEmojiStory: topEmoji
       ? { emoji: topEmoji.label, count: topEmoji.count, examples: emojiExamples, scenes: emojiScenes }
       : null,
+    emojiExamples: emojiExamplesByLabel,
+    emojiByPerson,
+    emojiExamplesByPerson,
     topReactions: rankedReactions,
     topReactionExample: topReactionMessage ? toReacted(topReactionMessage) : null,
     topReactionExamples: topReactionMessages.map(toReacted),
@@ -862,6 +933,7 @@ export const computeStats = (chat: NormalizedChat): WrappedStats => {
     photosByPersonStandouts,
     gameStats,
     shareStats,
+    memeHits,
     lore,
     user,
   }
@@ -893,6 +965,10 @@ export const collectPhotoPaths = (stats: WrappedStats) => {
   Object.values(stats.reactionExamples).forEach((examples) => examples.forEach(addMessage))
   stats.coverCandidates.forEach((candidate) => add(candidate.path))
   stats.topEmojiStory?.examples.forEach(addMessage)
+  Object.values(stats.emojiExamples).forEach((examples) => examples.forEach(addMessage))
+  Object.values(stats.emojiExamplesByPerson).forEach((byEmoji) =>
+    Object.values(byEmoji).forEach((examples) => examples.forEach(addMessage))
+  )
   stats.topEmojiStory?.scenes.forEach((scene) => {
     addMessage(scene.before)
     addMessage(scene.message)
@@ -908,6 +984,10 @@ export const collectPhotoPaths = (stats: WrappedStats) => {
   stats.shareStats?.funniest.forEach((item) => {
     addMessage(item.snippet)
     addMessage(item.followup)
+  })
+  stats.memeHits.forEach((item) => {
+    add(item.path)
+    addMessage(item.snippet)
   })
   stats.lore.forEach((item) => {
     addMessage(item.message)

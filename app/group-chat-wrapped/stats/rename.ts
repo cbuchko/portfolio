@@ -16,22 +16,42 @@ import {
 
 const rename = (value: string, names: Record<string, string>) => names[value] ?? value
 
+const uniqueDetails = (reactions: ChatSnippet['reactionDetails']) => {
+  if (!reactions) return reactions
+  const seen = new Set<string>()
+  return reactions.filter((reaction) => {
+    const key = reaction.from.trim().toLowerCase()
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 const renameReactions = (reactions: ChatSnippet['reactionDetails'], names: Record<string, string>) =>
-  reactions?.map((reaction) => ({ ...reaction, from: rename(reaction.from, names) }))
+  uniqueDetails(reactions?.map((reaction) => ({ ...reaction, from: rename(reaction.from, names) })))
 
-const renameSnippet = (snippet: ChatSnippet, names: Record<string, string>): ChatSnippet => ({
-  ...snippet,
-  sender: rename(snippet.sender, names),
-  reactionDetails: renameReactions(snippet.reactionDetails, names),
-  context: snippet.context?.map((item) => renameSnippet(item, names)),
-})
+const renameSnippet = (snippet: ChatSnippet, names: Record<string, string>): ChatSnippet => {
+  const reactionDetails = renameReactions(snippet.reactionDetails, names)
+  return {
+    ...snippet,
+    sender: rename(snippet.sender, names),
+    reactions: reactionDetails?.map((reaction) => reaction.value) ?? snippet.reactions,
+    reactionDetails,
+    context: snippet.context?.map((item) => renameSnippet(item, names)),
+  }
+}
 
-const renameReacted = (message: ReactedMessage, names: Record<string, string>): ReactedMessage => ({
-  ...message,
-  sender: rename(message.sender, names),
-  reactionDetails: renameReactions(message.reactionDetails, names),
-  context: message.context?.map((item) => renameSnippet(item, names)),
-})
+const renameReacted = (message: ReactedMessage, names: Record<string, string>): ReactedMessage => {
+  const reactionDetails = renameReactions(message.reactionDetails, names)
+  return {
+    ...message,
+    sender: rename(message.sender, names),
+    reactions: reactionDetails?.map((reaction) => reaction.value) ?? message.reactions,
+    reactionDetails,
+    reactionCount: reactionDetails?.length ?? message.reactionCount,
+    context: message.context?.map((item) => renameSnippet(item, names)),
+  }
+}
 
 const renamePhrases = (phrases: PhraseHit[], names: Record<string, string>): PhraseHit[] =>
   phrases.map((phrase) => ({
@@ -180,11 +200,13 @@ export const applyDisplayNames = (
     ...photo,
     sender: rename(photo.sender, names),
     reactions: renameReactions(photo.reactions, names),
+    reactionCount: renameReactions(photo.reactions, names)?.length ?? photo.reactionCount,
   })),
   photographerPhotos: stats.photographerPhotos.map((photo) => ({
     ...photo,
     sender: rename(photo.sender, names),
     reactions: renameReactions(photo.reactions, names),
+    reactionCount: renameReactions(photo.reactions, names)?.length ?? photo.reactionCount,
   })),
   photosByPersonStandouts: stats.photosByPersonStandouts.map((person) => ({
     name: rename(person.name, names),
@@ -192,14 +214,40 @@ export const applyDisplayNames = (
       ...photo,
       sender: rename(photo.sender, names),
       reactions: renameReactions(photo.reactions, names),
+      reactionCount: renameReactions(photo.reactions, names)?.length ?? photo.reactionCount,
     })),
   })),
   gameStats: renameGames(stats.gameStats, names),
   shareStats: renameShares(stats.shareStats, names),
+  memeHits: stats.memeHits.map((item) => ({
+    ...item,
+    snippet: renameSnippet(item.snippet, names),
+  })),
   lore: renameLore(stats.lore, names),
   peakHour: renameHour(stats.peakHour, names),
   busiestDay: renameDay(stats.busiestDay, names),
   topEmojiStory: renameEmoji(stats.topEmojiStory, names),
+  emojiExamples: Object.fromEntries(
+    Object.entries(stats.emojiExamples).map(([label, examples]) => [
+      label,
+      examples.map((example) => renameSnippet(example, names)),
+    ])
+  ),
+  emojiByPerson: stats.emojiByPerson.map((person) => ({
+    ...person,
+    name: rename(person.name, names),
+  })),
+  emojiExamplesByPerson: Object.fromEntries(
+    Object.entries(stats.emojiExamplesByPerson).map(([name, byEmoji]) => [
+      rename(name, names),
+      Object.fromEntries(
+        Object.entries(byEmoji).map(([label, examples]) => [
+          label,
+          examples.map((example) => renameSnippet(example, names)),
+        ])
+      ),
+    ])
+  ),
   awards: renameAwards(stats.awards, names),
   user: renameUser(stats.user, names),
 })

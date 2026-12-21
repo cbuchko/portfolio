@@ -41,6 +41,11 @@ export type PersonPhotos = {
   photos: FeaturedPhoto[]
 }
 
+export type PersonEmojis = {
+  name: string
+  emojis: CountRow[]
+}
+
 export type ChatSnippet = {
   id: string
   sender: string
@@ -54,6 +59,7 @@ export type ChatSnippet = {
   linkTitle?: string
   linkSource?: string
   replyToId?: string
+  replyCount?: number
   context?: ChatSnippet[]
 }
 
@@ -71,6 +77,7 @@ export type ReactedMessage = {
   linkTitle?: string
   linkSource?: string
   replyToId?: string
+  replyCount?: number
   context?: ChatSnippet[]
 }
 
@@ -151,6 +158,13 @@ export type ShareHit = {
   followup?: ChatSnippet
 }
 
+export type MemeHit = {
+  snippet: ChatSnippet
+  path: string
+  kind: 'gif' | 'meme'
+  laughScore: number
+}
+
 export type PreferredApp = {
   name: string
   source: string
@@ -220,6 +234,9 @@ export type WrappedStats = {
   dayActivity: DayActivity[]
   topEmojis: CountRow[]
   topEmojiStory: EmojiStory | null
+  emojiExamples: Record<string, ChatSnippet[]>
+  emojiByPerson: PersonEmojis[]
+  emojiExamplesByPerson: Record<string, Record<string, ChatSnippet[]>>
   topReactions: CountRow[]
   topReactionExample: ReactedMessage | null
   topReactionExamples: ReactedMessage[]
@@ -239,6 +256,7 @@ export type WrappedStats = {
   photosByPersonStandouts: PersonPhotos[]
   gameStats: GameStats | null
   shareStats: ShareStats | null
+  memeHits: MemeHit[]
   lore: LoreHit[]
   user: UserStats | null
 }
