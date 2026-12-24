@@ -1,0 +1,100 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: center;
+}
+
+.filters {
+  display: flex;
+  gap: 24px;
+  font-size: 1.125rem;
+}
+
+.filters button {
+  padding: 8px 0;
+  color: #5c5f66;
+  cursor: pointer;
+}
+
+.filters button[aria-pressed='true'] {
+  color: #9b5094;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.filters button:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid #9b5094;
+  outline-offset: 4px;
+}
+
+/* Typing in the search should not make the page jump shorter. */
+.years {
+  min-height: 80svh;
+}
+
+.years > section {
+  padding-top: 64px;
+}
+
+.nothing {
+  padding-top: 64px;
+  font-size: 1.25rem;
+}
+
+/* ---- One post ---- */
+
+.post {
+  display: grid;
+  gap: 32px;
+}
+
+.back {
+  align-self: start;
+  justify-self: start;
+  color: #9b5094;
+  font-size: 1.125rem;
+  line-height: 1.8;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.around {
+  display: grid;
+  gap: 24px;
+  padding-top: 48px;
+}
+
+.around a {
+  justify-self: start;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.around small {
+  display: block;
+  color: #5c5f66;
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .filters button:hover,
+  .around a:hover {
+    color: #9b5094;
+  }
+}
+
+@media (min-width: 768px) {
+  .post {
+    grid-template-columns: 1fr calc((200% - var(--gap)) / 3);
+    column-gap: var(--gap);
+  }
+
+  .around {
+    grid-column: 2;
+  }
+}

@@ -14,7 +14,7 @@
         "rule": "broken-image",
         "value": "*",
         "files": [
-          "app/group-chat-wrapped/parse/imessage-html.ts"
+          "app/group-chat-replay/parse/imessage-html.ts"
         ],
         "createdAt": "2026-12-21T05:18:39.514Z",
         "reason": "Agent: parser regexes match transcript img tags; this file never renders images"

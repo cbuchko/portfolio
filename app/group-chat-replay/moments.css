@@ -1,0 +1,1407 @@
+/* The Orbit, the biggest day, Instant Replay, Inside jokes and Who said it. */
+
+.gcw-section.gcw-section-orbit,
+.gcw-section.gcw-section-replay,
+.gcw-section.gcw-section-jokes,
+.gcw-section.gcw-section-who-said {
+  max-width: min(1320px, 100%);
+  overflow: hidden;
+}
+
+.gcw-section.gcw-section-busiest-day {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ---- Shared ---- */
+.gcw-play {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gcw-accent);
+  color: var(--gcw-accent-ink);
+  cursor: pointer;
+  transition: transform 140ms var(--gcw-ease-out), background 140ms ease;
+}
+
+.gcw-play:active {
+  transform: scale(0.94);
+}
+
+.gcw-play:focus-visible,
+.gcw-planet:focus-visible,
+.gcw-joke:focus-visible,
+.gcw-cast-seat:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 3px;
+}
+
+.gcw-speed {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--gcw-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gcw-speed:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 3px;
+}
+
+.gcw-play svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gcw-play:hover {
+    background: #ff6bb3;
+  }
+}
+
+/* One control bar for every slide that plays through time. */
+.gcw-timeline {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(640px, 100%);
+  margin: 0 auto;
+}
+
+.gcw-timeline output {
+  flex: 0 0 8.6em;
+  font-size: 0.95rem;
+  text-align: right;
+}
+
+.gcw-mobile .gcw-timeline output {
+  font-size: 0.86rem;
+}
+
+.gcw-track {
+  --thumb: 16px;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+}
+
+.gcw-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.gcw-track input:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.gcw-track input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--gcw-accent) calc(var(--thumb) / 2 + var(--done) * (100% - var(--thumb))),
+    rgba(255, 255, 255, 0.22) 0
+  );
+}
+
+.gcw-track input::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.gcw-track input::-moz-range-progress {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--gcw-accent);
+}
+
+.gcw-track input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gcw-accent);
+}
+
+.gcw-track input::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: var(--gcw-accent);
+}
+
+/* One tick for each message, so the rush is visible before it arrives. */
+.gcw-track b {
+  position: absolute;
+  left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb)));
+  bottom: 32px;
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.gcw-intro-cast {
+  width: min(1100px, 100%);
+  margin-top: 44px;
+}
+
+.gcw-mobile .gcw-intro-cast {
+  margin-top: 32px;
+}
+
+.gcw-cast {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px 8px;
+}
+
+.gcw-cast-seat {
+  position: relative;
+  width: min(104px, calc((100% - (var(--people) - 1) * 8px) / var(--people)));
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.gcw-cast-seat .gcw-person {
+  width: 100%;
+}
+
+.gcw-mobile .gcw-cast {
+  gap: 10px 4px;
+}
+
+.gcw-mobile .gcw-cast-seat {
+  width: min(84px, calc((100% - (var(--per-row) - 1) * 4px) / var(--per-row)));
+}
+
+/* ---- The Orbit ---- */
+.gcw-orbit {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gcw-orbit .gcw-body strong {
+  color: var(--gcw-ink);
+}
+
+.gcw-orbit-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.gcw-orbit-main {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(240px, 27%, 340px);
+  gap: 24px;
+}
+
+.gcw-orbit-board {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.gcw-orbit-board h3 {
+  margin: 0 0 10px;
+  color: var(--gcw-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.gcw-orbit-board ol {
+  --face: 24px;
+  position: relative;
+  flex: 0 1 calc(var(--row) * 10);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each pair slides to its new place when it overtakes another. */
+.gcw-orbit-board li {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--row);
+  display: grid;
+  grid-template-columns: 1.3em var(--face) var(--face) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 6px;
+  font-size: 0.95rem;
+  line-height: 1.15;
+  transition: transform 420ms var(--gcw-ease-out), opacity 240ms ease;
+}
+
+.gcw-orbit-board li.is-off {
+  opacity: 0;
+}
+
+.gcw-orbit-board b {
+  color: var(--gcw-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-orbit-board .gcw-avatar + .gcw-avatar {
+  margin-left: -4px;
+}
+
+.gcw-orbit-board strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-orbit-board em {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 5px;
+  border-radius: 5px;
+  transform-origin: left;
+}
+
+.gcw-mobile .gcw-orbit-main {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.gcw-mobile .gcw-orbit-board h3 {
+  margin-bottom: 2px;
+  font-size: 0.84rem;
+}
+
+.gcw-mobile .gcw-orbit-board ol {
+  --face: 18px;
+  flex: 0 0 calc(var(--row) * 3);
+}
+
+.gcw-mobile .gcw-orbit-board li {
+  font-size: 0.86rem;
+}
+
+.gcw-mobile .gcw-orbit-board em {
+  bottom: 0;
+  height: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-orbit-board li {
+    transition: none;
+  }
+}
+
+.gcw-orbit-field > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.gcw-orbit-field line {
+  stroke: #f4f4f5;
+  stroke-linecap: round;
+}
+
+.gcw-orbit-field line.is-best {
+  stroke: var(--gcw-accent);
+}
+
+.gcw-planet {
+  --r: 12px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gcw-ink);
+  font: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.gcw-planet .gcw-avatar {
+  position: absolute;
+  left: calc(var(--r) * -1);
+  top: calc(var(--r) * -1);
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  transition: scale 200ms var(--gcw-ease-out);
+}
+
+/* These are steered frame by frame. */
+.gcw-planet .gcw-avatar-eyes,
+.gcw-planet .gcw-eye {
+  transition: none;
+}
+
+/* A bigger target than the planet itself, for thumbs. */
+.gcw-planet::before {
+  content: '';
+  position: absolute;
+  left: calc(max(var(--r), 22px) * -1);
+  top: calc(max(var(--r), 22px) * -1);
+  width: calc(max(var(--r), 22px) * 2);
+  height: calc(max(var(--r), 22px) * 2 + 12px);
+}
+
+.gcw-planet span {
+  position: absolute;
+  top: calc(var(--r) + 4px);
+  left: 0;
+  transform: translateX(-50%);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: opacity 180ms ease;
+}
+
+.gcw-planet.is-chosen .gcw-avatar,
+.gcw-planet:hover .gcw-avatar {
+  scale: 1.08;
+}
+
+.gcw-planet.is-chosen span {
+  top: calc(var(--r) * 1.08 + 9px);
+}
+
+.gcw-planet.is-chosen .gcw-avatar-head > path {
+  stroke: var(--gcw-ink);
+  stroke-width: 2.4;
+}
+
+.gcw-planet.is-far span {
+  opacity: 0.75;
+}
+
+.gcw-mobile .gcw-planet span {
+  font-size: 0.74rem;
+}
+
+/* Conversations shared with whoever is picked, where everyone else's eyes were. */
+.gcw-orbit.has-focus .gcw-planet:not(.is-chosen) .gcw-avatar-eyes {
+  opacity: 0;
+}
+
+.gcw-planet b {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: var(--gcw-accent-ink);
+  font-size: 0.86rem;
+  line-height: 1;
+}
+
+.gcw-orbit-key {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 30px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  color: #c8c8d2;
+  font-size: 0.95rem;
+}
+
+.gcw-orbit-key li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.gcw-orbit-key svg {
+  width: 44px;
+  height: 20px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.gcw-mobile .gcw-orbit-key {
+  margin-top: 8px;
+  gap: 2px 14px;
+  margin-bottom: 4px;
+  font-size: 0.84rem;
+}
+
+.gcw-mobile .gcw-orbit .gcw-body {
+  min-height: 2.7em;
+  text-wrap: balance;
+}
+
+.gcw-mobile .gcw-planet b {
+  font-size: 0.8rem;
+}
+
+
+
+
+/* ---- Biggest day ---- */
+.gcw-day-top {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: clamp(28px, calc(5 * var(--gcw-vh)), 48px) 20px 0;
+  pointer-events: none;
+}
+
+.gcw-section-busiest-day {
+  position: relative;
+}
+
+.gcw-day-top .gcw-controls {
+  pointer-events: auto;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.gcw-day-top .gcw-menu-label,
+.gcw-day-top .gcw-body {
+  color: #fff;
+}
+
+.gcw-day-top h2,
+.gcw-day-top .gcw-body,
+.gcw-day-now {
+  text-shadow: 0 1px 10px rgba(5, 8, 30, 0.45);
+}
+
+.gcw-day-top .gcw-toggle button:not(.is-active),
+.gcw-day-top .gcw-menu-trigger {
+  background: rgba(11, 11, 13, 0.45);
+}
+
+.gcw-day {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(160px, calc(21 * var(--gcw-vh)), 196px) 20px 12px;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(180deg, var(--sky-top), var(--sky-low) 78%);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gcw-day:active {
+  cursor: grabbing;
+}
+
+.gcw-day-stars {
+  position: absolute;
+  z-index: -3;
+  inset: 0;
+  opacity: var(--stars);
+}
+
+.gcw-day-stars i {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.gcw-day-orb {
+  position: absolute;
+  z-index: -2;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.gcw-day-orb i {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  margin: -42px;
+  border-radius: 50%;
+  background: #ffd98a;
+  box-shadow: 0 0 48px 8px rgba(255, 214, 110, 0.3);
+  transition: background 700ms ease, box-shadow 700ms ease;
+}
+
+.gcw-day-orb.is-moon i {
+  background: #e9ebff;
+  box-shadow: inset -16px -8px 0 0 #b9bfe6;
+}
+
+.gcw-mobile .gcw-day-orb i {
+  width: 60px;
+  height: 60px;
+  margin: -30px;
+}
+
+.gcw-day-hills {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+
+.gcw-day-hills path {
+  fill: #0b0b0d;
+}
+
+.gcw-day-hills .is-past {
+  fill: #2a1626;
+}
+
+.gcw-day-now {
+  position: absolute;
+  z-index: 1;
+  left: 28px;
+  top: 132px;
+}
+
+.gcw-day-now p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-day-clock {
+  font-size: 3.4rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.gcw-day-clock small {
+  margin-left: 0.25em;
+  font-size: 0.36em;
+  letter-spacing: 0;
+}
+
+.gcw-day-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(480px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.gcw-day-message {
+  flex: 0 0 auto;
+  padding: 16px 0 6px;
+  animation: gcw-moment-pop 320ms var(--gcw-ease-out) both;
+}
+
+.gcw-day-message.is-out {
+  position: absolute;
+  visibility: hidden;
+}
+
+.gcw-day-message .gcw-bubble-photo,
+.gcw-day-message .gcw-photo-plain img,
+.gcw-day-message .gcw-photo-pending {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(24 * var(--gcw-vh));
+}
+
+/* The sky comes out of the page, so the slide has no hard edge at the top. */
+.gcw-day::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 auto;
+  height: 150px;
+  background: linear-gradient(180deg, var(--gcw-bg), transparent);
+}
+
+.gcw-day .gcw-cast {
+  padding: 30px 0 4px;
+}
+
+.gcw-day .gcw-person-name {
+  text-shadow: 0 1px 4px rgba(5, 8, 30, 0.6);
+}
+
+/* Dimmed, not see-through, or the hills would show in their faces. */
+.gcw-day .gcw-avatar {
+  transition: filter 240ms ease;
+}
+
+.gcw-day .gcw-avatar.is-asleep {
+  filter: brightness(0.5) saturate(0.7);
+}
+
+.gcw-mobile .gcw-day {
+  padding: 244px 12px 8px;
+}
+
+.gcw-mobile .gcw-day-top {
+  padding: 24px 12px 0;
+}
+
+.gcw-mobile .gcw-day-now {
+  left: 0;
+  right: 0;
+  top: 196px;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.gcw-mobile .gcw-day-clock {
+  font-size: 2.1rem;
+}
+
+/* ---- Instant Replay ---- */
+.gcw-replay {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 390px);
+  grid-template-rows: minmax(0, 1fr);
+  justify-content: center;
+  align-items: center;
+  gap: 72px;
+  padding-top: 10px;
+}
+
+
+.gcw-replay-clock {
+  margin: 0 0 6px;
+  font-size: 5rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-replay-clock small {
+  margin-left: 0.2em;
+  font-size: 0.3em;
+  letter-spacing: 0;
+}
+
+.gcw-replay-count {
+  margin: 0 0 26px;
+  font-size: 1.3rem;
+}
+
+.gcw-replay-count strong {
+  display: inline-block;
+  color: var(--gcw-accent);
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+  animation: gcw-moment-bump 200ms ease-out;
+}
+
+
+
+.gcw-replay-phone {
+  height: min(760px, 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 36px;
+  background: #000;
+  overflow: hidden;
+}
+
+.gcw-replay-screen {
+  height: 100%;
+  padding: 0 14px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.gcw-replay:not(.is-ended) .gcw-replay-screen {
+  scrollbar-width: none;
+}
+
+.gcw-replay-list {
+  min-height: 100%;
+  padding: 26px 0 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.gcw-replay-message {
+  display: grid;
+}
+
+.gcw-replay-message > div {
+  min-height: 0;
+  padding: 3px 0;
+  transform-origin: 0 100%;
+  animation: gcw-moment-fade 200ms ease both;
+}
+
+.gcw-replay-message.has-taps > div {
+  padding-top: 24px;
+}
+
+.gcw-replay-message .gcw-tapback-float {
+  animation: gcw-moment-tap 340ms cubic-bezier(0.2, 1.7, 0.4, 1) 420ms both;
+}
+
+.gcw-replay-message .gcw-bubble-photo,
+.gcw-replay-message .gcw-photo-plain img {
+  width: auto;
+  max-width: 100%;
+  max-height: 260px;
+}
+
+.gcw-mobile .gcw-replay {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.gcw-mobile .gcw-replay-info {
+  flex: 0 0 auto;
+  text-align: center;
+}
+
+.gcw-mobile .gcw-replay-clock {
+  margin: 8px 0 2px;
+  font-size: 2.7rem;
+}
+
+.gcw-mobile .gcw-replay-count {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.gcw-mobile .gcw-replay-phone {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  border-radius: 26px;
+}
+
+
+/* ---- Inside jokes ---- */
+.gcw-jokes {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gcw-jokes-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 780px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 40px;
+}
+
+.gcw-jokes-chart {
+  position: relative;
+  min-height: 0;
+}
+
+.gcw-jokes-chart svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.gcw-jokes-chart text {
+  fill: var(--gcw-muted);
+  font-size: 0.82rem;
+}
+
+.gcw-jokes-year {
+  stroke: rgba(255, 255, 255, 0.1);
+}
+
+.gcw-ridge {
+  clip-path: inset(-10px 100% -10px 0);
+  opacity: 0.62;
+  transition: clip-path var(--draw) linear, opacity 200ms ease;
+}
+
+.gcw-jokes-chart.is-drawn .gcw-ridge {
+  clip-path: inset(-10px -10px -10px -10px);
+}
+
+.gcw-ridge.is-on {
+  opacity: 1;
+}
+
+.gcw-ridge-area {
+  fill: currentColor;
+  opacity: 0.2;
+}
+
+.is-on .gcw-ridge-area {
+  opacity: 0.42;
+}
+
+.gcw-ridge-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.gcw-ridge-life {
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.gcw-ridge circle {
+  fill: currentColor;
+}
+
+.gcw-ridge-end {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.gcw-ridge-alive {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gcw-moment-beat 1.4s ease-in-out infinite;
+}
+
+.gcw-joke {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+}
+
+/* Pushes the name out to where the joke began, and gives way when the name needs the room. */
+.gcw-joke::before {
+  content: '';
+  flex: 0 1 var(--from);
+}
+
+.gcw-joke span {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  font-family: 'Caveat', cursive;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 300ms ease calc(var(--draw) * var(--born));
+}
+
+.gcw-joke.is-right {
+  flex-direction: row-reverse;
+}
+
+.is-drawn .gcw-joke span {
+  opacity: 1;
+}
+
+.gcw-joke small {
+  margin-left: 10px;
+  color: var(--gcw-muted);
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 400;
+}
+
+.gcw-joke.is-on small {
+  color: var(--gcw-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gcw-joke:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+
+.gcw-joke-story {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 20px;
+  animation: gcw-moment-fade 240ms ease both;
+}
+
+.gcw-joke-story h3 {
+  margin: 0;
+  font-family: 'Caveat', cursive;
+  font-size: 3rem;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.gcw-joke-story > .gcw-body {
+  margin-top: -12px;
+}
+
+.gcw-joke-story > div > p {
+  margin: 0 0 6px;
+  color: var(--gcw-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.gcw-joke-story .gcw-bubble-row {
+  color: var(--gcw-ink);
+}
+
+.gcw-joke-story > div:has(.has-tapbacks) > p {
+  margin-bottom: 26px;
+}
+
+.gcw-mobile .gcw-jokes-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gcw-mobile .gcw-jokes-chart {
+  flex: 1 1 0;
+}
+
+.gcw-mobile .gcw-joke span {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+
+.gcw-mobile .gcw-joke small {
+  margin-left: 6px;
+  font-size: 0.68rem;
+}
+
+.gcw-mobile .gcw-joke-story {
+  flex: 0 0 auto;
+  max-height: 62%;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.gcw-mobile .gcw-joke-story h3 {
+  display: none;
+}
+
+.gcw-mobile .gcw-joke-story > .gcw-body {
+  margin: 0;
+}
+
+/* ---- Who said it ---- */
+.gcw-who {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gcw-who .gcw-section-head .gcw-body {
+  color: var(--gcw-ink);
+  font-size: 1.05rem;
+}
+
+.gcw-who-score {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gcw-who-score li {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background 200ms ease, transform 260ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.gcw-who-score .is-now {
+  background: #fff;
+  transform: scale(1.25);
+}
+
+.gcw-who-score .is-right {
+  background: #4ade80;
+}
+
+.gcw-who-score .is-wrong {
+  background: #f87171;
+}
+
+.gcw-who-table {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px 0;
+}
+
+.gcw-who-card {
+  position: relative;
+  z-index: 2;
+  max-width: min(480px, 88%);
+  animation: gcw-moment-deal 420ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.gcw-who-bubble {
+  padding: 20px 28px 26px;
+  border-radius: 28px 28px 28px 6px;
+  background: #3a3a3c;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+}
+
+.gcw-who-card p {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.gcw-who-card .gcw-who-mystery {
+  margin-bottom: 6px;
+  color: var(--gcw-accent);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.gcw-who-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: min(480px, 92%);
+  animation: gcw-moment-pop 320ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.gcw-who-answer > p {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.gcw-who-answer.is-right > p {
+  color: #4ade80;
+}
+
+.gcw-who-answer.is-wrong > p {
+  color: #fca5a5;
+}
+
+.gcw-who-answer .gcw-bubble-row {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.gcw-who-answer .gcw-bubble {
+  max-width: 100%;
+}
+
+.gcw-who-over {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 14px;
+}
+
+.gcw-who-total {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  animation: gcw-moment-pop 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.gcw-who-total strong {
+  font-size: 4.6rem;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.gcw-who-total small {
+  color: var(--gcw-muted);
+  font-size: 0.45em;
+}
+
+.gcw-who-rounds {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  margin: 0;
+  /* Room on the right for reactions, which hang over the edge of their message. */
+  padding: 0 14px 4px 4px;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-content: safe center;
+  gap: 14px 22px;
+}
+
+.gcw-who-round {
+  zoom: var(--size, 1);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 22px;
+}
+
+.gcw-who-round > p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #fca5a5;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.gcw-who-round.is-right > p {
+  color: #4ade80;
+}
+
+.gcw-who-round > p svg {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 4px;
+  border-radius: 50%;
+  background: #f87171;
+  fill: none;
+  stroke: #1b0606;
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gcw-who-round.is-right > p svg {
+  background: #4ade80;
+  stroke: #04210e;
+}
+
+.gcw-who-round .gcw-bubble {
+  max-width: 100%;
+}
+
+@media (max-width: 960px) {
+  .gcw-who-rounds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.gcw-mobile .gcw-who-rounds {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+
+.gcw-mobile .gcw-who-round {
+  zoom: 1;
+}
+
+@media (max-height: 760px) {
+  .gcw-who-over {
+    gap: 4px;
+    padding-top: 6px;
+  }
+
+  .gcw-who-total strong {
+    font-size: 3rem;
+  }
+}
+
+.gcw-mobile .gcw-who-total strong {
+  font-size: 3.4rem;
+}
+
+.gcw-who .gcw-cast {
+  padding: 14px 0 10px;
+}
+
+.gcw-who .gcw-cast-seat {
+  padding: 10px 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms var(--gcw-ease-out);
+}
+
+.gcw-who .gcw-cast-seat:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+.gcw-who .gcw-cast-seat:disabled {
+  cursor: default;
+}
+
+.gcw-who .gcw-person-name,
+.gcw-who .gcw-avatar {
+  transition: opacity 200ms ease;
+}
+
+.gcw-who .gcw-cast-seat.is-out .gcw-person-name {
+  opacity: 0.45;
+}
+
+.gcw-who .gcw-avatar.is-asleep {
+  opacity: 0.45;
+}
+
+.gcw-who .gcw-person.is-winner {
+  --gold: #4ade80;
+}
+
+.gcw-who .gcw-person.is-winner .gcw-person-figure {
+  animation: gcw-moment-hop 460ms cubic-bezier(0.3, 0, 0.4, 1) 2;
+}
+
+.gcw-who .gcw-cast-seat.is-wrong .gcw-person-figure {
+  animation: gcw-moment-shake 380ms ease;
+}
+
+.gcw-who .gcw-cast-seat.is-wrong .gcw-person-name {
+  color: #fca5a5;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gcw-who .gcw-cast-seat:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  .gcw-who .gcw-cast-seat:not(:disabled):hover .gcw-person-figure {
+    transform: translateY(-6px);
+  }
+}
+
+.gcw-mobile .gcw-who-card {
+  max-width: 94%;
+}
+
+.gcw-mobile .gcw-who-card p {
+  font-size: 1.2rem;
+}
+
+.gcw-mobile .gcw-who-answer > p {
+  font-size: 1.35rem;
+}
+
+.gcw-mobile .gcw-who .gcw-person-figure {
+  width: 50px;
+}
+
+/* ---- Motion ---- */
+@keyframes gcw-moment-fade {
+  from { opacity: 0; }
+}
+
+@keyframes gcw-moment-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+}
+
+@keyframes gcw-moment-tap {
+  from { opacity: 0; scale: 0.2; }
+}
+
+@keyframes gcw-moment-bump {
+  from { transform: scale(1.22); }
+}
+
+@keyframes gcw-moment-beat {
+  50% { transform: scale(1.7); }
+}
+
+@keyframes gcw-moment-deal {
+  from { opacity: 0; transform: translateY(-40px) rotate(-5deg) scale(0.9); }
+}
+
+@keyframes gcw-moment-hop {
+  50% { transform: translateY(-20px); }
+}
+
+@keyframes gcw-moment-shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-section-orbit *,
+  .gcw-section-busiest-day *,
+  .gcw-section-replay *,
+  .gcw-section-jokes *,
+  .gcw-section-who-said * {
+    animation: none !important;
+    transition: opacity 160ms ease !important;
+  }
+}

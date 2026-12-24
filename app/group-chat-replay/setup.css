@@ -1,0 +1,1629 @@
+/* Everything before the recap: the opening page, bringing in a chat, the cast, loading and the
+   cover. All of it fills one screen, like a slide. */
+
+.gcw.is-app {
+  height: calc(100 * var(--gcw-vh));
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.gcw-top {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  height: calc(52px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 20px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.gcw-brand,
+.gcw-privacy {
+  margin: 0;
+}
+
+.gcw-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.gcw-brand .gcw-mascot {
+  width: 26px;
+}
+
+.gcw-mascot {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.gcw-privacy {
+  color: var(--gcw-muted);
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.gcw-story,
+.gcw-step {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+
+.gcw-btn-big {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 1.1rem;
+}
+
+/* ---- The opening page ---- */
+.gcw-open {
+  justify-content: safe center;
+  gap: clamp(10px, calc(3.4 * var(--gcw-vh)), 40px);
+}
+
+.gcw-open-words {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(5px, calc(1.3 * var(--gcw-vh)), 12px);
+}
+
+.gcw-open .gcw-mascot {
+  width: clamp(40px, calc(9.5 * var(--gcw-vh)), 84px);
+}
+
+.gcw-open h1 {
+  margin: 0;
+  font-size: clamp(2rem, min(calc(10.5 * var(--gcw-vw)) - 4px, calc(10.5 * var(--gcw-vh))), 5.4rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.gcw-open-words p {
+  margin: 0;
+  color: #d4d4dc;
+  font-size: clamp(1rem, calc(2.5 * var(--gcw-vh)), 1.3rem);
+  text-wrap: balance;
+}
+
+.gcw-open .gcw-btn-big {
+  margin-top: clamp(2px, calc(1 * var(--gcw-vh)), 10px);
+}
+
+.gcw-open .gcw-open-note {
+  color: var(--gcw-muted);
+  font-size: 0.92rem;
+}
+
+/* Little pictures of the recap, dropped on the table. They are drawings, so they only ever scale. */
+.gcw-glimpses {
+  flex: 0 1 400px;
+  align-self: stretch;
+  min-height: 0;
+  container-type: size;
+}
+
+.gcw-glimpses ul {
+  --wide: min(calc(80cqh * 0.93), 22.5cqw, 290px);
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.4cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gcw-glimpses li {
+  flex: 0 0 auto;
+  width: var(--wide);
+  border-radius: calc(var(--wide) * 0.08);
+  overflow: hidden;
+  background: #17171b;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 14px 40px rgba(0, 0, 0, 0.45);
+}
+
+.gcw-glimpses li:nth-child(1) {
+  rotate: -4deg;
+  translate: 0 3%;
+}
+
+.gcw-glimpses li:nth-child(2) {
+  rotate: 2.5deg;
+  translate: 0 -3%;
+}
+
+.gcw-glimpses li:nth-child(3) {
+  rotate: -2deg;
+  translate: 0 3%;
+}
+
+.gcw-glimpses li:nth-child(4) {
+  rotate: 4deg;
+  translate: 0 -1%;
+}
+
+.gcw-glimpses svg {
+  display: block;
+  width: 100%;
+}
+
+.gcw-mobile .gcw-glimpses {
+  flex-basis: 460px;
+}
+
+.gcw-mobile .gcw-glimpses ul {
+  --wide: min(calc(43cqh * 0.8), 44cqw);
+  display: grid;
+  grid-template-columns: repeat(2, var(--wide));
+  place-content: center;
+  gap: 2.5cqh 3cqw;
+}
+
+/* ---- Setup pages ---- */
+.gcw-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: clamp(12px, calc(3.5 * var(--gcw-vh)), 40px) 20px calc(clamp(12px, calc(2.5 * var(--gcw-vh)), 28px) + env(safe-area-inset-bottom));
+  text-align: center;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 79, 163, 0.14), transparent 34%),
+    radial-gradient(circle at 80% 70%, rgba(96, 165, 250, 0.12), transparent 32%);
+}
+
+.gcw-step-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.gcw-step-foot .gcw-btn {
+  min-width: 104px;
+  justify-content: center;
+}
+
+.gcw-step .gcw-link {
+  flex: 0 0 auto;
+  margin-top: 6px;
+  padding: 0 14px;
+}
+
+.gcw-bring-links {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.gcw-bring-links label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.gcw-bring-links input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gcw-bring-links label:has(:focus-visible) {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 3px;
+}
+
+.gcw-error {
+  color: #ffb4c8;
+}
+
+.gcw-step .gcw-error {
+  flex: 0 0 auto;
+  min-height: 1.5em;
+  margin: 12px 0;
+}
+
+.gcw-bring-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: clamp(170px, calc(34 * var(--gcw-vh)), 270px);
+  padding: 20px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 2px transparent;
+  transition:
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.gcw-bring.is-over .gcw-bring-card {
+  box-shadow: inset 0 0 0 2px var(--gcw-accent);
+}
+
+.gcw-bring-card strong:not(.gcw-progress *) {
+  max-width: 100%;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.gcw-bring-card small {
+  max-width: 30em;
+  margin-top: 8px;
+  color: #a9a9b6;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.gcw-bring-card span {
+  color: #c8c8d2;
+  text-wrap: balance;
+}
+
+.gcw-bring-icon {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+}
+
+.gcw-bring-icon {
+  fill: none;
+  stroke: var(--gcw-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- The link in the PDF ---- */
+/* The opening page with another button. */
+.gcw-sent.is-over {
+  box-shadow: inset 0 0 0 4px var(--gcw-accent);
+}
+
+.gcw-sent .gcw-btn-big {
+  min-width: 212px;
+  justify-content: center;
+}
+
+/* Says which file, so it can't be small print. */
+.gcw-sent .gcw-open-note {
+  color: #fff;
+  font-size: 1rem;
+}
+
+.gcw-sent .gcw-open-note.gcw-error {
+  color: #ffb4c8;
+}
+
+/* ---- Bringing a folder of messages ---- */
+/* The whole page takes the folder, whichever step is showing. */
+.gcw-messages.is-over {
+  box-shadow: inset 0 0 0 4px var(--gcw-accent);
+}
+
+.gcw-why .gcw-body {
+  max-width: 41em;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+.gcw-why-choices {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: clamp(4px, calc(1.6 * var(--gcw-vh)), 14px);
+}
+
+.gcw-guide {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: min(1040px, 100%);
+  transition: opacity 180ms var(--gcw-ease-out);
+}
+
+@starting-style {
+  .gcw-guide {
+    opacity: 0;
+  }
+}
+
+.gcw-guide-head {
+  margin-bottom: clamp(8px, calc(3 * var(--gcw-vh)), 30px);
+}
+
+.gcw-guide-head p {
+  margin: 0 0 4px;
+  color: var(--gcw-accent);
+  font-weight: 700;
+}
+
+.gcw-guide-head h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, min(1.05rem + calc(2.1 * var(--gcw-vw)), calc(5.6 * var(--gcw-vh))), 2.8rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.gcw-guide-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(14px, calc(3 * var(--gcw-vw)), 40px);
+}
+
+.gcw-guide-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+}
+
+.gcw-guide-words ol {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, calc(2.8 * var(--gcw-vh)), 24px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: line;
+}
+
+.gcw-guide-words li {
+  counter-increment: line;
+  position: relative;
+  padding-left: 42px;
+  font-size: clamp(1rem, min(0.75rem + calc(0.75 * var(--gcw-vw)), calc(2.9 * var(--gcw-vh))), 1.3rem);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+/* The part that only some people need. */
+.gcw-guide-words li small {
+  display: block;
+  margin-top: 3px;
+  color: #b4b4c0;
+  font-size: max(0.875rem, 0.8em);
+  font-weight: 400;
+}
+
+.gcw-guide-words li::before {
+  content: counter(line);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gcw-accent);
+  color: var(--gcw-accent-ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* These numbers aren't on the picture. */
+.gcw-guide-words .is-plain li::before {
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+}
+
+.gcw-guide-icon {
+  display: inline-block;
+  width: 1.4em;
+  height: 1.4em;
+  margin: -0.2em 0.1em;
+  vertical-align: -0.3em;
+}
+
+.gcw-guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-left: 28px;
+}
+
+.gcw-guide-links .gcw-link {
+  margin: 0;
+}
+
+.gcw-guide-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 6px;
+}
+
+.gcw-guide-path code {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.4);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.gcw-guide-path .gcw-btn {
+  flex: 0 0 auto;
+}
+
+.gcw-guide-picture {
+  display: block;
+  width: 100%;
+  max-height: calc(48 * var(--gcw-vh));
+}
+
+.gcw-guide .gcw-bring-card {
+  min-height: clamp(150px, calc(42 * var(--gcw-vh)), 330px);
+  padding: 16px;
+  outline: 2px dashed rgba(255, 255, 255, 0.24);
+  outline-offset: -2px;
+}
+
+.gcw-guide .gcw-bring-card > .gcw-btn {
+  margin-top: 4px;
+  justify-content: center;
+  padding: 0 24px;
+  background: var(--gcw-accent);
+  color: var(--gcw-accent-ink);
+  font-weight: 700;
+}
+
+.gcw-guide-body.is-alone {
+  grid-template-columns: minmax(0, 640px);
+  justify-content: center;
+}
+
+.gcw-forgot {
+  max-width: 38em;
+  margin-bottom: 12px;
+}
+
+.gcw-mobile .gcw-guide-body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.gcw-mobile .gcw-guide-picture {
+  max-height: calc(27 * var(--gcw-vh));
+}
+
+.gcw-unlock {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 10px;
+  width: min(430px, 100%);
+}
+
+.gcw-unlock input,
+.gcw-pick-search {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.gcw-unlock input {
+  flex: 1 1 auto;
+}
+
+.gcw-pick-search {
+  flex: 0 0 auto;
+  width: min(560px, 100%);
+  margin-bottom: 10px;
+}
+
+.gcw-messages.is-choosing {
+  overflow: hidden;
+}
+
+.gcw-messages.is-opening .gcw-step-foot {
+  margin-top: 28px;
+}
+
+.gcw-pick {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(560px, 100%);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.gcw-pick button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.gcw-pick strong {
+  font-size: 1.08rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.gcw-pick span {
+  color: #c8c8d2;
+  font-size: 0.94rem;
+}
+
+.gcw .gcw-pick button:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gcw-pick button:hover {
+    background: rgba(255, 79, 163, 0.16);
+  }
+}
+
+.gcw-messages > .gcw-btn-big {
+  margin-top: clamp(6px, calc(2 * var(--gcw-vh)), 16px);
+}
+
+.gcw-messages .gcw-error:empty {
+  min-height: 0;
+  margin: clamp(4px, calc(1.3 * var(--gcw-vh)), 12px) 0;
+}
+
+/* ---- The cast ---- */
+.gcw-crew {
+  gap: clamp(8px, calc(1.8 * var(--gcw-vh)), 18px);
+  overflow: hidden;
+}
+
+.gcw-crew-head {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.gcw-crew-title {
+  display: block;
+  width: min(900px, 100%);
+  margin: 0 auto 4px;
+  padding: 2px 12px 6px;
+  border: 0;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.22);
+  background: none;
+  color: inherit;
+  font-family: 'Poppins', sans-serif;
+  /* A long name gets smaller letters, so all of it shows. */
+  font-size: clamp(1rem, min(calc(7.5 * var(--gcw-vh)), calc(min(860px, calc(100 * var(--gcw-vw)) - 64px) / var(--letters) * 1.45)), 3.6rem);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-align: center;
+  resize: none;
+  overflow: hidden;
+}
+
+@supports (field-sizing: content) {
+  .gcw-crew-title {
+    field-sizing: content;
+    width: auto;
+    min-width: 200px;
+    max-width: 100%;
+  }
+}
+
+.gcw .gcw-crew-title:focus-visible {
+  outline: none;
+  border-bottom: 2px solid var(--gcw-accent);
+}
+
+.gcw-crew-faces {
+  flex: 0 1 auto;
+  min-height: 92px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: safe center;
+  gap: 4px;
+  width: min(1160px, 100%);
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.gcw-crew-faces button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 92px;
+  padding: 10px 6px 8px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.gcw-crew-faces .gcw-avatar {
+  width: 56px;
+}
+
+.gcw-crew-faces span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.gcw-crew-faces button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.gcw .gcw-crew-faces.is-many {
+  gap: 2px;
+}
+
+.gcw .gcw-crew-faces.is-many button {
+  width: 62px;
+  gap: 3px;
+  padding: 4px 2px;
+  font-size: 0.68rem;
+}
+
+.gcw .gcw-crew-faces.is-many .gcw-avatar {
+  width: 32px;
+}
+
+.gcw-crew-dock {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) auto auto;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 16px 22px;
+  border-radius: 26px;
+  background: color-mix(in oklab, var(--person) 14%, #17171b);
+  transition: background 200ms ease;
+}
+
+.gcw-crew-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+}
+
+.gcw-crew-who > .gcw-avatar {
+  flex: 0 0 auto;
+  width: 68px;
+}
+
+.gcw-crew-who > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gcw-crew-who input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.3);
+  color: inherit;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.gcw-crew-who input[aria-invalid='true'] {
+  border-color: #ff6b81;
+  box-shadow: 0 0 0 3px rgba(255, 107, 129, 0.35);
+}
+
+.gcw-crew-who p.is-wrong {
+  color: #ff9aa9;
+  font-weight: 700;
+}
+
+.gcw-crew-faces button.is-wrong {
+  box-shadow: inset 0 0 0 2px #ff6b81;
+}
+
+.gcw-step .gcw-crew-error {
+  margin: 0;
+  min-height: 0;
+}
+
+.gcw-crew-who p {
+  margin: 5px 0 0;
+  color: #c8c8d2;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  min-height: 1.25em;
+  overflow-wrap: anywhere;
+}
+
+.gcw-crew-choices {
+  display: grid;
+  grid-template-columns: repeat(8, 38px);
+  gap: 6px;
+  max-height: 170px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.gcw-crew-choices.is-eyes {
+  grid-template-columns: repeat(6, 38px);
+}
+
+.gcw-crew-choices button {
+  height: 38px;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+
+.gcw-crew-choices svg {
+  display: block;
+  width: 100%;
+}
+
+.gcw-crew-choices button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.gcw-crew-dock .gcw-toggle {
+  margin: 0;
+}
+
+/* ---- Loading ---- */
+.gcw-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(220px, 100%);
+}
+
+.gcw-progress strong {
+  color: var(--gcw-ink);
+  font-size: 3rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-bar {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.gcw-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gcw-accent);
+  transform-origin: left;
+}
+
+.gcw-loading {
+  background: none;
+}
+
+.gcw-loading .gcw-progress {
+  gap: clamp(12px, calc(3 * var(--gcw-vh)), 24px);
+  width: min(460px, 100%);
+  font-size: 1.15rem;
+}
+
+.gcw-loading strong {
+  font-size: clamp(4rem, min(calc(24 * var(--gcw-vw)), calc(26 * var(--gcw-vh))), 9rem);
+}
+
+.gcw-intro {
+  flex: 0 0 auto;
+  width: 100%;
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.gcw-section.gcw-hero {
+  justify-content: flex-start;
+  padding: clamp(8px, calc(3 * var(--gcw-vh)), 28px) 20px clamp(4px, calc(1.4 * var(--gcw-vh)), 12px);
+}
+
+.gcw-section.gcw-hero h1 {
+  font-size: min(clamp(2.8rem, calc(9 * var(--gcw-vw)), 5.4rem), calc(13 * var(--gcw-vh)));
+  overflow-wrap: anywhere;
+}
+
+.gcw-section.gcw-hero h1.is-long {
+  font-size: min(clamp(1.9rem, calc(7 * var(--gcw-vw)), 4.6rem), calc(9 * var(--gcw-vh)));
+}
+
+.gcw-section.gcw-hero h1.is-longest {
+  font-size: min(clamp(1.5rem, calc(5 * var(--gcw-vw)), 3.6rem), calc(7 * var(--gcw-vh)));
+}
+
+/* All three on one line. */
+.gcw-mobile .gcw-intro-pills {
+  gap: 6px;
+  font-size: clamp(0.72rem, calc(3.5 * var(--gcw-vw)), 0.95rem);
+}
+
+.gcw-mobile .gcw-intro-pills span {
+  padding: 7px 10px;
+  white-space: nowrap;
+}
+
+/* More rows of people means smaller faces, so the button keeps its place. */
+.gcw-mobile .gcw-intro .gcw-person-figure {
+  max-width: max(20px, calc(calc(36 * var(--gcw-vh)) / var(--rows) - 28px));
+}
+
+.gcw-intro .gcw-intro-cast {
+  margin-top: clamp(8px, calc(4.4 * var(--gcw-vh)), 44px);
+}
+
+.gcw-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 12px;
+  margin-top: clamp(8px, calc(4.4 * var(--gcw-vh)), 44px);
+}
+
+.gcw-intro-later {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 10px;
+}
+
+/* A short window: the faces make room for it. */
+@media (min-width: 551px) and (min-height: 481px) and (max-height: 620px) {
+  .gcw-intro .gcw-intro-cast,
+  .gcw-intro-actions {
+    margin-top: 10px;
+  }
+
+  .gcw-intro-actions {
+    row-gap: 0;
+  }
+
+  .gcw-intro .gcw-person-figure {
+    max-width: max(24px, calc((11 * var(--gcw-vh) + 24px) / var(--wide-rows) - 24px));
+  }
+
+  .gcw-intro .gcw-intro-cast.is-crowd .gcw-person-figure {
+    max-width: calc(19 * var(--gcw-vh) / var(--wide-rows) - 8px);
+  }
+}
+
+.gcw-intro-later p {
+  margin: 0;
+  text-wrap: balance;
+  font-size: 0.95rem;
+}
+
+.gcw-intro-later p:empty {
+  display: none;
+}
+
+.gcw-intro-later .gcw-link {
+  margin: 0;
+  padding: 0 12px;
+}
+
+.gcw-hero.has-photo .gcw-intro-later {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 2px 18px rgba(0, 0, 0, 0.6);
+}
+
+.gcw-intro-photo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: rgba(12, 12, 16, 0.62);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  color: #fff;
+}
+
+.gcw-intro-photo:disabled {
+  background: rgba(12, 12, 16, 0.62);
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.gcw-intro-photo svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gcw-intro-more {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f4f4f5;
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.gcw-intro-more svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: gcw-intro-nudge 2.8s var(--gcw-ease-out) 1.2s infinite;
+}
+
+/* Any photo can be behind the words, so they bring their own shade. */
+.gcw-hero.has-photo .gcw-intro,
+.gcw-hero.has-photo .gcw-intro-more {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 2px 18px rgba(0, 0, 0, 0.6);
+}
+
+.gcw-hero.has-photo .gcw-intro-actions {
+  text-shadow: none;
+}
+
+.gcw-hero.has-photo .gcw-body {
+  color: #fff;
+}
+
+.gcw-hero.has-photo .gcw-intro-pills span {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.gcw-hero.has-photo .gcw-intro-more svg {
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.8));
+}
+
+.gcw-intro-more .is-swipe {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .gcw-intro-more .is-swipe {
+    display: inline;
+  }
+
+  .gcw-intro-more .is-scroll {
+    display: none;
+  }
+}
+
+/* Too many for names, so everyone just stands together. */
+.gcw-intro .gcw-intro-cast.is-crowd {
+  gap: 8px;
+  max-width: 1000px;
+}
+
+.gcw-intro .is-crowd .gcw-cast-seat {
+  width: min(54px, calc((100% - 15 * 8px) / 16));
+}
+
+.gcw-intro .is-crowd .gcw-person-figure {
+  width: 100%;
+  max-width: calc(calc(34 * var(--gcw-vh)) / var(--wide-rows) - 8px);
+}
+
+.gcw-mobile .gcw-intro .gcw-intro-cast.is-crowd {
+  gap: 6px;
+}
+
+.gcw-mobile .gcw-intro .is-crowd .gcw-cast-seat {
+  width: calc((100% - 8 * 6px) / 9);
+}
+
+.gcw-mobile .gcw-intro .is-crowd .gcw-person-figure {
+  max-width: calc(calc(34 * var(--gcw-vh)) / var(--rows) - 6px);
+}
+
+/* A phone on its side: the words on the left, everyone on the right. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .gcw-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: center;
+    column-gap: 20px;
+  }
+
+  .gcw-intro > * {
+    grid-column: 1;
+    justify-self: center;
+  }
+
+  .gcw-section.gcw-hero h1 {
+    margin-bottom: 6px;
+  }
+
+  .gcw-intro .gcw-intro-pills {
+    margin-top: 6px;
+  }
+
+  .gcw-intro .gcw-intro-pills {
+    gap: 6px;
+    font-size: 0.8rem;
+  }
+
+  .gcw-intro .gcw-intro-pills span {
+    padding: 4px 8px;
+  }
+
+  .gcw-intro .gcw-intro-cast {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    gap: 8px 4px;
+    margin: 0;
+  }
+
+  .gcw-intro .gcw-cast-seat {
+    width: min(72px, calc((100% - (var(--per-row) - 1) * 4px) / var(--per-row)));
+  }
+
+  .gcw-intro .gcw-person-figure {
+    max-width: max(20px, calc((calc(100 * var(--gcw-vh)) - 110px) / var(--rows) - 28px));
+  }
+
+  .gcw-intro .is-crowd .gcw-cast-seat {
+    width: calc((100% - 8 * 6px) / 9);
+  }
+
+  .gcw-intro .is-crowd .gcw-person-figure {
+    max-width: calc((calc(100 * var(--gcw-vh)) - 110px) / var(--rows) - 8px);
+  }
+
+  .gcw-intro .gcw-person-name {
+    font-size: 0.64rem;
+  }
+
+  .gcw-intro-actions {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 8px;
+  }
+
+  /* As wide as the buttons, however long the words are. */
+  .gcw-intro-later {
+    grid-column: 1 / -1;
+    width: 0;
+    min-width: 100%;
+  }
+
+  .gcw-intro-later p {
+    font-size: 0.8rem;
+  }
+
+  .gcw-intro-later .gcw-link {
+    min-height: 32px;
+    font-size: 0.85rem;
+  }
+
+  .gcw-intro-actions .gcw-btn-big {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .gcw-intro-more {
+    min-height: 36px;
+  }
+
+  .gcw-intro-more svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* A small dip, then a rest. */
+@keyframes gcw-intro-nudge {
+  12% {
+    transform: translateY(5px);
+  }
+
+  30%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-intro-more svg {
+    animation: none;
+  }
+}
+
+/* ---- The cover ---- */
+.gcw-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background-color: #0b0b0d;
+  transition: opacity 160ms ease;
+}
+
+.gcw-cover.is-closing {
+  opacity: 0;
+}
+
+.gcw-cover-room {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 0;
+  margin-bottom: clamp(8px, calc(2 * var(--gcw-vh)), 20px);
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+/* As big as they can be with every one of them on screen. */
+.gcw-cover-grid {
+  --gap: 10px;
+  --shape: 1.333;
+  --tile: min(
+    calc((100cqw - 12px - (var(--cols) - 1) * var(--gap)) / var(--cols)),
+    calc((100cqh - 12px - (var(--rows) - 1) * var(--gap)) / var(--rows) * var(--shape)),
+    340px
+  );
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  width: calc(var(--tile) * var(--cols) + (var(--cols) - 1) * var(--gap) + 1px);
+}
+
+.gcw-mobile .gcw-cover-grid {
+  --shape: 1;
+}
+
+.gcw-cover-grid button {
+  position: relative;
+  width: var(--tile);
+  height: calc(var(--tile) / var(--shape));
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: #17171b;
+  cursor: pointer;
+}
+
+.gcw-cover-grid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  opacity: 0.8;
+  transition: opacity 160ms ease;
+}
+
+.gcw-cover-grid button[aria-pressed='true'] {
+  box-shadow: 0 0 0 4px var(--gcw-accent);
+}
+
+.gcw-cover-grid button[aria-pressed='true'] img {
+  opacity: 1;
+}
+
+.gcw-cover-grid svg {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.gcw-cover-grid button[aria-pressed='true'] svg {
+  opacity: 1;
+}
+
+/* ---- Moving between pages ---- */
+.gcw-story,
+.gcw-step > * {
+  transition: opacity 240ms ease;
+}
+
+@starting-style {
+  .gcw-story,
+  .gcw-step > * {
+    opacity: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gcw-intro-photo:hover {
+    background: rgba(12, 12, 16, 0.85);
+  }
+
+  .gcw-cover-grid button:hover img {
+    opacity: 1;
+  }
+
+  .gcw-crew-faces button:not([aria-pressed='true']):hover,
+  .gcw-crew-choices button:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* ---- Narrow and short screens ---- */
+@media (max-width: 1020px) {
+  .gcw-crew-dock {
+    grid-template-columns: auto auto;
+  }
+
+  .gcw-crew-who {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(340px, 100%);
+  }
+}
+
+.gcw-mobile .gcw-top {
+  padding-inline: 14px;
+}
+
+.gcw-mobile .gcw-bring-card {
+  min-height: clamp(130px, calc(23 * var(--gcw-vh)), 220px);
+  padding: 14px;
+}
+
+.gcw-mobile .gcw-crew {
+  padding-inline: 12px;
+}
+
+.gcw-mobile .gcw-crew-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 10px;
+}
+
+.gcw-mobile .gcw-crew-who {
+  width: 100%;
+}
+
+.gcw-mobile .gcw-crew-who > .gcw-avatar {
+  width: 56px;
+}
+
+.gcw-mobile .gcw-crew-choices {
+  grid-template-columns: repeat(8, minmax(0, 38px));
+  max-height: 92px;
+}
+
+.gcw-mobile .gcw-crew-choices.is-eyes {
+  grid-template-columns: repeat(6, 38px);
+}
+
+.gcw-mobile .gcw-crew-faces button {
+  width: 76px;
+  padding: 7px 4px 6px;
+  font-size: 0.76rem;
+}
+
+.gcw-mobile .gcw-crew-faces .gcw-avatar {
+  width: 44px;
+}
+
+@media (max-height: 740px) {
+  .gcw-mobile .gcw-bring .gcw-section-head {
+    margin-bottom: 4px;
+  }
+
+  .gcw-mobile .gcw-bring .gcw-link {
+    margin-top: 0;
+  }
+
+  .gcw-mobile .gcw-bring-card {
+    min-height: 0;
+    padding: 12px;
+    gap: 2px;
+  }
+
+  .gcw-mobile .gcw-bring-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 4px;
+  }
+
+  .gcw-mobile .gcw-bring-card strong:not(.gcw-progress *) {
+    font-size: 1.15rem;
+  }
+
+  .gcw-mobile .gcw-step .gcw-error {
+    margin: 4px 0;
+    font-size: 0.9rem;
+  }
+
+}
+
+@media (max-height: 620px) and (min-width: 551px) {
+  .gcw-bring-card {
+    min-height: 160px;
+    padding: 12px 20px;
+  }
+
+  .gcw-step .gcw-error {
+    margin: 4px 0;
+  }
+
+}
+
+/* The smallest phones, and phones on their side: words before pictures, so it all still fits. */
+@media (max-height: 620px) {
+  .gcw-mobile .gcw-bring-icon {
+    display: none;
+  }
+}
+
+@media (max-height: 460px) and (min-width: 551px) {
+  /* The buttons and the links under them share a line. */
+  .gcw-bring {
+    flex-flow: row wrap;
+    justify-content: center;
+    align-content: safe center;
+    padding-block: 6px;
+  }
+
+  .gcw-bring :is(.gcw-section-head, .gcw-error) {
+    flex: 0 0 100%;
+  }
+
+  .gcw-bring .gcw-section-head {
+    margin-bottom: 2px;
+  }
+
+  .gcw-bring .gcw-section-head h2 {
+    margin-bottom: 2px;
+  }
+
+  .gcw-bring-card {
+    min-height: 0;
+    padding: 10px 20px;
+  }
+
+  .gcw-bring .gcw-bring-icon {
+    display: none;
+  }
+
+  .gcw-bring .gcw-error {
+    margin: 2px 0;
+    font-size: 0.9rem;
+  }
+
+  .gcw-bring .gcw-link {
+    margin-top: 0;
+  }
+}
+
+/* Six across on a small phone, without splitting anyone's name. */
+@media (max-width: 380px) {
+  .gcw-mobile .gcw-intro-cast .gcw-person-name {
+    font-size: 0.64rem;
+  }
+}
+
+@media (max-width: 345px) {
+  .gcw-mobile .gcw-intro-cast .gcw-person-name {
+    font-size: 0.6rem;
+  }
+
+  .gcw-section.gcw-hero {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-height: 340px) and (min-width: 560px) {
+  .gcw-section.gcw-hero h1 {
+    margin-bottom: 0;
+    font-size: 1.7rem;
+  }
+
+  .gcw-intro-actions {
+    margin-top: 8px;
+  }
+
+  .gcw-intro-actions .gcw-btn-big {
+    padding: 0 11px;
+    font-size: 0.8rem;
+  }
+
+  .gcw-intro-photo {
+    gap: 6px;
+  }
+
+  .gcw-intro-photo svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Side by side on a phone, so the second one takes no height. */
+.gcw-mobile .gcw-intro-actions {
+  gap: 8px;
+}
+
+.gcw-mobile .gcw-intro-actions .gcw-btn-big {
+  padding-inline: clamp(12px, calc(4.4 * var(--gcw-vw)), 20px);
+  font-size: clamp(0.875rem, calc(4 * var(--gcw-vw)), 1rem);
+}
+
+@media (max-height: 600px) {
+  .gcw-mobile .gcw-intro-actions {
+    margin-top: 12px;
+  }
+
+  .gcw-mobile .gcw-intro-actions .gcw-btn-big {
+    min-height: 44px;
+  }
+
+  .gcw-mobile .gcw-intro .gcw-intro-pills {
+    margin-top: 8px;
+  }
+}
+
+/* A short window: the steps close up, and the buttons share a line. */
+@media (max-height: 690px), (max-width: 550px) and (max-height: 820px) {
+  .gcw-messages.is-waiting {
+    flex-flow: row wrap;
+    align-content: safe center;
+    padding-block: 8px;
+  }
+
+  .gcw-messages.is-waiting > :is(.gcw-section-head, .gcw-why-choices, .gcw-guide, .gcw-error) {
+    flex: 0 0 100%;
+  }
+
+  .gcw-messages.is-waiting .gcw-link {
+    margin-top: 0;
+  }
+
+  .gcw-messages .gcw-section-head {
+    margin-bottom: 4px;
+  }
+
+}
+
+@media (max-height: 520px) {
+  .gcw-guide-words {
+    gap: 5px;
+  }
+
+  .gcw-guide-path .gcw-btn {
+    min-height: 34px;
+  }
+
+  .gcw-messages .gcw-section-head h2 {
+    margin-bottom: 0;
+  }
+
+  .gcw-messages.is-choosing {
+    flex-flow: column;
+    padding-block: 6px;
+  }
+
+  .gcw-messages.is-choosing .gcw-error:empty {
+    display: none;
+  }
+
+  .gcw-messages.is-choosing .gcw-section-head {
+    flex: 0 0 auto;
+  }
+
+  .gcw-messages.is-choosing .gcw-step-foot {
+    margin-top: 6px;
+  }
+}
+
+/* A narrow window puts the words above the picture, so both give up some room. */
+@media (max-height: 760px) {
+  .gcw-mobile .gcw-guide-words ol {
+    gap: 8px;
+  }
+
+  .gcw-mobile .gcw-guide-words li {
+    line-height: 1.25;
+  }
+
+  .gcw-mobile .gcw-guide-words li small {
+    margin-top: 1px;
+    line-height: 1.3;
+  }
+
+  .gcw-mobile .gcw-guide-picture {
+    max-height: calc(21 * var(--gcw-vh));
+  }
+
+  .gcw-mobile .gcw-guide-path .gcw-btn {
+    min-height: 34px;
+  }
+
+  .gcw-mobile .gcw-guide .gcw-bring-card {
+    min-height: 0;
+    padding: 12px;
+  }
+
+  .gcw-mobile .gcw-guide .gcw-bring-icon,
+  .gcw-mobile .gcw-guide .gcw-bring-card > span {
+    display: none;
+  }
+}
