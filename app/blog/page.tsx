@@ -1,24 +1,22 @@
-import Link from '@/node_modules/next/link'
+import { Page } from '../components/site/Page'
+import getPostSummaries from '../utils/getPostSummaries'
+import { pageMetadata } from '../utils/pageMetadata'
 import { BlogContent } from './BlogContent'
-import getPostMetadata from '../utils/getPostMetadata'
+
+export const metadata = pageMetadata({
+  title: 'Connor Buchko’s blog',
+  description: 'Television reviews, and a lot of Survivor.',
+  path: '/blog',
+})
 
 export default function Blog() {
-  const postMetadata = getPostMetadata('posts')
-
-  const primaryHeaderClass =
-    'text-3xl md:text-4xl font-bold text-center text-[#9b5094] mt-4 tracking-wide'
   return (
-    <div className="portfolio-content">
-      <div className="py-14">
-        <Link className="hover:underline text-sm absolute top-12" href="/">
-          {'< Take me home'}
-        </Link>
-        <h2 className={primaryHeaderClass}>Welcome to my Blog!</h2>
-        <h4 className="text-md md:text-xl text-center tracking-lg leading-relaxed text-gray-800 mt-2">
-          This is where I obsess about Survivor and am opinionated about TV series
-        </h4>
-      </div>
-      <BlogContent posts={postMetadata.reverse()} />
-    </div>
+    <Page
+      at="Blog"
+      heading={<h1>My Blog</h1>}
+      intro="Most of it’s television reviews, a lot of it’s Survivor related, but I love having this time capsule to look back on."
+    >
+      <BlogContent posts={getPostSummaries()} />
+    </Page>
   )
 }

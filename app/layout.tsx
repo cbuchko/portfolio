@@ -9,7 +9,6 @@ import {
 } from 'next/font/google'
 import localFont from 'next/font/local'
 import './globals.css'
-import Script from 'next/script'
 
 const sourceSansPro = Source_Sans_3({
   subsets: ['latin'],
@@ -66,7 +65,7 @@ const liebeHeide = localFont({
 
 export const metadata: Metadata = {
   title: 'Connor Buchko',
-  description: "Connor Buchko's Porfolio",
+  description: 'Games and web apps by Connor Buchko, a full stack developer in Toronto.',
   assets: `${poppins} ${ibmPlexMono}`,
   icons: {
     icon: '/main-favicon.ico',
@@ -76,19 +75,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <head>
-        <link
-          rel="stylesheet"
-          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-          crossOrigin=""
-        />
-      </head>
-      <Script
-        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-        crossOrigin=""
-      />
       <body
         className={`${sourceSansPro.className} ${liebeHeide.variable} ${horoscopeNameplate.variable} ${horoscopeHeadline.variable} ${horoscopeBody.variable} antialiased`}
       >

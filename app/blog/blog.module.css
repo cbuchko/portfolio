@@ -1,0 +1,141 @@
+/* Filtering should not make the page jump shorter. */
+.list {
+  width: min(100%, var(--column));
+  min-height: 90svh;
+  margin: 0 auto;
+  padding: 0 8px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: clamp(28px, 5svh, 48px);
+}
+
+.filters {
+  display: flex;
+  gap: 8px;
+}
+
+.filters button {
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filters button[aria-pressed='true'] {
+  background: #9b5094;
+  color: #fff;
+}
+
+.filters button:focus-visible {
+  outline: 3px solid #9b5094;
+  outline-offset: 3px;
+}
+
+.year {
+  display: grid;
+  gap: 12px clamp(32px, 5vw, 80px);
+  padding-top: clamp(40px, 7svh, 64px);
+}
+
+.year h2 {
+  color: #9b5094;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* As on the home page: the rows' own padding hangs outside the column. */
+.year ul {
+  margin: 0 -8px;
+}
+
+.nothing {
+  padding-top: 64px;
+  font-size: 1.25rem;
+}
+
+/* ---- Under a post ---- */
+
+.around {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+  justify-content: space-between;
+  width: min(100%, 68ch);
+  margin: 0 auto;
+  padding: 72px 8px 0;
+  font-size: 1.25rem;
+}
+
+.around a {
+  max-width: 320px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.around small {
+  display: block;
+  color: #9b5094;
+  font-size: 1.125rem;
+}
+
+.around a:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid #9b5094;
+  outline-offset: 4px;
+}
+
+.newer {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .filters {
+    gap: 4px;
+  }
+
+  .filters button {
+    padding: 8px 16px;
+  }
+
+  .controls input {
+    width: 100%;
+  }
+}
+
+@media (min-width: 641px) {
+  .year ul {
+    margin: 0 -16px;
+  }
+}
+
+@media (min-width: 900px) {
+  .year {
+    grid-template-columns: 4fr 9fr;
+  }
+
+  .year ul {
+    margin-top: -16px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .filters button:not([aria-pressed='true']):hover {
+    background: #f7eef6;
+  }
+
+  .around a:hover {
+    color: #9b5094;
+  }
+}

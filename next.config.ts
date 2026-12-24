@@ -5,6 +5,8 @@ const POSTHOG_PROXY = '/factor-relay'
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   skipTrailingSlashRedirect: true,
+  // The sitemap is made on request and lists the posts, so they have to be deployed with it.
+  outputFileTracingIncludes: { '/sitemap.xml': ['./posts/**/*.md'] },
   async rewrites() {
     return [
       {

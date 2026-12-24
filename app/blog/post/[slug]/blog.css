@@ -1,47 +1,75 @@
-.blog p {
-  font-size: 18px;
-  margin-top: 1rem;
-  line-height: 1.75;
+.blog {
+  width: min(100%, 68ch);
+  margin: 0 auto;
+  padding: clamp(40px, 8svh, 72px) 8px 0;
+  font-size: 1.25rem;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.blog > div > :first-child {
+  margin-top: 0;
+}
+
+.blog p,
+.blog ol,
+.blog ul {
+  margin-top: 1.1rem;
+}
+
+.blog h2,
+.blog h3,
+.blog h4 {
+  margin-top: 2.25rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .blog h2 {
-  font-size: 1.5rem;
-  margin-top: 1rem;
-  font-weight: 700;
+  font-size: 1.625rem;
 }
 
 .blog h3 {
-  font-weight: 700;
-  font-size: 1.25rem;
-  margin-top: 1rem;
+  font-size: 1.375rem;
 }
 
-.blog h4 {
-  font-weight: 700;
-  margin-top: 1rem;
+.blog a {
+  color: #9b5094;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .blog img {
-  width: 70%;
-  margin: 2rem auto;
-  border-radius: 1rem;
+  width: 100%;
+  margin: 2rem 0;
+  border-radius: 8px;
+}
+
+.blog ol,
+.blog ul {
+  padding-left: 1.9rem;
 }
 
 .blog ol {
-  margin-top: 1rem;
-  margin-left: 1.25rem;
   list-style-type: decimal;
-  font-family: 'Source Sans 3';
 }
 
 .blog ul {
-  margin-top: 0.5rem;
-  margin-left: 1.25rem;
-  font-size: 18px;
-  list-style-type: circle;
-  font-family: 'Source Sans 3';
+  list-style-type: disc;
 }
 
 .blog li {
-  margin-top: 0.1rem;
+  margin-top: 0.25rem;
+}
+
+/* Lyrics are written as a quote inside a quote, which should still get one line. */
+.blog > div > blockquote {
+  margin-top: 1.5rem;
+  padding-left: 1.25rem;
+  border-left: 4px solid #9b5094;
+}
+
+.blog blockquote > :first-child,
+.blog blockquote > :first-child > :first-child {
+  margin-top: 0;
 }

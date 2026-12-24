@@ -1,0 +1,39 @@
+/* A big screen already gets every slide drawn bigger (ui/bigScreen.ts). What people read from the
+   couch goes further than that: the messages, who sent them and when. */
+
+:root[data-big] .gcw-bubble-text {
+  font-size: 1.25rem;
+}
+
+:root[data-big] .gcw-said-by {
+  font-size: 1rem;
+}
+
+:root[data-big] .gcw-said-by > .gcw-avatar {
+  width: 22px;
+}
+
+:root[data-big] :is(.gcw-when, .gcw-tapback-count, .gcw-heatmap-legend, .gcw-hour-axis span) {
+  font-size: 0.9rem;
+}
+
+:root[data-big] .gcw-hour-axis {
+  height: 26px;
+}
+
+:root[data-big] .gcw-tapback-float .gcw-tapback-author {
+  max-width: 96px;
+  font-size: 0.85rem;
+}
+
+:root[data-big] :is(.gcw-photo-plain, .gcw-photo-frame) figcaption {
+  font-size: 1rem;
+}
+
+:root[data-big] .gcw-section .gcw-emoji-person .gcw-emoji small {
+  font-size: 0.9rem;
+}
+
+:root[data-big] .gcw-finds:not([data-size='0']) .gcw-find-card {
+  font-size: 1.15rem;
+}

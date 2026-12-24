@@ -1,0 +1,5763 @@
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/group-chat-replay/fonts/caveat-latin.woff2') format('woff2');
+}
+
+/* Threads, reactions and enlarged cards sit outside .gcw, and move the same way. */
+:root {
+  --gcw-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A hundredth of the screen, however much bigger a TV draws everything. */
+  --gcw-vh: calc(1dvh / var(--big, 1));
+  --gcw-vw: calc(1vw / var(--big, 1));
+}
+
+.gcw {
+  --gcw-bg: #0b0b0d;
+  --gcw-ink: #f4f4f5;
+  --gcw-muted: #b7b7c2;
+  --gcw-accent: #ff4fa3;
+  --gcw-accent-ink: #0b0b0d;
+  --gcw-link: #7dd3fc;
+  --gcw-focus: #7dd3fc;
+  min-height: calc(100 * var(--gcw-vh));
+  background: var(--gcw-bg);
+  color: var(--gcw-ink);
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gcw ::selection {
+  background: var(--gcw-accent);
+  color: var(--gcw-accent-ink);
+}
+
+.gcw input,
+.gcw textarea {
+  caret-color: var(--gcw-accent);
+}
+
+.gcw button,
+.gcw a,
+.gcw [role='button'] {
+  touch-action: manipulation;
+}
+
+.gcw button,
+.gcw [role='button'] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gcw button:focus-visible,
+.gcw a:focus-visible,
+.gcw input:focus-visible,
+.gcw-heatmap-cell:focus-visible,
+.gcw-carousel-btn:focus-visible,
+.gcw-toggle button:focus-visible,
+.gcw-menu-trigger:focus-visible,
+.gcw-menu-list button:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 3px;
+}
+
+.gcw-btn,
+.gcw-btn-secondary,
+.gcw-link,
+.gcw-carousel-btn,
+.gcw-toggle button {
+  transition: transform 140ms var(--gcw-ease-out), background 140ms var(--gcw-ease-out), color 140ms var(--gcw-ease-out), border-color 140ms var(--gcw-ease-out), opacity 140ms var(--gcw-ease-out);
+}
+
+.gcw-btn:active,
+.gcw-btn-secondary:active,
+.gcw-carousel-btn:active,
+.gcw-toggle button:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gcw-btn:hover {
+    background: #ff6bb3;
+  }
+
+  .gcw-btn-secondary:hover,
+  .gcw-toggle button:not(.is-active):hover,
+  .gcw-menu-trigger:hover,
+  .gcw-menu-list button:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .gcw-menu-list button.is-active:hover {
+    background: #ff6bb3;
+  }
+
+  .gcw-carousel-btn:hover:not(:disabled) {
+    background: #ff6bb3;
+  }
+
+  .gcw-link:hover {
+    color: #bae6fd;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-recap-page,
+  .gcw-carousel-track {
+    scroll-behavior: auto;
+  }
+
+  .gcw-btn,
+  .gcw-btn-secondary,
+  .gcw-link,
+  .gcw-carousel-btn,
+  .gcw-toggle button {
+    transition: none;
+  }
+
+  .gcw-btn:active,
+  .gcw-btn-secondary:active,
+  .gcw-carousel-btn:active,
+  .gcw-toggle button:active {
+    transform: none;
+  }
+
+  .gcw-tapback-float.is-open .gcw-tapback-item,
+  .gcw-tapback-float.is-closing .gcw-tapback-item {
+    animation: none;
+  }
+}
+
+.gcw *,
+.gcw *::before,
+.gcw *::after {
+  box-sizing: border-box;
+}
+
+.gcw-note,
+.gcw-body {
+  margin: 0;
+}
+
+.gcw-note {
+  color: #b7b7c2;
+  font-size: 0.92rem;
+}
+
+.gcw-hero h1,
+.gcw-section h2 {
+  margin: 0 0 12px;
+  line-height: 1.05;
+  font-size: clamp(2rem, calc(6 * var(--gcw-vw)), 3.6rem);
+  text-wrap: balance;
+  letter-spacing: -0.03em;
+}
+
+.gcw-row input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.gcw-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.gcw-btn,
+.gcw-link {
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 18px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gcw-btn {
+  background: var(--gcw-accent);
+  color: var(--gcw-accent-ink);
+  font-weight: 700;
+}
+
+.gcw-btn:disabled {
+  background: #5a2a42;
+  color: #f4f4f5;
+  cursor: default;
+}
+
+.gcw-btn-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f4f4f5;
+}
+
+.gcw-link {
+  background: transparent;
+  color: #7dd3fc;
+  padding-left: 0;
+  margin-top: 8px;
+}
+
+/* ---- Faces ---- */
+.gcw-avatar {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.gcw-avatar.is-small {
+  --eye: 1.18;
+}
+
+.gcw-avatar.is-tiny {
+  --eye: 1.4;
+}
+
+.gcw-avatar-head {
+  transform-origin: 20px 40px;
+}
+
+.gcw-avatar-eyes {
+  transform: translate(var(--gaze-x, 0), var(--gaze-y, 0));
+  transition: transform 320ms var(--gcw-ease-out);
+}
+
+.gcw-eye {
+  transform: scale(var(--eye, 1));
+  transition: scale 140ms ease-out, transform 200ms ease-out;
+}
+
+.gcw-avatar.is-asleep .gcw-eye {
+  scale: 1 var(--shut);
+}
+
+.gcw-avatar.is-winner {
+  --eye: 1.18;
+}
+
+.gcw-avatar.is-talking .gcw-avatar-head {
+  animation: gcw-avatar-talk 900ms cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+
+@keyframes gcw-avatar-talk {
+  0%, 55%, 100% { transform: none; }
+  25% { transform: translateY(-3px) scaleY(1.03); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-avatar-eyes,
+  .gcw-eye {
+    transition: none;
+  }
+
+  .gcw-avatar.is-talking .gcw-avatar-head {
+    animation: none;
+  }
+}
+
+.gcw-recap-page {
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+
+.gcw-section {
+  max-width: 1180px;
+  height: 100%;
+  /* A change on one slide never makes the browser lay out the others. */
+  contain: layout style paint;
+  margin: 0 auto;
+  padding: clamp(14px, calc(5.5 * var(--gcw-vh)), 60px) 22px clamp(10px, calc(2 * var(--gcw-vh)), 20px);
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.gcw-section,
+.gcw-emoji-people,
+.gcw-leaderboard,
+.gcw-phrase-field,
+.gcw-menu-list,
+.gcw-chat-window,
+.gcw-carousel.is-pack .gcw-convo,
+.gcw-carousel.is-pack .gcw-hof-item,
+.gcw-share-embed-body,
+.gcw-thread-focus-scroll,
+.gcw-mobile .gcw-emoji-person-row,
+.gcw-mobile .gcw-hour-bars,
+.gcw-mobile .gcw-toggle {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.gcw-section-hours,
+.gcw-section-busiest-day {
+  max-width: none;
+  overflow: hidden;
+}
+
+.gcw-section-photos,
+.gcw-section-videos,
+.gcw-section-emojis,
+.gcw-section-shares,
+.gcw-section-memes {
+  max-width: min(1360px, 100%);
+}
+
+.gcw-section-memes {
+  overflow: hidden;
+}
+
+.gcw-section-totals {
+  justify-content: center;
+}
+
+.gcw-section-head {
+  text-align: center;
+  margin-bottom: clamp(8px, calc(2.2 * var(--gcw-vh)), 24px);
+  flex: 0 0 auto;
+}
+
+.gcw-section-head h2 {
+  margin: 0 auto 8px;
+  max-width: 22em;
+  /* Follows the height of the screen too, so the slide's content keeps its room. */
+  font-size: clamp(1.3rem, min(1.05rem + calc(2.1 * var(--gcw-vw)), calc(5.2 * var(--gcw-vh))), 3rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.gcw-body {
+  margin: 0;
+  color: #c8c8d2;
+  font-size: 0.95rem;
+}
+
+.gcw-hero {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  max-width: none;
+  padding: 28px 20px;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 79, 163, 0.22), transparent 34%),
+    radial-gradient(circle at 80% 70%, rgba(96, 165, 250, 0.18), transparent 32%),
+    #0b0b0d;
+}
+
+.gcw-hero.has-photo {
+  background-size: cover;
+  background-position: center;
+}
+
+.gcw-hero h1 {
+  font-size: clamp(2.8rem, calc(9 * var(--gcw-vw)), 5.4rem);
+}
+
+.gcw-intro-pills,
+.gcw-day-meta,
+.gcw-you-notes,
+.gcw-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.gcw-intro-pills span,
+.gcw-day-meta span,
+.gcw-you-notes p {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 8px 12px;
+  margin: 0;
+}
+
+.gcw-intro-pills {
+  margin-top: 16px;
+}
+
+.gcw-toggle {
+  position: relative;
+  margin: 0 0 8px;
+}
+
+.gcw-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.gcw-filter {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.gcw-controls .gcw-filter:only-child {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+.gcw-filter .gcw-toggle {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 6px;
+}
+
+.gcw-filter .gcw-toggle button {
+  padding: 0 14px;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+
+.gcw-filter-sizer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gcw-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.gcw-menu-label {
+  color: #c8c8d2;
+  font-size: 0.82rem;
+}
+
+.gcw-menu-trigger {
+  min-height: 44px;
+  min-width: 132px;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f4f5;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gcw-menu-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gcw-menu-trigger svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gcw-menu.is-open .gcw-menu-trigger {
+  border-color: #ff4fa3;
+}
+
+.gcw-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 6;
+  min-width: max(100%, 180px);
+  max-height: min(280px, calc(42 * var(--gcw-vh)));
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: #16161c;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+}
+
+.gcw-menu-list button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: transparent;
+  color: #f4f4f5;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gcw-menu-list button.is-active {
+  background: #ff4fa3;
+  color: #0b0b0d;
+  font-weight: 700;
+}
+
+.gcw-toggle button {
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f4f4f5;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gcw-toggle button.is-active {
+  background: #ff4fa3;
+  border-color: #ff4fa3;
+  color: #0b0b0d;
+  font-weight: 700;
+}
+
+.gcw-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.gcw-stat-grid div {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 22px 12px;
+  text-align: center;
+}
+
+.gcw-stat-grid strong {
+  display: block;
+  font-size: clamp(1.5rem, calc(4 * var(--gcw-vw)), 2.2rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-stat-grid span {
+  color: #b7b7c2;
+  font-size: 0.82rem;
+}
+
+.gcw-totals-grid .is-hero {
+  grid-column: 1 / -1;
+  background: transparent;
+  border: 0;
+  padding: 12px;
+}
+
+.gcw-totals-grid .is-hero strong {
+  color: #ff4fa3;
+  font-size: clamp(3.2rem, calc(10 * var(--gcw-vw)), 5.4rem);
+}
+
+.gcw-leaderboard {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.gcw-leaderboard li {
+  display: grid;
+  grid-template-columns: var(--face) 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.gcw-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.98rem;
+}
+
+.gcw-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.gcw-bar-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--gcw-accent);
+}
+
+.gcw-hours {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex: 0 0 auto;
+}
+
+.gcw-section-hours .gcw-hours,
+.gcw-section-emojis .gcw-emoji-hero {
+  flex: 0 1 auto;
+}
+
+.gcw-emoji-layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.78fr) minmax(0, 1.22fr);
+  gap: 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.gcw-emoji-people,
+.gcw-emoji-examples {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.gcw-emoji-people {
+  gap: 10px;
+  overflow: auto;
+  padding: 8px;
+}
+
+.gcw-emoji-person {
+  display: grid;
+  grid-template-columns: minmax(76px, 0.38fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gcw-emoji-person.is-active {
+  border-color: rgba(255, 79, 163, 0.7);
+}
+
+.gcw-emoji-person h3 .gcw-avatar {
+  flex: none;
+  width: 1.35em;
+}
+
+.gcw-emoji-person h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.gcw-emoji-person-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gcw-emoji-person .gcw-emoji {
+  min-width: 52px;
+  min-height: 52px;
+}
+
+.gcw-emoji-examples .gcw-fit-host {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  align-self: stretch;
+}
+
+.gcw-mobile .gcw-emoji-layout {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+
+.gcw-mobile .gcw-emoji-people {
+  flex: 0 1 auto;
+  max-height: min(calc(24 * var(--gcw-vh)), 168px);
+  gap: 6px;
+}
+
+.gcw-mobile .gcw-emoji-examples {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.gcw-mobile .gcw-emoji-person {
+  grid-template-columns: minmax(58px, 0.28fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.gcw-mobile .gcw-emoji-person-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 6px 4px 8px;
+}
+
+.gcw-mobile .gcw-emoji-person .gcw-emoji {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.gcw-section-hours .gcw-carousel,
+.gcw-section-busiest-day .gcw-carousel,
+.gcw-section-emojis .gcw-carousel,
+.gcw-section-photos .gcw-carousel,
+.gcw-section-videos .gcw-carousel,
+.gcw-section-shares .gcw-carousel,
+.gcw-section-memes .gcw-carousel {
+  flex: 1 1 auto;
+  min-height: 180px;
+  align-items: stretch;
+}
+
+.gcw-hour-bars {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 4px;
+  align-items: end;
+  height: min(112px, calc(16 * var(--gcw-vh)));
+  padding: 12px 8px 6px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.18);
+}
+
+.gcw-hour {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.gcw-hour-fill {
+  width: 100%;
+  border-radius: 8px 8px 2px 2px;
+  background: #6b7280;
+}
+
+.gcw-hour.is-peak .gcw-hour-fill {
+  background: #ff4fa3;
+}
+
+.gcw-hour-axis {
+  position: relative;
+  height: 22px;
+}
+
+.gcw-hour-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  color: #b7b7c2;
+  white-space: nowrap;
+}
+
+.gcw-hour-axis span:first-child {
+  transform: none;
+}
+
+.gcw-hour-axis span:last-child {
+  transform: translateX(-100%);
+}
+
+.gcw-you-hero {
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.gcw-you-stats {
+  margin-bottom: 8px;
+}
+
+.gcw-you-stats div {
+  padding: 8px;
+}
+
+.gcw-you-hero strong {
+  display: block;
+  font-size: clamp(3.2rem, calc(10 * var(--gcw-vw)), 5.2rem);
+  line-height: 0.95;
+  color: #ff4fa3;
+}
+
+.gcw-you-hero span {
+  color: #d4d4dc;
+}
+
+.gcw-emoji-hero {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: clamp(3.2rem, calc(10 * var(--gcw-vw)), 5.4rem);
+  line-height: 1;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.gcw-emoji-map,
+.gcw-emoji-row,
+.gcw-tapbacks,
+.gcw-share-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.gcw-emoji-map {
+  flex: 0 0 auto;
+  height: 196px;
+  overflow: hidden;
+  align-content: flex-start;
+}
+
+.gcw-mobile .gcw-emoji-map {
+  height: 148px;
+}
+
+.gcw-emoji {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  min-width: 56px;
+  min-height: 56px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 1.45rem;
+  cursor: pointer;
+}
+
+.gcw-emoji[hidden] {
+  display: none;
+}
+
+.gcw-emoji.is-active {
+  outline-color: #fff;
+  outline-offset: 2px;
+}
+
+.gcw-emoji small {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: #c8c8d2;
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.gcw-photo-plain,
+.gcw-photo-frame {
+  margin: 0;
+  position: relative;
+  overflow: visible;
+  background: transparent;
+  padding: 0;
+}
+
+.gcw-photo-plain img,
+.gcw-photo-frame img,
+.gcw-bubble-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  border-radius: 16px;
+}
+
+.gcw-photo-pending {
+  width: 100%;
+  min-height: 180px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+}
+
+.gcw-video {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.gcw-video-frame {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  border-radius: 16px;
+  background: #0b0b0f;
+}
+
+.gcw-video-pending {
+  width: 100%;
+  min-height: 180px;
+}
+
+.gcw-video-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.74);
+  color: #fff;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.gcw-video-play svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+  margin-left: 2px;
+}
+
+.gcw-video-play:focus-visible {
+  outline: 2px solid #ff4fa3;
+  outline-offset: 3px;
+}
+
+/* The one the arrow keys are on. */
+.gcw-carousel-slide[data-picked] :is(.gcw-video-frame, .gcw-video-pending) {
+  outline: 4px solid var(--gcw-accent);
+  outline-offset: -4px;
+}
+
+.gcw-bubble .gcw-video {
+  margin: 6px 0 8px;
+}
+
+.gcw-video-plain:has(.gcw-video.is-started) figcaption {
+  opacity: 0;
+}
+
+/* Out of the way of the player's own controls, and across from the reactions. */
+.gcw-video-plain:has(.gcw-video.is-started) > .gcw-thread-btn {
+  inset: 8px auto auto 8px;
+}
+
+/* A press on the name still plays the video. */
+.gcw-video-plain figcaption {
+  pointer-events: none;
+}
+
+.gcw-video:not(.is-started),
+.is-tappable {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .gcw-bubble.is-tappable:hover {
+    background: color-mix(in oklab, var(--person, #8a8a90) 38%, #1f1f24);
+  }
+
+  .gcw-photo-plain.is-tappable:hover > img {
+    filter: brightness(1.1);
+  }
+}
+
+.gcw-photo-plain figcaption,
+.gcw-photo-frame figcaption {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 56px);
+  background: rgba(0, 0, 0, 0.58);
+  border-radius: 12px;
+  padding: 4px 9px;
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+
+.gcw-photo-empty {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+
+.gcw-photo-empty p {
+  margin: 0;
+  color: #b7b7c2;
+}
+
+.gcw-tapback {
+  min-width: 132px;
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gcw-tapback.is-top {
+  background: #ff4fa3;
+  flex-basis: 100%;
+  font-size: 1.2rem;
+}
+
+.gcw-tapback-glyph {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 1.4rem;
+}
+
+.gcw-tapback span:last-child {
+  margin-left: auto;
+}
+
+.gcw-bubble-stack,
+.gcw-thread,
+.gcw-day-timeline,
+.gcw-hof,
+.gcw-phrases,
+.gcw-lore,
+.gcw-share-hits,
+.gcw-shares {
+  display: grid;
+  gap: 18px;
+}
+
+.gcw-masonry {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.gcw-masonry.is-stack {
+  display: grid;
+  gap: 18px;
+}
+
+.gcw-masonry-item {
+  min-width: 0;
+}
+
+.gcw-solo {
+  display: block;
+}
+
+.gcw-convo {
+  display: grid;
+  gap: 8px;
+  padding: 18px 12px 12px;
+  background: #16161c;
+  border: 1px solid rgba(255, 79, 163, 0.35);
+  border-radius: 22px;
+  overflow: visible;
+}
+
+.gcw-thread-kicker {
+  margin: 0;
+  color: #ffb4d6;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.gcw-bubble-row.is-context {
+  opacity: 0.7;
+}
+
+.gcw-bubble-row.is-context .gcw-bubble,
+.gcw-bubble-row.is-context .gcw-photo-plain img,
+.gcw-bubble-row.is-context .gcw-video-frame {
+  filter: saturate(0.85);
+}
+
+.gcw-thread-focus-item.is-focus .gcw-bubble {
+  box-shadow: 0 0 0 2px #ff4fa3, 0 0 0 7px rgba(255, 79, 163, 0.16);
+}
+
+.gcw-thread-focus-item.is-focus .gcw-photo-plain img,
+.gcw-thread-focus-item.is-focus .gcw-photo-pending,
+.gcw-thread-focus-item.is-focus .gcw-video-frame,
+.gcw-thread-focus-item.is-focus .gcw-video-pending {
+  box-shadow: 0 0 0 2px #ff4fa3, 0 0 0 7px rgba(255, 79, 163, 0.16);
+  border-radius: 16px;
+}
+
+.gcw-convo .gcw-photo-plain {
+  max-width: 86%;
+}
+
+.gcw-convo .is-context .gcw-photo-plain {
+  max-width: 64%;
+}
+
+.gcw-convo .is-context .gcw-photo-plain img,
+.gcw-convo .is-context .gcw-bubble-photo,
+.gcw-convo .is-context .gcw-video-frame {
+  max-height: 180px;
+  object-fit: cover;
+}
+
+.gcw-convo .gcw-photo-pending,
+.gcw-convo .gcw-video-pending {
+  min-height: 120px;
+}
+
+.gcw-carousel-slide .gcw-convo .gcw-photo-plain,
+.gcw-carousel-slide .gcw-solo .gcw-photo-plain,
+.gcw-chat-window .gcw-photo-plain {
+  width: min(280px, calc(72 * var(--gcw-vw)));
+}
+
+.gcw-carousel-slide .gcw-convo .gcw-photo-plain img,
+.gcw-carousel-slide .gcw-convo .gcw-bubble-photo,
+.gcw-carousel-slide .gcw-solo .gcw-photo-plain img,
+.gcw-chat-window .gcw-photo-plain img,
+.gcw-carousel-slide .gcw-convo .gcw-video-frame,
+.gcw-carousel-slide .gcw-solo .gcw-video-frame,
+.gcw-chat-window .gcw-video-frame {
+  width: 100%;
+  max-height: min(calc(46 * var(--gcw-vh)), 380px);
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.gcw-carousel-slide .gcw-convo .gcw-photo-pending,
+.gcw-carousel-slide .gcw-solo .gcw-photo-pending,
+.gcw-chat-window .gcw-photo-pending,
+.gcw-carousel-slide .gcw-convo .gcw-video-pending,
+.gcw-carousel-slide .gcw-solo .gcw-video-pending,
+.gcw-chat-window .gcw-video-pending {
+  width: 100%;
+  min-height: 120px;
+  max-height: min(calc(46 * var(--gcw-vh)), 380px);
+}
+
+.gcw-mobile .gcw-carousel-slide .gcw-convo .gcw-photo-plain,
+.gcw-mobile .gcw-carousel-slide .gcw-solo .gcw-photo-plain,
+.gcw-mobile .gcw-chat-window .gcw-photo-plain {
+  width: min(240px, calc(70 * var(--gcw-vw)));
+}
+
+.gcw-mobile .gcw-carousel-slide .gcw-convo .gcw-photo-plain img,
+.gcw-mobile .gcw-carousel-slide .gcw-convo .gcw-bubble-photo,
+.gcw-mobile .gcw-carousel-slide .gcw-solo .gcw-photo-plain img,
+.gcw-mobile .gcw-chat-window .gcw-photo-plain img,
+.gcw-mobile .gcw-carousel-slide .gcw-convo .gcw-video-frame,
+.gcw-mobile .gcw-carousel-slide .gcw-solo .gcw-video-frame,
+.gcw-mobile .gcw-chat-window .gcw-video-frame {
+  max-height: min(calc(28 * var(--gcw-vh)), 220px);
+}
+
+.gcw-mobile .gcw-carousel-slide .gcw-convo .gcw-photo-pending,
+.gcw-mobile .gcw-carousel-slide .gcw-solo .gcw-photo-pending,
+.gcw-mobile .gcw-chat-window .gcw-photo-pending,
+.gcw-mobile .gcw-carousel-slide .gcw-convo .gcw-video-pending,
+.gcw-mobile .gcw-carousel-slide .gcw-solo .gcw-video-pending,
+.gcw-mobile .gcw-chat-window .gcw-video-pending {
+  min-height: 96px;
+  max-height: min(calc(28 * var(--gcw-vh)), 220px);
+}
+
+.gcw-share-hit {
+  display: grid;
+  gap: 12px;
+}
+
+.gcw-hof,
+.gcw-phrases,
+.gcw-lore,
+.gcw-share-hits {
+  grid-template-columns: 1fr;
+  gap: 22px;
+}
+
+.gcw-hof-item:first-child,
+.gcw-phrase:first-child {
+  grid-column: 1 / -1;
+}
+
+.gcw-thread-label,
+.gcw-share-kicker,
+.gcw-hof-rank,
+.gcw-phrase-rank {
+  margin: 0 0 8px;
+  color: #ff4fa3;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.gcw-bubble-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.gcw-bubble-row.is-thread {
+  padding-left: 16px;
+  margin-left: 8px;
+}
+
+.gcw-bubble {
+  position: relative;
+  max-width: 86%;
+  /* Dark enough for white text on every colour someone can pick. */
+  background: #3a3a3c;
+  background: color-mix(in oklab, var(--person, #8a8a90) 30%, #1f1f24);
+  color: #fff;
+  border-radius: 18px 18px 18px 4px;
+  padding: 7px 12px 8px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+}
+
+.gcw-bubble-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.98rem;
+  line-height: 1.32;
+}
+
+.gcw p.gcw-bubble-before {
+  margin-bottom: 7px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Marked the way a phone marks a misspelling. */
+.gcw-bubble-before u {
+  text-decoration: underline wavy #ff6b6b 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+
+/* Who sent it sits on top of the message, like in a real chat. */
+.gcw-bubble-row.has-head {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.gcw-said-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 3px 1px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.gcw-said-by > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gcw-said-by > .gcw-avatar {
+  flex: 0 0 auto;
+  width: 18px;
+}
+
+/* Reactions share the line with the name, so a short message grows to keep them apart. */
+.gcw-bubble-row.has-head.has-taps {
+  width: fit-content;
+  max-width: 86%;
+}
+
+.gcw-bubble-row.has-taps > .gcw-said-by {
+  padding-right: 58px;
+}
+
+.gcw-bubble-row.has-head.has-taps > .gcw-bubble {
+  align-self: stretch;
+  max-width: 100%;
+}
+
+.gcw-when {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.5em;
+  min-width: 0;
+  text-align: left;
+}
+
+.gcw-when > span {
+  white-space: nowrap;
+}
+
+.gcw-bubble-photo {
+  margin: 0 0 6px;
+}
+
+.gcw-bubble-meta {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.68rem;
+}
+
+.gcw-bubble-meta > span {
+  opacity: 0.78;
+  line-height: 14px;
+}
+
+/* The dots tuck into the corner, level with the date, without making the message any taller. */
+:is(.gcw-bubble, .gcw-find) .gcw-thread-btn {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  width: 20px;
+  height: 20px;
+  margin: -3px -6px -3px 0;
+}
+
+/* A photo too narrow for its name and reactions gets a little room either side. */
+.gcw-bubble-row.has-head > .gcw-photo-plain {
+  min-width: min(156px, 100%);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.gcw-bubble-row.has-head > .gcw-photo-plain > img {
+  display: block;
+  margin-inline: auto;
+}
+
+.gcw-thread-focus .gcw-bubble,
+.gcw-thread-focus .gcw-photo-plain {
+  max-width: 100%;
+}
+
+.gcw-tapback-anchor {
+  position: absolute;
+  top: 7px;
+  right: -8px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Part of the message it sits on, so whatever scrolls the message moves and hides both together. */
+.gcw-tapback-float {
+  position: absolute;
+  top: auto;
+  bottom: calc(100% - 7px);
+  right: -8px;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 6px;
+  width: max-content;
+  max-width: none;
+  z-index: 3;
+  pointer-events: auto;
+}
+
+/* The full list, opened above everything. */
+.gcw-tapback-float[popover] {
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+}
+
+.gcw-tapback-shift {
+  display: flex;
+  flex-wrap: inherit;
+  justify-content: inherit;
+  align-items: inherit;
+  gap: inherit;
+  width: max-content;
+  max-width: inherit;
+}
+
+.gcw-tapback-float.is-compact .gcw-tapback-bubble {
+  width: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+}
+
+.gcw-tapback-float.is-compact .gcw-tapback-author {
+  font-size: 0.56rem;
+  max-width: 56px;
+}
+
+.gcw-mobile .gcw-tapback-float.is-compact .gcw-tapback-bubble,
+.gcw-tapback-float.is-mobile.is-compact .gcw-tapback-bubble {
+  width: 18px;
+  height: 18px;
+  font-size: 0.64rem;
+}
+
+.gcw-mobile .gcw-tapback-float.is-compact .gcw-tapback-author,
+.gcw-tapback-float.is-mobile.is-compact .gcw-tapback-author {
+  font-size: 0.5rem;
+  max-width: 44px;
+  padding: 0 3px;
+}
+
+.gcw-tapback-summary {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.gcw-tapback-count {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #111114;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.gcw-tapback-detail {
+  display: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.gcw-tapback-float.is-open .gcw-tapback-summary,
+.gcw-tapback-float.is-closing .gcw-tapback-summary {
+  display: none;
+}
+
+.gcw-tapback-float.is-open .gcw-tapback-detail,
+.gcw-tapback-float.is-closing .gcw-tapback-detail {
+  display: flex;
+}
+
+.gcw-tapback-float.is-open .gcw-tapback-item {
+  animation: gcw-tapback-spiral-out 200ms var(--gcw-ease-out) both;
+  animation-delay: calc(var(--gcw-tapback-i, 0) * 12ms);
+}
+
+.gcw-tapback-float.is-closing .gcw-tapback-item {
+  animation: gcw-tapback-spiral-in 180ms var(--gcw-ease-out) both;
+  animation-delay: calc((var(--gcw-tapback-n, 1) - var(--gcw-tapback-i, 0) - 1) * 10ms);
+}
+
+@keyframes gcw-tapback-spiral-out {
+  from {
+    opacity: 0;
+    transform: translate(22px, 8px) rotate(-140deg) scale(0.74);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes gcw-tapback-spiral-in {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(22px, 8px) rotate(-140deg) scale(0.74);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-tapback-float.is-open .gcw-tapback-item,
+  .gcw-tapback-float.is-closing .gcw-tapback-item {
+    animation: none;
+  }
+}
+
+.gcw-tapback-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 28px;
+}
+
+.gcw-tapback-bubble {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f2f2f7;
+  color: #111;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 0.82rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  border: 1.5px solid #0b0b0d;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+.gcw-haha,
+.gcw-tapback-svg {
+  display: block;
+  width: 68%;
+  height: 68%;
+  overflow: hidden;
+}
+
+.gcw-tapback-bubble .gcw-haha,
+.gcw-tapback-bubble .gcw-tapback-svg {
+  width: 58%;
+  height: 58%;
+}
+
+.gcw-reaction-face .gcw-haha,
+.gcw-reaction-face .gcw-tapback-svg {
+  width: 66%;
+  height: 66%;
+}
+
+.gcw-tapback-author {
+  position: static;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #111114;
+  color: #fff;
+  font-size: 0.62rem;
+  line-height: 1.25;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* The full list has room for whole names. */
+.gcw-tapback-detail .gcw-tapback-author {
+  max-width: calc(calc(100 * var(--gcw-vw)) - 32px);
+}
+
+.gcw-phrase,
+.gcw-lore-item,
+.gcw-share-hit,
+.gcw-hof-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gcw-phrase-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px 22px;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: safe center;
+  padding: 12px 8px 16px;
+  overflow: auto;
+}
+
+.gcw-phrase-word {
+  font-family: 'Caveat', cursive;
+  font-size: calc((min(2.05rem, calc(4.3 * var(--gcw-vh))) + var(--gcw-phrase-weight, 0) * min(3.2rem, calc(6.6 * var(--gcw-vh)))) * var(--fit, 1));
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+}
+
+.gcw-phrase-list .gcw-phrase {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.gcw-phrase-example {
+  margin: 0;
+  color: #d4d4dc;
+  font-size: 0.92rem;
+}
+
+.gcw-phrase-example strong {
+  margin-right: 8px;
+  color: #ffb4d6;
+}
+
+.gcw-phrase-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.gcw-phrase h3,
+.gcw-lore-item h3 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.gcw-phrase-head span {
+  margin-left: auto;
+  color: #7dd3fc;
+  font-weight: 700;
+}
+
+.gcw-lore-item p {
+  margin: 0;
+  color: #d4d4dc;
+}
+
+.gcw-share-source {
+  flex: 1;
+  min-width: 110px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  padding: 14px 8px;
+  text-align: center;
+}
+
+.gcw-share-source strong {
+  display: block;
+  font-size: 1.6rem;
+}
+
+.gcw-share-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gcw-share-findings p {
+  margin: 0;
+  text-align: center;
+}
+
+.gcw-share-prefs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.gcw-share-prefs span {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+}
+
+.gcw-source-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.gcw-source-card header,
+.gcw-source-card footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: #b7b7c2;
+}
+
+.gcw-source-card header strong,
+.gcw-source-card p {
+  margin: 0;
+}
+
+.gcw-source-card p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.gcw-source-card img,
+.gcw-share-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.gcw-source-card.is-twitter {
+  background: #15202b;
+  border: 1px solid #38444d;
+}
+
+.gcw-source-card.is-instagram {
+  background: linear-gradient(180deg, #2a1830, #1a1020);
+}
+
+.gcw-glyph-source {
+  display: none;
+}
+
+/* Three cards side by side, each as big as the slide allows. */
+.gcw-cards {
+  flex: 1 1 0;
+  min-height: 280px;
+  /* No taller than three cards across can use, so the slide stays centered on a tablet. */
+  max-height: calc((min(calc(100 * var(--gcw-vw)), 1180px) - 44px) / var(--cards) * 16 / 9 + 56px);
+  container-type: size;
+}
+
+@media (max-height: 640px) and (min-width: 701px) {
+  .gcw-share-section .gcw-body {
+    display: none;
+  }
+
+  .gcw-share-section .gcw-cards-foot {
+    margin-top: 8px;
+  }
+}
+
+.gcw-cards-row {
+  --gap: clamp(14px, 2.4cqw, 32px);
+  --card: min(
+    calc((100cqw - var(--gap) * (var(--cards) - 1)) / var(--cards)),
+    calc((100cqh - 56px) * 9 / 16)
+  );
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.gcw-card {
+  width: var(--card);
+  margin: 0;
+}
+
+.gcw-card-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  padding: 0;
+  border: 0;
+  border-radius: clamp(10px, 1.4cqw, 18px);
+  overflow: hidden;
+  background: #17171b;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+  cursor: zoom-in;
+}
+
+.gcw-card-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gcw-card-share {
+  width: 100%;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.gcw-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.gcw-card-actions .gcw-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.gcw-cards-foot {
+  flex: 0 0 auto;
+  justify-content: center;
+}
+
+.gcw-cards-foot .gcw-link,
+.gcw-recap-note .gcw-link {
+  margin: 0;
+  padding: 0 12px;
+}
+
+.gcw-recap-note {
+  flex: 0 0 auto;
+  margin: 10px 0 0;
+  color: var(--gcw-muted);
+  font-size: 0.92rem;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  /* Room for the button that turns up here, so the cards stay put. */
+  min-height: 44px;
+}
+
+.gcw-recap-note p {
+  margin: 0;
+}
+
+/* The number changes as it saves. The button doesn't. */
+.gcw-save-recap {
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-save-recap.gcw-btn {
+  min-width: 212px;
+  justify-content: center;
+}
+
+.gcw-card-focus.gcw {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+  background: rgba(6, 6, 8, 0.88);
+}
+
+.gcw-card-focus-back {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-out;
+}
+
+.gcw-card-focus img {
+  position: relative;
+  min-height: 0;
+  flex: 0 1 auto;
+  max-width: min(100%, 640px);
+  border-radius: 18px;
+  object-fit: contain;
+  cursor: zoom-out;
+}
+
+.gcw-card-focus .gcw-card-actions {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(100%, 420px);
+}
+
+/* No room side by side: one under the other. */
+@media (max-width: 700px) {
+  .gcw-share-section.gcw-section {
+    justify-content: flex-start;
+  }
+
+  .gcw-cards {
+    flex: 0 0 auto;
+    min-height: 0;
+    max-height: none;
+    container-type: inline-size;
+  }
+
+  .gcw-cards-row {
+    --card: min(100%, 420px);
+    height: auto;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .gcw-cards-foot {
+    margin-top: 28px;
+  }
+}
+
+.gcw-mobile .gcw-stat-grid,
+.gcw-mobile .gcw-hof,
+.gcw-mobile .gcw-phrases,
+.gcw-mobile .gcw-lore,
+.gcw-mobile .gcw-share-hits,
+.gcw-mobile .gcw-photo-grid {
+  grid-template-columns: 1fr;
+}
+
+.gcw-mobile .gcw-totals-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.gcw-mobile .gcw-share-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.gcw-mobile .gcw-hour-bars {
+  height: min(88px, calc(12 * var(--gcw-vh)));
+  overflow-x: auto;
+  overflow-y: visible;
+  grid-template-columns: repeat(24, 44px);
+  padding: 12px 8px 8px;
+}
+
+.gcw-mobile .gcw-section {
+  padding: clamp(12px, calc(3 * var(--gcw-vh)), 26px) 12px 12px;
+}
+
+.gcw-mobile .gcw-phrase-word {
+  font-size: calc(1.2rem + var(--gcw-phrase-weight, 0) * 0.85rem);
+}
+
+.gcw-mobile .gcw-phrase-field {
+  gap: 8px 14px;
+  align-content: flex-start;
+}
+
+.gcw-mobile .gcw-controls {
+  flex-wrap: nowrap;
+}
+
+.gcw-mobile .gcw-filter .gcw-toggle {
+  gap: 4px;
+}
+
+.gcw-mobile .gcw-filter .gcw-toggle button {
+  padding: 0 8px;
+  font-size: 0.86rem;
+}
+
+.gcw-mobile .gcw-menu {
+  width: 100%;
+}
+
+.gcw-mobile .gcw-menu-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gcw-mobile .gcw-toggle {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 8px 6px 10px;
+}
+
+.gcw-mobile .gcw-carousel.is-pair,
+.gcw-mobile .gcw-carousel.is-pack {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-rows: auto auto;
+  gap: 8px 10px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.gcw-mobile .gcw-carousel.is-pair .gcw-carousel-track,
+.gcw-mobile .gcw-carousel.is-pack .gcw-carousel-track {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100%;
+}
+
+.gcw-mobile .gcw-carousel.is-pair .gcw-carousel-btn:first-of-type,
+.gcw-mobile .gcw-carousel.is-pack .gcw-carousel-btn:first-of-type {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.gcw-mobile .gcw-carousel.is-pair .gcw-carousel-btn:last-of-type,
+.gcw-mobile .gcw-carousel.is-pack .gcw-carousel-btn:last-of-type {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
+}
+
+.gcw-mobile .gcw-carousel.is-pair .gcw-carousel-slide {
+  flex-basis: 84%;
+  min-width: 0;
+}
+
+.gcw-mobile .gcw-section-photos .gcw-carousel.is-pair .gcw-carousel-slide,
+.gcw-mobile .gcw-section-videos .gcw-carousel.is-pair .gcw-carousel-slide,
+.gcw-mobile .gcw-section-memes .gcw-carousel.is-pair .gcw-carousel-slide {
+  flex-basis: auto;
+  width: auto;
+  max-width: 86%;
+}
+
+.gcw-mobile .gcw-carousel.is-pack .gcw-carousel-slide:has(.gcw-convo),
+.gcw-mobile .gcw-carousel.is-pack .gcw-carousel-slide:has(.gcw-hof-item) {
+  width: min(320px, calc(86 * var(--gcw-vw)));
+}
+
+.gcw-mobile .gcw-carousel.is-pack .gcw-carousel-slide,
+.gcw-mobile .gcw-carousel.is-pack .gcw-solo {
+  max-width: min(320px, calc(86 * var(--gcw-vw)));
+}
+
+.gcw-mobile .gcw-chat-window .gcw-bubble {
+  max-width: 88%;
+}
+
+.gcw-mobile .gcw-share-findings .gcw-note {
+  display: none;
+}
+
+.gcw-mobile .gcw-bubble,
+.gcw-mobile .gcw-bubble-row.has-head.has-taps {
+  max-width: 92%;
+}
+
+:is(.gcw-fit-item, .gcw-magnet, .gcw-thread-focus) .gcw-bubble-row.has-head.has-taps {
+  max-width: 100%;
+}
+
+.gcw-mobile .gcw-convo {
+  padding: 12px 10px 14px;
+  border-radius: 18px;
+}
+
+.gcw-filter-note {
+  text-align: center;
+  margin: 0 0 18px;
+}
+
+.gcw-reaction-more {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+.gcw-reaction-chip {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
+  cursor: pointer;
+}
+
+.gcw-reaction-chip.is-active {
+  background: #ff4fa3;
+  color: #0b0b0d;
+}
+
+.gcw-reaction-bubble {
+  position: absolute;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.gcw-reaction-face {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  line-height: 1;
+}
+
+.gcw-reaction-tip .gcw-haha,
+.gcw-reaction-tip .gcw-tapback-svg,
+.gcw-body .gcw-haha,
+.gcw-body .gcw-tapback-svg {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.22em;
+}
+
+.gcw-reaction-tip {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, calc(-100% - 8px));
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #1c1c22;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.gcw-reaction-tip strong {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.gcw-reaction-tip.is-below {
+  transform: translate(-50%, 8px);
+}
+
+.gcw-reaction-bubble.is-active .gcw-reaction-face {
+  background: #ff4fa3;
+  box-shadow: 0 0 0 3px rgba(255, 79, 163, 0.28);
+}
+
+.gcw-heatmap {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  align-content: center;
+  justify-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.gcw-heatmap-year {
+  overflow: visible;
+  width: 100%;
+  padding: 10px 8px 12px;
+}
+
+.gcw-heatmap-label {
+  margin: 0 0 8px;
+  color: #b7b7c2;
+  font-size: 0.82rem;
+}
+
+.gcw-heatmap-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-columns: minmax(0, 14px);
+  gap: 3px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 8px;
+}
+
+.gcw-heatmap-cell {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: #16343a;
+  cursor: pointer;
+}
+
+.gcw-heatmap-cell.is-pad {
+  background: transparent;
+  cursor: default;
+}
+
+.gcw-heatmap-cell.is-1 {
+  background: #1f6f78;
+}
+
+.gcw-heatmap-cell.is-2 {
+  background: #3aa38a;
+}
+
+.gcw-heatmap-cell.is-3 {
+  background: #d6b24a;
+}
+
+.gcw-heatmap-cell.is-4 {
+  background: #e08a3c;
+}
+
+.gcw-heatmap-cell.is-5 {
+  background: #e45b7a;
+}
+
+.gcw-heatmap-cell.is-6 {
+  background: #ff4fa3;
+}
+
+.gcw-heatmap-cell.is-active {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.gcw-heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #c8c8d2;
+  font-size: 0.78rem;
+}
+
+.gcw-heatmap-legend .gcw-heatmap-cell {
+  width: 12px;
+  height: 12px;
+  aspect-ratio: auto;
+  cursor: default;
+}
+
+.gcw-heatmap-tip {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, calc(-100% - 8px));
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #1c1c22;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.gcw-heatmap-tip strong {
+  font-size: 0.86rem;
+}
+
+.gcw-heatmap-tip span {
+  color: #c8c8d2;
+  font-size: 0.75rem;
+}
+
+.gcw-heatmap-tip.is-below {
+  transform: translate(-50%, 8px);
+}
+
+.gcw-tweet,
+.gcw-ig,
+.gcw-yt,
+.gcw-share-embed {
+  overflow: visible;
+  border-radius: 16px;
+}
+
+.gcw-share-embed {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #000;
+  border: 1px solid #2f3336;
+  padding: 8px;
+}
+
+.gcw-embed {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: #000;
+}
+
+/* A post from another app, with a grey stand-in until that app has drawn it. */
+.gcw-post {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.gcw-post.is-tweet {
+  overflow: hidden;
+  border-radius: 13px;
+}
+
+.gcw-post.is-tweet {
+  width: 500px;
+  height: 280px;
+}
+
+.gcw-post.is-ig {
+  width: 400px;
+  min-height: 420px;
+}
+
+.gcw-post > .gcw-embed {
+  width: 100%;
+  height: 100%;
+}
+
+.gcw-post.is-tweet > .gcw-embed {
+  background: transparent;
+  color-scheme: normal;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+.gcw-post.is-ready > .gcw-embed {
+  opacity: 1;
+}
+
+.gcw-embed-waiting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 12px;
+  background: #16181c;
+  animation: gcw-waiting 1.4s ease-in-out infinite alternate;
+}
+
+.gcw-embed-waiting > * {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.gcw-embed-waiting i {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+}
+
+.gcw-embed-waiting span {
+  height: 13px;
+}
+
+.gcw-embed-waiting span:nth-of-type(2) {
+  width: 86%;
+}
+
+.gcw-embed-waiting span:nth-of-type(3) {
+  width: 55%;
+}
+
+@keyframes gcw-waiting {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-embed-waiting {
+    animation: none;
+  }
+}
+
+.gcw-share-fit {
+  width: max-content;
+  max-width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: start center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.gcw-share-fit.has-tapbacks {
+  padding-top: 44px;
+}
+
+.gcw-share-fit-slot {
+  position: relative;
+  overflow: visible;
+}
+
+.gcw-share-fit-inner {
+  width: max-content;
+  max-width: none;
+}
+
+.gcw-share-reactions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.gcw-share-filters {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+.gcw-share-filters .gcw-controls {
+  margin: 0;
+}
+
+.gcw-section-shares .gcw-share-embed,
+.gcw-section-shares .gcw-yt,
+.gcw-section-shares .gcw-source-card {
+  width: max-content;
+  max-width: none;
+  height: auto;
+  overflow: visible;
+}
+
+.gcw-section-shares .gcw-source-card {
+  width: 420px;
+  max-width: 420px;
+}
+
+.gcw-section-shares .gcw-source-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.gcw-share-embed-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+}
+
+.gcw-share-embed-body > * {
+  flex: 0 0 auto;
+}
+
+.gcw-section-shares .gcw-tweet,
+.gcw-section-shares .gcw-ig {
+  width: 400px;
+}
+
+.gcw-source-card.is-title {
+  justify-content: center;
+  min-height: 220px;
+  padding: 22px 20px;
+}
+
+.gcw-reddit-title {
+  display: block;
+  width: 100%;
+  margin: 8px 0 10px;
+  font-size: clamp(1.35rem, calc(3 * var(--gcw-vw)), 2rem);
+  line-height: 1.2;
+  color: #f4f4f5;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.gcw-embed-ig {
+  width: 400px;
+  min-height: 0;
+  height: auto;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.gcw-share-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  color: #9ecbff;
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+
+.gcw-ig .gcw-share-open {
+  margin: 0 12px 4px;
+}
+
+.gcw-embed-yt {
+  width: 480px;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+}
+
+.gcw-embed-yt.is-short {
+  width: 270px;
+  height: 480px;
+  aspect-ratio: 9 / 16;
+}
+
+.gcw-share-by {
+  margin: 0;
+  padding: 0 6px 4px;
+  color: #71767b;
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gcw-share-embed img,
+.gcw-tweet img,
+.gcw-ig img,
+.gcw-source-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.gcw-tweet {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  background: #000;
+  border: 1px solid #2f3336;
+  color: #e7e9ea;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.gcw-tweet-avatar,
+.gcw-ig-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #2f3336;
+  font-weight: 700;
+}
+
+.gcw-tweet-body header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.gcw-tweet-body header span {
+  color: #71767b;
+  font-size: 0.9rem;
+}
+
+.gcw-tweet-x {
+  margin-left: auto;
+}
+
+.gcw-tweet-body p,
+.gcw-ig p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.gcw-tweet-body img,
+.gcw-ig img,
+.gcw-yt img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 10px;
+  border-radius: 16px;
+}
+
+.gcw-tweet-body footer,
+.gcw-ig footer,
+.gcw-yt footer {
+  margin-top: 8px;
+  color: #71767b;
+  font-size: 0.75rem;
+}
+
+.gcw-ig {
+  background: #000;
+  color: #f5f5f5;
+  border: 1px solid #262626;
+}
+
+.gcw-ig header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.gcw-ig img {
+  margin: 0;
+  border-radius: 0;
+}
+
+.gcw-ig p,
+.gcw-ig footer,
+.gcw-ig-fallback {
+  padding: 0 12px 12px;
+}
+
+.gcw-ig-fallback,
+.gcw-yt-fallback {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: #111;
+  text-align: center;
+}
+
+.gcw-yt {
+  display: flex;
+  flex-direction: column;
+  background: #0f0f0f;
+  color: #f1f1f1;
+}
+
+.gcw-yt img,
+.gcw-yt-fallback {
+  margin: 0;
+  border-radius: 0;
+}
+
+.gcw-yt-meta {
+  padding: 10px 12px 12px;
+}
+
+.gcw-yt-meta strong,
+.gcw-yt-meta span {
+  display: block;
+}
+
+.gcw-yt-meta span {
+  color: #aaa;
+  font-size: 0.85rem;
+  margin-top: 4px;
+}
+
+.gcw-mobile .gcw-hour {
+  min-height: 44px;
+}
+
+.gcw-mobile .gcw-heatmap-grid {
+  gap: 2px;
+  padding: 4px;
+}
+
+.gcw-mobile .gcw-heatmap-cell {
+  border-radius: 2px;
+}
+
+.gcw-carousel {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 10px;
+  align-items: stretch;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.gcw-carousel-btn {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  align-self: center;
+  border: 0;
+  border-radius: 999px;
+  background: #ff4fa3;
+  color: #0b0b0d;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.gcw-carousel-btn:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: #6f6f7a;
+  cursor: default;
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.gcw-carousel-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gcw-carousel-track {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  padding: 52px 10px 52px;
+  scrollbar-width: none;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  max-height: 100%;
+  touch-action: pan-x pan-y;
+}
+
+.gcw-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.gcw-carousel-slide {
+  flex: 0 0 calc((100% - 14px) / 2.16);
+  scroll-snap-align: start;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  height: auto;
+  overflow: visible;
+  box-sizing: border-box;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+}
+
+.gcw-carousel-slide[data-out] {
+  opacity: 0;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gcw-carousel-slide.is-preview {
+  opacity: 0.42;
+  filter: blur(1.4px);
+}
+
+.gcw-carousel-slide.is-focused,
+.gcw-carousel-slide.is-focused.is-preview {
+  opacity: 1;
+  filter: none;
+}
+
+.gcw-carousel.is-pack .gcw-carousel-track {
+  align-items: stretch;
+  gap: 10px;
+}
+
+.gcw-carousel.is-pack .gcw-carousel-slide {
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: min(420px, 86%);
+  height: auto;
+  align-self: stretch;
+  display: flex;
+  align-items: safe center;
+}
+
+.gcw-carousel.is-pack .gcw-carousel-slide:has(.gcw-convo),
+.gcw-carousel.is-pack .gcw-carousel-slide:has(.gcw-hof-item) {
+  width: min(360px, 86%);
+}
+
+.gcw-carousel.is-pack .gcw-convo,
+.gcw-carousel.is-pack .gcw-hof-item {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+.gcw-carousel.is-pack .gcw-solo {
+  width: max-content;
+  max-width: min(420px, calc(86 * var(--gcw-vw)));
+  min-width: 168px;
+}
+
+.gcw-carousel.is-pack .gcw-convo,
+.gcw-carousel.is-pack .gcw-hof-item {
+  flex: 0 1 auto;
+  min-height: auto;
+  max-height: 100%;
+  overflow-x: visible;
+  overflow-y: auto;
+}
+
+.gcw-chat-window {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: min(680px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 2px calc(16px + env(safe-area-inset-bottom));
+}
+
+.gcw-chat-window .gcw-bubble {
+  max-width: 82%;
+}
+
+.gcw-scatter {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  padding: 18px 8px 28px;
+}
+
+.gcw-magnet {
+  position: absolute;
+  width: max-content;
+  max-width: min(250px, calc(22 * var(--gcw-vw)));
+  display: grid;
+  gap: 4px;
+  padding: 16px 10px 8px;
+  cursor: pointer;
+  transform-origin: center center;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.38));
+}
+
+.gcw-magnet:not(.is-placed),
+.gcw-magnet:not(.is-placed) .gcw-tapback-float {
+  visibility: hidden !important;
+  pointer-events: none;
+}
+
+.gcw-scatter:not(.is-ready) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.gcw-magnet.is-thread {
+  max-width: min(260px, calc(24 * var(--gcw-vw)));
+  padding: 16px 10px 8px;
+  background: rgba(22, 22, 28, 0.72);
+  border-radius: 18px;
+}
+
+.gcw-magnet.is-front,
+.gcw-magnet:hover,
+.gcw-magnet:focus-visible {
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.5));
+}
+
+.gcw-magnet:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 3px;
+}
+
+.gcw-magnet .gcw-bubble-row {
+  justify-content: flex-start;
+}
+
+.gcw-magnet .gcw-bubble-row.is-thread {
+  padding-left: 10px;
+  margin-left: 4px;
+}
+
+.gcw-magnet .gcw-bubble {
+  max-width: 100%;
+}
+
+.gcw-magnet .gcw-bubble-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gcw-magnet .gcw-photo-plain,
+.gcw-magnet .gcw-bubble-photo {
+  width: min(196px, 100%);
+}
+
+.gcw-magnet .gcw-photo-plain img,
+.gcw-magnet .gcw-bubble-photo,
+.gcw-magnet .gcw-photo-pending {
+  width: 100%;
+  max-height: min(calc(22 * var(--gcw-vh)), 168px);
+  object-fit: cover;
+}
+
+.gcw-magnet .gcw-photo-pending {
+  min-height: 0;
+  height: min(calc(18 * var(--gcw-vh)), 132px);
+  border-radius: 16px;
+}
+
+.gcw-scatter.is-compact .gcw-magnet {
+  max-width: min(158px, calc(44 * var(--gcw-vw)));
+  padding: 12px 6px 4px;
+}
+
+.gcw-scatter.is-compact .gcw-magnet.is-thread {
+  max-width: min(168px, calc(46 * var(--gcw-vw)));
+}
+
+.gcw-scatter.is-compact .gcw-bubble-text {
+  font-size: 0.86rem;
+  -webkit-line-clamp: 3;
+}
+
+.gcw-scatter.is-compact .gcw-magnet.is-thread .gcw-bubble-text {
+  -webkit-line-clamp: 2;
+}
+
+.gcw-scatter.is-compact .gcw-magnet.is-thread {
+  gap: 2px;
+  padding: 12px 6px 4px;
+}
+
+.gcw-scatter.is-compact .gcw-magnet .gcw-photo-plain,
+.gcw-scatter.is-compact .gcw-magnet .gcw-bubble-photo {
+  width: min(128px, 100%);
+}
+
+.gcw-scatter.is-compact .gcw-photo-plain img,
+.gcw-scatter.is-compact .gcw-bubble-photo,
+.gcw-scatter.is-compact .gcw-photo-pending {
+  max-height: min(calc(16 * var(--gcw-vh)), 112px);
+}
+
+.gcw-scatter.is-compact .gcw-magnet .gcw-photo-pending {
+  height: min(calc(14 * var(--gcw-vh)), 96px);
+}
+
+.gcw-section-photos .gcw-carousel-track,
+.gcw-section-videos .gcw-carousel-track,
+.gcw-section-shares .gcw-carousel-track,
+.gcw-section-memes .gcw-carousel-track {
+  align-items: stretch;
+  height: 100%;
+}
+
+.gcw-section-photos .gcw-carousel-slide,
+.gcw-section-videos .gcw-carousel-slide,
+.gcw-section-memes .gcw-carousel-slide {
+  height: auto;
+  min-height: 100%;
+  align-items: stretch;
+}
+
+.gcw-section-shares .gcw-carousel-track {
+  gap: 8px;
+  padding: 8px 8px 8px;
+}
+
+.gcw-section-shares .gcw-carousel-slide {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.gcw-section-shares .gcw-carousel-slide > * {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+}
+
+.gcw-mobile .gcw-section-shares .gcw-carousel.is-pair .gcw-carousel-slide {
+  flex: 0 0 auto;
+  flex-basis: auto;
+  width: auto;
+  max-width: 100%;
+}
+
+.gcw-section-photos .gcw-carousel.is-pair .gcw-carousel-slide,
+.gcw-section-videos .gcw-carousel.is-pair .gcw-carousel-slide,
+.gcw-section-memes .gcw-carousel.is-pair .gcw-carousel-slide {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: min(92%, 920px);
+}
+
+.gcw-section-photos .gcw-carousel-slide img,
+.gcw-section-photos .gcw-photo-pending,
+.gcw-section-videos .gcw-carousel-slide img,
+.gcw-section-videos .gcw-video-frame,
+.gcw-section-videos .gcw-video-pending,
+.gcw-section-memes .gcw-carousel-slide img,
+.gcw-section-memes .gcw-photo-pending {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  margin: 0 auto;
+}
+
+.gcw-section-photos .gcw-photo-plain,
+.gcw-section-videos .gcw-photo-plain,
+.gcw-section-memes .gcw-photo-plain {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  min-width: min(220px, calc(70 * var(--gcw-vw)));
+}
+
+.gcw-section-photos .gcw-photo-plain:not(:has(img)) {
+  width: min(360px, calc(70 * var(--gcw-vw)));
+}
+
+.gcw-section-videos .gcw-video,
+.gcw-section-videos .gcw-video-plain:not(:has(img)):not(:has(video)) {
+  width: min(360px, calc(70 * var(--gcw-vw)));
+  height: 100%;
+}
+
+.gcw-section-photos .gcw-photo-pending,
+.gcw-section-videos .gcw-video-pending {
+  width: min(360px, calc(70 * var(--gcw-vw)));
+  min-width: min(220px, calc(70 * var(--gcw-vw)));
+  min-height: 240px;
+  height: 100%;
+}
+
+.gcw-empty {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  min-height: 180px;
+  padding: 28px 20px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  width: min(560px, 100%);
+  margin: 12px auto 0;
+  text-align: center;
+}
+
+.gcw-empty strong {
+  font-size: 1.15rem;
+}
+
+.gcw-empty p {
+  margin: 0;
+  max-width: 36ch;
+  color: #c8c8d2;
+}
+
+.gcw-share-embed,
+.gcw-source-card,
+.gcw-yt {
+  position: relative;
+}
+
+.gcw-hero {
+  justify-content: center;
+}
+
+.gcw-leaderboard,
+.gcw-heatmap,
+.gcw-shares,
+.gcw-hours,
+.gcw-convo {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+.gcw-shares {
+  max-height: none;
+}
+
+.gcw-leaderboard {
+  overflow: auto;
+  padding: 8px;
+}
+
+.gcw-heatmap {
+  overflow: visible;
+}
+
+.gcw-convo {
+  overflow: visible;
+}
+
+.gcw-toggle {
+  flex: 0 0 auto;
+}
+
+/* Keep each recap slide's heading and content as one vertically centered stack.
+   Growing children used to pin titles to the top of the snap page. */
+.gcw-section:not(.gcw-hero) {
+  justify-content: safe center;
+}
+
+.gcw-section:not(.gcw-hero) > .gcw-carousel,
+.gcw-section:not(.gcw-hero) > .gcw-emoji-layout,
+.gcw-section:not(.gcw-hero) > .gcw-scatter,
+.gcw-section:not(.gcw-hero) > .gcw-heatmap,
+.gcw-section:not(.gcw-hero) > .gcw-leaderboard,
+.gcw-section:not(.gcw-hero) > .gcw-phrase-field,
+.gcw-section:not(.gcw-hero) > .gcw-shares,
+.gcw-section:not(.gcw-hero) > .gcw-hours,
+.gcw-shares > .gcw-carousel {
+  flex: 0 1 auto;
+}
+
+.gcw-section > .gcw-carousel,
+.gcw-shares > .gcw-carousel {
+  height: auto;
+  max-height: 100%;
+}
+
+.gcw-section-photos > .gcw-carousel,
+.gcw-section-videos > .gcw-carousel,
+.gcw-section-memes > .gcw-carousel {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 180px;
+  max-height: none;
+}
+
+.gcw-section-memes > .gcw-meme-collage {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+
+.gcw-shares > .gcw-carousel,
+.gcw-section-shares .gcw-carousel {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 180px;
+  max-height: 100%;
+}
+
+.gcw-section-hours > .gcw-filter-views,
+.gcw-section-busiest-day > .gcw-scatter {
+  flex: 0 1 min(calc(52 * var(--gcw-vh)), 560px);
+  height: auto;
+}
+
+.gcw-emoji-layout {
+  height: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+
+.gcw-emoji-examples > .gcw-fit-host {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+
+.gcw-phrase-field {
+  max-height: min(calc(68 * var(--gcw-vh)), 100%);
+}
+
+.gcw-heatmap {
+  overflow: visible;
+  max-height: none;
+}
+
+.gcw-leaderboard {
+  max-height: min(calc(72 * var(--gcw-vh)), 100%);
+}
+
+.gcw-section-heatmap {
+  overflow: hidden;
+}
+
+.gcw-mobile .gcw-section-photos > .gcw-carousel,
+.gcw-mobile .gcw-section-videos > .gcw-carousel,
+.gcw-mobile .gcw-section-memes > .gcw-carousel {
+  height: auto;
+  max-height: none;
+}
+
+.gcw-mobile .gcw-section-memes > .gcw-meme-collage {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+
+.gcw-mobile .gcw-shares > .gcw-carousel,
+.gcw-mobile .gcw-section-shares .gcw-carousel {
+  height: auto;
+  max-height: none;
+}
+
+.gcw-mobile .gcw-emoji-layout {
+  height: auto;
+  max-height: none;
+}
+
+.gcw-section-shares > .gcw-shares {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+
+.gcw-section-shares > .gcw-shares {
+  gap: 8px;
+}
+
+.gcw-section-shares .gcw-carousel {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.gcw-section-shares .gcw-carousel-track {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.gcw-emoji-examples > .gcw-fit-host {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+
+.gcw-mobile .gcw-section-hours > .gcw-filter-views,
+.gcw-mobile .gcw-section-busiest-day > .gcw-scatter {
+  flex: 0 1 min(calc(46 * var(--gcw-vh)), 420px);
+  height: auto;
+}
+
+.gcw-mobile .gcw-phrase-field {
+  align-content: center;
+}
+
+.gcw-thread-btn {
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(244, 244, 245, 0.88);
+  cursor: pointer;
+}
+
+.gcw-thread-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.gcw-photo-plain > .gcw-thread-btn {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  top: auto;
+  left: auto;
+  z-index: 5;
+  background: rgba(8, 8, 10, 0.62);
+}
+
+.gcw-thread-focus.is-mobile .gcw-thread-focus-close {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Easier to hit than it looks. */
+.gcw-thread-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.gcw-mobile .gcw-photo-plain figcaption {
+  max-width: calc(100% - 64px);
+}
+
+.gcw-thread-btn:hover,
+.gcw-thread-btn:focus-visible {
+  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.gcw-photo-plain > .gcw-thread-btn:hover,
+.gcw-photo-plain > .gcw-thread-btn:focus-visible {
+  background: rgba(8, 8, 10, 0.78);
+}
+
+.gcw-thread-btn:focus-visible,
+.gcw-thread-focus-close:hover,
+.gcw-thread-focus-close:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 2px;
+}
+
+.gcw-thread-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  color: #f4f4f5;
+}
+
+.gcw-thread-focus-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(6, 6, 8, 0.78);
+  cursor: pointer;
+}
+
+.gcw-thread-focus-panel {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: min(calc(82 * var(--gcw-vh)), 760px);
+  display: flex;
+  flex-direction: column;
+  background: #121216;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.46);
+  overflow: visible;
+}
+
+.gcw-thread-focus-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+}
+
+.gcw-thread-focus-bar strong {
+  font-size: 1rem;
+}
+
+.gcw-thread-focus-bar p {
+  margin: 2px 0 0;
+  color: rgba(244, 244, 245, 0.7);
+  font-size: 0.85rem;
+}
+
+.gcw-thread-focus-close {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #1c1c22;
+  color: #f4f4f5;
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gcw-thread-focus-scroll {
+  /* Where a message sits is measured from here. */
+  position: relative;
+  overflow-x: visible;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 36px 28px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.gcw-thread-focus-item.is-focus {
+  padding-block: 8px;
+}
+
+.gcw-thread-focus-item.is-focus > .gcw-avatar {
+  bottom: 8px;
+}
+
+.gcw-thread-focus .gcw-bubble,
+.gcw-thread-focus .gcw-photo-plain {
+  max-width: 100%;
+}
+
+.gcw-thread-focus .gcw-photo-plain img,
+.gcw-thread-focus .gcw-photo-pending,
+.gcw-thread-focus .gcw-bubble-photo,
+.gcw-thread-focus .gcw-video-frame,
+.gcw-thread-focus .gcw-video-pending {
+  max-height: min(calc(42 * var(--gcw-vh)), 360px);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.gcw-thread-focus .gcw-photo-pending {
+  width: 260px;
+  height: 200px;
+  min-height: 0;
+  background: rgba(255, 255, 255, 0.12);
+  animation: gcw-waiting 1.4s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-thread-focus .gcw-photo-pending {
+    animation: none;
+  }
+}
+
+.gcw-thread-focus .is-focus .gcw-photo-plain img,
+.gcw-thread-focus .is-focus .gcw-bubble-photo {
+  max-height: min(calc(48 * var(--gcw-vh)), 520px);
+}
+
+.gcw-thread-focus .gcw-share-fit,
+.gcw-thread-focus .gcw-share-embed,
+.gcw-thread-focus .gcw-tweet,
+.gcw-thread-focus .gcw-ig,
+.gcw-thread-focus .gcw-yt,
+.gcw-thread-focus .gcw-source-card {
+  width: 100%;
+  max-width: 100%;
+}
+
+.gcw-thread-focus .gcw-share-fit {
+  height: auto;
+}
+
+.gcw-thread-focus .gcw-embed,
+.gcw-thread-focus .gcw-embed-ig,
+.gcw-thread-focus .gcw-embed-yt {
+  max-width: 100%;
+}
+
+.gcw-thread-focus-item.is-focus .gcw-share-embed,
+.gcw-thread-focus-item.is-focus .gcw-source-card {
+  outline: 1px solid rgba(255, 79, 163, 0.45);
+  outline-offset: 4px;
+  border-radius: 18px;
+}
+
+.gcw-thread-focus.is-mobile .gcw-thread-focus-panel {
+  width: 100%;
+  max-height: calc(calc(100 * var(--gcw-vh)) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border-radius: 20px;
+}
+
+.gcw-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  width: min(420px, calc(86 * var(--gcw-vw)));
+  min-width: min(280px, calc(86 * var(--gcw-vw)));
+  max-height: 100%;
+  overflow: visible;
+}
+
+.gcw-stack > * + * {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gcw-stack .gcw-solo,
+.gcw-stack .gcw-bubble-row,
+.gcw-stack .gcw-bubble {
+  width: 100%;
+  max-width: none;
+}
+
+.gcw-stack .gcw-bubble-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gcw-carousel.is-pack .gcw-carousel-slide:has(.gcw-stack) {
+  width: min(420px, 86%);
+  align-items: stretch;
+}
+
+.gcw-carousel.is-pack .gcw-stack {
+  width: 100%;
+  min-width: 0;
+}
+
+.gcw-mobile .gcw-carousel.is-pack .gcw-carousel-slide:has(.gcw-stack),
+.gcw-mobile .gcw-stack {
+  width: min(320px, calc(86 * var(--gcw-vw)));
+  max-width: min(320px, calc(86 * var(--gcw-vw)));
+}
+
+.gcw-mobile .gcw-stack > * + * {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.gcw-mobile .gcw-stack .gcw-bubble {
+  padding: 8px 12px 8px;
+}
+
+.gcw-mobile .gcw-stack .gcw-bubble-text {
+  -webkit-line-clamp: 3;
+  font-size: 0.92rem;
+}
+
+.gcw-mobile .gcw-section-emojis .gcw-emoji-examples,
+.gcw-mobile .gcw-section-emojis .gcw-fit-host {
+  min-height: 0;
+}
+
+.gcw-fit-host {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gcw-fit-messages {
+  --gcw-fit-scale: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 14px 12px;
+  width: calc(100% / var(--gcw-fit-scale));
+  padding: 18px 10px 2px 2px;
+  transform: scale(var(--gcw-fit-scale));
+  transform-origin: top left;
+}
+
+.gcw-fit-item {
+  width: max-content;
+  max-width: min(100%, 420px);
+  min-width: 0;
+}
+
+.gcw-fit-item .gcw-solo,
+.gcw-fit-item .gcw-bubble-row {
+  width: max-content;
+  max-width: 100%;
+}
+
+.gcw-fit-item .gcw-photo-plain,
+.gcw-fit-item .gcw-bubble-photo,
+.gcw-fit-item .gcw-video {
+  max-width: min(220px, 100%);
+}
+
+.gcw-fit-item .gcw-photo-plain img,
+.gcw-fit-item .gcw-bubble-photo,
+.gcw-fit-item .gcw-photo-pending,
+.gcw-fit-item .gcw-video-frame,
+.gcw-fit-item .gcw-video-pending {
+  width: auto;
+  max-width: 100%;
+  max-height: min(calc(26 * var(--gcw-vh)), 200px);
+  min-height: 0;
+  object-fit: contain;
+}
+
+.gcw-fit-item .gcw-bubble {
+  max-width: 100%;
+}
+
+.gcw-fit-item .gcw-bubble-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gcw-mobile .gcw-fit-messages {
+  gap: 12px 10px;
+  padding-top: 16px;
+}
+
+.gcw-mobile .gcw-fit-item {
+  max-width: min(100%, 320px);
+}
+
+.gcw-mobile .gcw-fit-item .gcw-bubble-text {
+  -webkit-line-clamp: 3;
+  font-size: 0.92rem;
+}
+
+.gcw-mobile .gcw-fit-item .gcw-photo-plain,
+.gcw-mobile .gcw-fit-item .gcw-bubble-photo {
+  max-width: min(196px, 100%);
+}
+
+.gcw-mobile .gcw-fit-item .gcw-photo-plain img,
+.gcw-mobile .gcw-fit-item .gcw-bubble-photo,
+.gcw-mobile .gcw-fit-item .gcw-photo-pending {
+  max-height: min(calc(20 * var(--gcw-vh)), 156px);
+}
+
+.gcw-meme-collage {
+  position: relative;
+  width: 100%;
+  min-height: 180px;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  overflow: hidden;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.gcw-meme-pack {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+}
+
+.gcw-meme-tile {
+  position: absolute;
+  margin: 0;
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+  background: #111114;
+  cursor: pointer;
+  transform: scale(1);
+  transform-origin: center;
+  transition:
+    transform 140ms var(--gcw-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    filter 140ms ease;
+}
+
+.gcw-meme-tile:focus-visible {
+  outline: 2px solid #ff4d8d;
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+.gcw-meme-tile img,
+.gcw-meme-tile .gcw-photo-pending {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 0;
+  transform: scale(1);
+  filter: brightness(1);
+  transition:
+    opacity 220ms ease,
+    transform 140ms var(--gcw-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    filter 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gcw-meme-tile:hover {
+    z-index: 4;
+    transform: scale(1.08);
+    filter: brightness(1.12);
+  }
+
+  .gcw-meme-tile:hover img {
+    transform: scale(1.06);
+  }
+}
+
+.gcw-meme-tile:active {
+  transform: scale(0.97);
+  filter: brightness(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-meme-tile,
+  .gcw-meme-tile img,
+  .gcw-meme-tile .gcw-photo-pending {
+    transition: filter 140ms ease;
+  }
+
+  .gcw-meme-tile:hover,
+  .gcw-meme-tile:hover img,
+  .gcw-meme-tile:active {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-thread-focus-scroll {
+    scroll-behavior: auto;
+  }
+}
+
+/* ---- Recap polish pass: whole messages, nothing cut off ---- */
+
+/* Peak hour and Biggest day: the board takes all the room under the controls. */
+.gcw-section.gcw-section-hours > .gcw-filter-views,
+.gcw-section.gcw-section-busiest-day > .gcw-scatter,
+.gcw-mobile .gcw-section.gcw-section-hours > .gcw-filter-views,
+.gcw-mobile .gcw-section.gcw-section-busiest-day > .gcw-scatter {
+  flex: 1 1 0;
+  height: auto;
+  max-height: none;
+}
+
+.gcw-magnet .gcw-bubble-text,
+.gcw-scatter.is-compact .gcw-magnet .gcw-bubble-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+/* All 24 hours on a phone, so the bars line up with the axis. */
+.gcw-mobile .gcw-hour-bars {
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  overflow: visible;
+  padding-inline: 0;
+}
+
+/* Example messages are shown whole or not at all. */
+.gcw-fit-item .gcw-bubble-text,
+.gcw-mobile .gcw-fit-item .gcw-bubble-text,
+.gcw-stack .gcw-bubble-text,
+.gcw-mobile .gcw-stack .gcw-bubble-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+/* Room above a reacted message for its badge and name. */
+.gcw-fit-messages,
+.gcw-mobile .gcw-fit-messages {
+  padding-top: 12px;
+}
+
+/* The same room above every message in the list, so the ones with reactions stay level. */
+.gcw-fit-messages:has(.has-tapbacks) > .gcw-fit-item {
+  margin-top: 16px;
+}
+
+/* A photo that is still loading keeps its place. */
+:is(.gcw-fit-item, .gcw-magnet, .gcw-replay-message, .gcw-day-message) .gcw-photo-plain .gcw-photo-pending {
+  width: 150px;
+  min-height: 130px;
+}
+
+.gcw-fit-item.is-scrolling .gcw-bubble-text {
+  max-height: min(calc(42 * var(--gcw-vh)), 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.gcw-fit-item.is-scrolling .gcw-bubble-text::-webkit-scrollbar {
+  width: 8px;
+}
+
+.gcw-fit-item.is-scrolling .gcw-bubble-text::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 8px;
+}
+
+/* These take all the room the heading leaves. */
+.gcw-section:not(.gcw-hero) > .gcw-shares,
+.gcw-section:not(.gcw-hero) > .gcw-reactions-layout,
+.gcw-section:not(.gcw-hero) > .gcw-emoji-layout {
+  flex: 1 1 0;
+}
+
+/* Every choice of a filter, stacked in one place. Only the chosen one shows. */
+.gcw-filter-views {
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.gcw-filter-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  contain: layout style;
+}
+
+.gcw-filter-view[data-out] {
+  opacity: 0;
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
+}
+
+.gcw-filter-view > .gcw-fit-host,
+.gcw-filter-view > .gcw-scatter,
+.gcw-filter-view > .gcw-carousel {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+
+/* Whole messages packed into columns, as many as the slide has room for. */
+.gcw-columns {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gcw-columns-measure {
+  position: absolute;
+  visibility: hidden;
+  width: var(--column);
+}
+
+.gcw-columns > .gcw-carousel {
+  flex: 1 1 0;
+}
+
+.gcw-columns .gcw-carousel.is-pair .gcw-carousel-track {
+  height: 100%;
+  gap: 0;
+  padding: 0;
+}
+
+/* The gap between columns is inside each one, so a reaction on a message's corner isn't cut off. */
+.gcw-columns .gcw-carousel.is-pair .gcw-carousel-slide {
+  flex: 0 0 calc(var(--column) + 20px);
+  padding: 0 10px;
+  height: 100%;
+  overflow-y: auto;
+  align-items: flex-start;
+}
+
+.gcw-column {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  width: 100%;
+  padding: 40px 0 12px;
+}
+
+.gcw-columns .gcw-bubble {
+  max-width: 100%;
+}
+
+.gcw-reactions-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.88fr) minmax(0, 1.12fr);
+  gap: 18px;
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.gcw-reactions-cloud-col,
+.gcw-reactions-examples {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.gcw-reaction-cloud {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.gcw-mobile .gcw-reactions-layout {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 0.7fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* Favourite emoji on a phone: every person visible, examples underneath. */
+.gcw-mobile .gcw-emoji-layout {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+}
+
+.gcw-mobile .gcw-emoji-people {
+  max-height: calc(46 * var(--gcw-vh));
+  gap: 4px;
+}
+
+.gcw-mobile .gcw-emoji-person {
+  padding: 2px 8px;
+}
+
+.gcw-mobile .gcw-emoji-person h3 {
+  font-size: 0.8rem;
+}
+
+.gcw-mobile .gcw-emoji-person-row {
+  padding-block: 3px;
+}
+
+.gcw-mobile .gcw-emoji-person .gcw-emoji {
+  min-width: 40px;
+  min-height: 38px;
+}
+
+/* Most reacted: #1 on the left, the other four in a 2x2, scaled to fit. */
+.gcw-fit-scale {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+}
+
+.gcw-fit-scale-body {
+  display: flow-root;
+  transform-origin: top center;
+}
+
+/* The winner stands alone on top, a size up, with the runners-up in a row beneath. */
+
+/* Totals: the tiles share one row, however many there are. */
+.gcw-totals-grid[data-count='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.gcw-totals-grid[data-count='5'] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.gcw-totals-grid[data-count='6'] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.gcw-mobile .gcw-totals-grid[data-count='4'],
+.gcw-mobile .gcw-totals-grid[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.gcw-mobile .gcw-totals-grid[data-count='5'],
+.gcw-mobile .gcw-totals-grid[data-count='6'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ---- Slang ---- */
+.gcw-slang {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+  flex: 0 1 640px;
+  min-height: 0;
+  width: min(1240px, 100%);
+  margin: 12px auto 0;
+}
+
+.gcw-slang-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: safe center;
+  align-items: baseline;
+  gap: calc(6px * var(--fit, 1)) calc(26px * var(--fit, 1));
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.gcw-slang-words button,
+.gcw-slang-people button {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--gcw-ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.gcw-slang-words button {
+  min-height: calc(min(44px, calc(6 * var(--gcw-vh))) * var(--fit, 1));
+  padding: 2px 0;
+  font-family: 'Caveat', cursive;
+  font-size: calc((min(2.1rem, calc(4.4 * var(--gcw-vh))) + var(--gcw-slang-size) * min(3.4rem, calc(6.4 * var(--gcw-vh)))) * var(--fit, 1));
+  font-weight: 700;
+  line-height: 1.1;
+    transition: color 160ms var(--gcw-ease-out);
+}
+
+.gcw-slang-words button[hidden] {
+  display: none;
+}
+
+.gcw-slang-words sup {
+  margin-left: 5px;
+  font-family: 'Source Sans 3', sans-serif;
+  color: var(--gcw-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-slang-words button.is-active {
+  color: var(--gcw-accent);
+}
+
+.gcw-slang-people {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.gcw-slang-people button {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 1rem;
+}
+
+.gcw-slang-people button span + span {
+  color: var(--gcw-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-slang-people button i {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 6px;
+  opacity: 0.55;
+  transform-origin: left;
+}
+
+.gcw-slang-people button.is-active {
+  color: var(--gcw-accent);
+}
+
+.gcw-slang-people button.is-active i {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gcw-slang-words button:hover,
+  .gcw-slang-people button:hover {
+    color: var(--gcw-accent);
+  }
+}
+
+.gcw-slang-words button:focus-visible,
+.gcw-slang-people button:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.gcw-slang-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.gcw-slang-about h3,
+.gcw-slang-about p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gcw-slang-about h3 {
+  font-size: 1.5rem;
+}
+
+.gcw-slang-about .gcw-ink {
+  color: var(--gcw-accent);
+  font-family: 'Caveat', cursive;
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.gcw-slang-about p {
+  color: var(--gcw-muted);
+}
+
+.gcw-slang-detail > .gcw-fit-host {
+  flex: 1 1 0;
+}
+
+.gcw-mobile .gcw-slang {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 14px;
+  flex: 1 1 0;
+  margin-top: 4px;
+}
+
+.gcw-mobile .gcw-slang-words {
+  justify-content: center;
+  gap: 0 calc(18px * var(--fit, 1));
+  height: calc(38 * var(--gcw-vh));
+}
+
+.gcw-mobile .gcw-slang-words button {
+  font-size: calc((1.4rem + var(--gcw-slang-size) * 1.1rem) * var(--fit, 1));
+}
+
+.gcw-mobile .gcw-slang-words sup {
+  font-size: 0.75rem;
+}
+
+.gcw-mobile .gcw-slang-people {
+  max-height: calc(48 * var(--gcw-vh));
+  justify-content: flex-start;
+  gap: 3px;
+}
+
+/* One line each on a phone, with the bar behind it, so everybody fits. */
+.gcw-mobile .gcw-slang-people button {
+  position: relative;
+  align-items: center;
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 0.9rem;
+}
+
+.gcw-mobile .gcw-slang-people button .gcw-avatar,
+.gcw-mobile .gcw-slang-people button span {
+  position: relative;
+  z-index: 1;
+}
+
+.gcw-mobile .gcw-slang-people button i {
+  position: absolute;
+  grid-column: auto;
+  inset: 0;
+  height: auto;
+  opacity: 0.22;
+}
+
+.gcw-mobile .gcw-slang-people button.is-active {
+  color: var(--gcw-ink);
+}
+
+.gcw-mobile .gcw-slang-people button.is-active span + span {
+  color: var(--gcw-ink);
+}
+
+.gcw-mobile .gcw-slang-people button.is-active i {
+  opacity: 0.55;
+}
+
+.gcw-mobile .gcw-slang-about h3 {
+  font-size: 1.15rem;
+}
+
+.gcw-mobile .gcw-slang-about p {
+  font-size: 0.88rem;
+}
+
+/* ---- Bonus stars: the finale ceremony ---- */
+.gcw-section.gcw-section-superlatives,
+.gcw-mobile .gcw-section.gcw-section-superlatives {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+.gcw-bonus {
+  --hold: 0ms;
+  --gold: #ffd23f;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: size;
+  background:
+    radial-gradient(90% 55% at 50% 108%, #6b2a8f 0%, transparent 70%),
+    radial-gradient(120% 90% at 50% 20%, #251a52 0%, #110c2b 55%, #07060f 100%);
+}
+
+.gcw-bonus.is-first {
+  --hold: 1000ms;
+}
+
+.gcw-bonus h2,
+.gcw-bonus p {
+  margin: 0;
+}
+
+.gcw-bonus h2 {
+  font-weight: 700;
+}
+
+.gcw-bonus-won i,
+.gcw-bonus-finale li i {
+  margin-right: 0.4em;
+  font-style: normal;
+}
+
+.gcw-bonus-shake {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 16px 20px 84px;
+}
+
+/* Light */
+.gcw-bonus-rays {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 32%;
+  width: 180cqmax;
+  height: 180cqmax;
+  margin: -90cqmax 0 0 -90cqmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 210, 63, 0.2) 0deg 9deg, transparent 9deg 20deg);
+  mask-image: radial-gradient(circle, #000 0%, transparent 55%);
+  opacity: 0;
+  transition: opacity 500ms ease;
+  animation: gcw-bonus-turn 50s linear infinite;
+}
+
+.gcw-bonus.is-announce .gcw-bonus-rays {
+  opacity: 0.9;
+}
+
+.gcw-bonus.is-suspense .gcw-bonus-rays {
+  opacity: 0.12;
+}
+
+.gcw-bonus.is-reveal .gcw-bonus-rays,
+.gcw-bonus.is-finale .gcw-bonus-rays {
+  opacity: 1;
+}
+
+.gcw-bonus-beam {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 220px;
+  margin-left: -110px;
+  opacity: 0;
+  /* A cone with a rounded pool of light at the floor. */
+  clip-path: polygon(43% 0, 57% 0, 100% 94%, 97% 96%, 85% 98.4%, 68% 99.6%, 50% 100%, 32% 99.6%, 15% 98.4%, 3% 96%, 0 94%);
+  background: linear-gradient(180deg, rgba(255, 246, 214, 0.05), rgba(255, 246, 214, 0.42));
+  transition: transform 110ms var(--gcw-ease-out), opacity 200ms ease;
+}
+
+.gcw-bonus.is-intro .gcw-bonus-beam,
+.gcw-bonus.is-finale .gcw-bonus-beam,
+.gcw-bonus.is-announce:not(.is-last) .gcw-bonus-beam {
+  opacity: 0 !important;
+}
+
+.gcw-bonus-canvas {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gcw-bonus-flash {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  background: radial-gradient(circle at 50% 70%, #fff8dc, rgba(255, 210, 63, 0.5) 50%, transparent 85%);
+  opacity: 0;
+  pointer-events: none;
+  animation: gcw-bonus-flash 480ms ease-out;
+}
+
+/* Curtains */
+.gcw-bonus-curtain {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gcw-bonus-curtain i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 51%;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 22%, transparent 70%, rgba(0, 0, 0, 0.5)),
+    repeating-linear-gradient(90deg, #5d0a35 0 2%, #a3175f 6%, #d62f80 8%, #8d1250 11%, #5d0a35 14%);
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  transform-origin: left;
+  transition: transform 1150ms cubic-bezier(0.7, 0, 0.25, 1);
+}
+
+.gcw-bonus-curtain i + i {
+  left: auto;
+  right: 0;
+  transform-origin: right;
+}
+
+.gcw-bonus:not(.is-intro) .gcw-bonus-curtain i {
+  transform: translateX(-104%) scaleX(0.6);
+}
+
+.gcw-bonus:not(.is-intro) .gcw-bonus-curtain i + i {
+  transform: translateX(104%) scaleX(0.6);
+}
+
+.gcw-bonus-intro {
+  position: absolute;
+  z-index: 7;
+  inset: 0 16px 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.gcw-bonus-intro svg {
+  width: min(34cqw, 26cqh, 210px);
+  animation: gcw-bonus-bob 3.6s ease-in-out infinite;
+}
+
+.gcw-bonus-intro h2 {
+  font-size: clamp(3rem, min(13cqw, 17cqh), 7.5rem);
+  line-height: 0.95;
+  text-wrap: balance;
+  color: #fff;
+  text-shadow: 0 5px 0 rgba(60, 0, 32, 0.75);
+}
+
+/* Announcing the star */
+.gcw-bonus-center {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.gcw-bonus-count {
+  color: rgba(255, 255, 255, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-bonus-announce,
+.gcw-bonus-winner {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.gcw-bonus-announce {
+  gap: 3cqh;
+}
+
+.gcw-bonus-star {
+  position: relative;
+  z-index: 3;
+  width: min(46cqw, 34cqh, 300px);
+  aspect-ratio: 1;
+  perspective: 900px;
+}
+
+.gcw-bonus-drop {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: gcw-bonus-drop 900ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--hold) both;
+}
+
+.gcw-bonus-solid {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: gcw-bonus-spin 1250ms cubic-bezier(0.12, 0.7, 0.2, 1) var(--hold) both,
+    gcw-bonus-sway 3.4s ease-in-out calc(1250ms + var(--hold)) infinite;
+}
+
+.gcw-bonus.is-suspense .gcw-bonus-solid {
+  animation: gcw-bonus-tremble 130ms linear infinite;
+}
+
+.gcw-bonus-solid > svg,
+.gcw-bonus-face,
+.gcw-bonus-face svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gcw-bonus-face {
+  transform: translateZ(10px);
+  backface-visibility: hidden;
+}
+
+.gcw-bonus-face.is-back {
+  transform: rotateY(180deg) translateZ(10px);
+}
+
+.gcw-bonus-face span {
+  position: absolute;
+  inset: 4% 0 0;
+  display: grid;
+  place-items: center;
+  font-size: min(15cqw, 11cqh, 96px);
+  line-height: 1;
+}
+
+.gcw-bonus-titles h2 {
+  font-size: clamp(2.4rem, 10cqw, 6rem);
+  line-height: 0.98;
+  color: var(--gold);
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+  animation: gcw-bonus-slam 420ms cubic-bezier(0.2, 1.3, 0.4, 1) calc(750ms + var(--hold)) both;
+}
+
+.gcw-bonus-titles p {
+  margin-top: 12px;
+  font-size: clamp(1.1rem, 3.6cqw, 1.7rem);
+  animation: gcw-bonus-rise 420ms var(--gcw-ease-out) calc(1150ms + var(--hold)) both;
+}
+
+/* The winner. It shrinks as one piece on a stage too small for all of it. */
+.gcw-bonus-center > .gcw-fit-scale {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+}
+
+.gcw-bonus-winner {
+  gap: 10px;
+}
+
+.gcw-bonus-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.gcw-bonus-won {
+  color: var(--gold);
+  font-size: clamp(1.25rem, 4.4cqw, 2rem);
+  font-weight: 700;
+  animation: gcw-bonus-rise 360ms var(--gcw-ease-out) 120ms both;
+}
+
+.gcw-bonus-winner h2 {
+  max-width: 100%;
+  font-size: clamp(2.4rem, calc(88cqw / (var(--letters) * 0.62)), min(9.5rem, 20cqh));
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  color: #fff;
+  text-shadow: 0 5px 0 var(--winner);
+  animation: gcw-bonus-slam 520ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.gcw-bonus-why {
+  font-size: clamp(1rem, 3.4cqw, 1.35rem);
+  text-wrap: balance;
+  animation: gcw-bonus-rise 360ms var(--gcw-ease-out) 220ms both;
+}
+
+.gcw-bonus-quote {
+  max-width: min(100%, 520px);
+  margin-top: 26px;
+  text-align: left;
+  animation: gcw-bonus-rise 420ms var(--gcw-ease-out) 520ms both;
+}
+
+.gcw-bonus-quote .gcw-bubble {
+  max-width: 100%;
+}
+
+/* The cast */
+.gcw-bonus-cast {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px 8px;
+  padding-top: 26px;
+}
+
+.gcw-person {
+  width: min(112px, calc((100% - (var(--people) - 1) * 8px) / var(--people)));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.gcw-person-figure {
+  position: relative;
+  width: min(78px, 84%);
+  transition: transform 260ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.gcw-person-name {
+  max-width: 100%;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.gcw-person-star {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(100% - 8px);
+  width: 46%;
+  margin-left: -23%;
+}
+
+.gcw-bonus.is-suspense .gcw-person:not(.is-lit) {
+  opacity: 0.5;
+}
+
+.gcw-person {
+  transition: opacity 160ms ease;
+}
+
+.gcw-person.is-lit .gcw-person-figure {
+  transform: translateY(-8px) scale(1.08);
+}
+
+.gcw-bonus-cast .gcw-person.is-winner .gcw-person-figure {
+  animation: gcw-bonus-jump 620ms cubic-bezier(0.3, 0, 0.4, 1) 4;
+}
+
+.gcw-person.is-winner .gcw-person-name {
+  color: var(--gold);
+}
+
+/* Short and wide: the quote goes beside the name instead of under it. */
+@container (max-height: 520px) and (min-width: 560px) {
+  .gcw-bonus-winner.has-quote {
+    flex-direction: row;
+    gap: 28px;
+  }
+
+  .has-quote .gcw-bonus-words {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .has-quote h2 {
+    font-size: clamp(1.8rem, calc(44cqw / (var(--letters) * 0.62)), 20cqh);
+  }
+
+  .has-quote .gcw-bonus-quote {
+    flex: 0 1 auto;
+    max-width: 46%;
+    margin-top: 0;
+  }
+
+  .gcw-bonus-cast {
+    padding-top: 18px;
+  }
+
+  .gcw-bonus-cast .gcw-person-figure {
+    width: min(clamp(38px, 13cqh, 78px), 84%);
+  }
+}
+
+/* Controls */
+.gcw-bonus-controls {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.gcw-bonus .gcw-btn-secondary {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.gcw-bonus.is-intro .gcw-bonus-controls .gcw-btn {
+  min-height: 56px;
+  padding: 0 32px;
+  font-size: 1.15rem;
+  background: var(--gold);
+  color: #2a1500;
+}
+
+.gcw-bonus-sound {
+  position: absolute;
+  z-index: 8;
+  top: 8px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+
+.gcw-bonus-sound svg {
+  width: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.gcw-bonus button:focus-visible {
+  outline: 2px solid var(--gcw-focus);
+  outline-offset: 2px;
+}
+
+.gcw-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Everybody and their star */
+.gcw-bonus-finale {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 5cqh;
+  overflow-y: auto;
+}
+
+.gcw-bonus-finale h2 {
+  text-align: center;
+  color: var(--gold);
+  font-size: clamp(2.2rem, 8cqw, 4.4rem);
+  animation: gcw-bonus-slam 520ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.gcw-bonus-finale ol {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  width: min(1240px, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 40px 16px;
+}
+
+.gcw-bonus-finale li {
+  width: calc((100% - (var(--columns) - 1) * 16px) / var(--columns) - 1px);
+  max-width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  animation: gcw-bonus-pop 460ms cubic-bezier(0.2, 1.3, 0.4, 1) calc(240ms + 90ms * pow(var(--turn), 0.8)) both;
+}
+
+.gcw-bonus-finale li > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gcw-bonus-finale strong {
+  font-size: 1.15rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.gcw-bonus-finale span {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.gcw-bonus-finale em {
+  font-style: normal;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Phone */
+.gcw-mobile .gcw-bonus-shake {
+  padding: 14px 10px 74px;
+}
+
+.gcw-mobile .gcw-bonus-controls {
+  bottom: 14px;
+}
+
+.gcw-mobile .gcw-bonus-cast {
+  gap: 14px 4px;
+}
+
+.gcw-mobile .gcw-bonus-cast .gcw-person {
+  width: min(84px, calc((100% - (var(--per-row) - 1) * 4px) / var(--per-row)));
+}
+
+.gcw-mobile .gcw-person-figure {
+  width: 42px;
+}
+
+.gcw-mobile .gcw-person-name {
+  font-size: 0.72rem;
+}
+
+.gcw-mobile .gcw-bonus-beam {
+  width: 130px;
+  margin-left: -65px;
+}
+
+.gcw-mobile .gcw-bonus-finale {
+  gap: 16px;
+}
+
+.gcw-mobile .gcw-bonus-finale ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 8px;
+}
+
+.gcw-mobile .gcw-bonus-finale li {
+  width: auto;
+  flex-direction: row;
+  gap: 8px;
+  text-align: left;
+}
+
+.gcw-mobile .gcw-bonus-finale .gcw-person {
+  width: 38px;
+  flex: none;
+}
+
+.gcw-mobile .gcw-bonus-finale .gcw-person-figure {
+  width: 36px;
+}
+
+.gcw-mobile .gcw-bonus-finale strong {
+  font-size: 0.95rem;
+}
+
+.gcw-mobile .gcw-bonus-finale span {
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.gcw-mobile .gcw-bonus-finale em {
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+@keyframes gcw-bonus-turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes gcw-bonus-bob {
+  50% { transform: translateY(-10px) rotate(5deg); }
+}
+
+@keyframes gcw-bonus-drop {
+  0% { transform: translateY(-70cqh) scale(0.5); }
+  62% { transform: translateY(5%) scale(1.06); }
+  82% { transform: translateY(-3%) scale(0.98); }
+  100% { transform: none; }
+}
+
+@keyframes gcw-bonus-spin {
+  from { transform: rotateY(-1080deg); }
+  to { transform: rotateY(-22deg); }
+}
+
+@keyframes gcw-bonus-sway {
+  0%, 100% { transform: rotateY(-22deg); }
+  50% { transform: rotateY(22deg); }
+}
+
+@keyframes gcw-bonus-tremble {
+  0%, 100% { transform: translate(-2px, 1px) rotate(-1.5deg); }
+  50% { transform: translate(2px, -1px) rotate(1.5deg); }
+}
+
+@keyframes gcw-bonus-slam {
+  from { opacity: 0; transform: scale(1.9); }
+  45% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes gcw-bonus-rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+@keyframes gcw-bonus-pop {
+  from { opacity: 0; transform: translateY(30px) scale(0.85); }
+}
+
+@keyframes gcw-bonus-jump {
+  0%, 100% { transform: scale(1.08, 0.94); }
+  45% { transform: translateY(-26px) scale(0.97, 1.06); }
+}
+
+@keyframes gcw-bonus-flash {
+  from { opacity: 0.75; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-bonus {
+    --hold: 0ms !important;
+  }
+
+  .gcw-bonus *,
+  .gcw-bonus-curtain i {
+    animation: none !important;
+    transition: opacity 200ms ease !important;
+  }
+
+  .gcw-bonus-solid {
+    transform: rotateY(-22deg);
+  }
+
+  .gcw-bonus-flash {
+    display: none;
+  }
+
+  .gcw-bonus:not(.is-intro) .gcw-bonus-curtain {
+    opacity: 0;
+  }
+}
+
+/* ---- Top phrases: typed in, on springs ---- */
+.gcw-section.gcw-section-phrase {
+  overflow: hidden;
+}
+
+.gcw-phrase-field {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  overflow: visible;
+  cursor: default;
+  user-select: none;
+}
+
+.gcw-phrase-field.is-scrolling {
+  overflow: hidden auto;
+}
+
+.gcw-phrase-word {
+  position: relative;
+  max-width: 100%;
+  text-align: center;
+  opacity: var(--gcw-phrase-fade);
+  transition: opacity 220ms ease;
+  animation: gcw-phrase-drift var(--gcw-drift) ease-in-out var(--gcw-drift-start) infinite alternate paused;
+}
+
+.gcw-phrase-field.is-live .gcw-phrase-word {
+  animation-play-state: running;
+}
+
+.gcw-phrase-field.has-active .gcw-phrase-word {
+  opacity: calc(var(--gcw-phrase-fade) * 0.7);
+}
+
+.gcw-phrase-field .gcw-phrase-word.is-active {
+  z-index: 1;
+  opacity: 1;
+}
+
+.gcw-phrase-part {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* Untyped letters already hold their place, so nothing shifts while typing. */
+.gcw-phrase-word [data-letter] {
+  position: relative;
+  display: inline-block;
+  opacity: 0;
+}
+
+.gcw-phrase-word [data-letter].is-on {
+  opacity: 1;
+}
+
+.gcw-phrase-word .is-caret::after {
+  content: '';
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 12%;
+  width: max(2px, 0.05em);
+  height: 80%;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.gcw-phrase-word .is-resting::after {
+  animation: gcw-phrase-blink 0.8s step-end infinite;
+}
+
+.gcw-phrase-tip {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  top: 0;
+  width: max-content;
+  /* Tilts around its pointer, so the tilt never swings it away from the cursor. */
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.gcw-phrase-tip > div {
+  position: relative;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--tip, #fff);
+  color: #0b0b0d;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, -100%) scale(0.85);
+  transform-origin: 50% 100%;
+  transition: transform 90ms ease-out, opacity 90ms ease-out;
+}
+
+.gcw-phrase-tip.is-below > div {
+  transform: translate(-50%, 0) scale(0.85);
+  transform-origin: 50% 0;
+}
+
+.gcw-phrase-tip.is-open > div {
+  opacity: 1;
+  transform: translate(-50%, -100%);
+  /* Readable on the first frame; only the small pop is eased. */
+  transition: transform 140ms cubic-bezier(0.2, 1.7, 0.4, 1), background 180ms ease;
+}
+
+.gcw-phrase-tip.is-open.is-below > div {
+  transform: translate(-50%, 0);
+}
+
+.gcw-phrase-tip > div::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-radius: 2px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.gcw-phrase-tip.is-below > div::after {
+  bottom: auto;
+  top: -4px;
+}
+
+.gcw-phrase-tip strong {
+  display: inline-block;
+  font-size: 1.1rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes gcw-phrase-blink {
+  50% { opacity: 0; }
+}
+
+@keyframes gcw-phrase-drift {
+  from { transform: translate(-3px, 3px) rotate(-0.7deg); }
+  to { transform: translate(3px, -4px) rotate(0.7deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-phrase-word {
+    animation: none;
+  }
+
+  .gcw-phrase-tip > div {
+    transition: opacity 100ms ease;
+  }
+}
+
+/* Filters sit under the title in the middle, and scroll from the left only when they overflow. */
+.gcw-mobile .gcw-section .gcw-toggle {
+  justify-content: safe center;
+}
+
+.gcw-fit-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+}
+
+/* Days are as big as the slide's height allows, so every year shows without scrolling. */
+.gcw-section:not(.gcw-hero) > .gcw-heatmap {
+  container-type: size;
+  /* What it needs at full size. It shrinks from there, and stays centred with its heading. */
+  flex: 0 1 calc(var(--years) * 144px + 40px);
+  width: 100%;
+  gap: clamp(2px, 1.4cqh, 18px);
+}
+
+.gcw-section .gcw-heatmap-year {
+  padding: 0;
+}
+
+.gcw-section .gcw-heatmap-label {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 20px;
+}
+
+.gcw-section .gcw-heatmap-grid {
+  --day: clamp(3px, calc(((100cqh - 60px) / var(--years) - 64px) / 7), 14px);
+  grid-auto-columns: minmax(0, var(--day));
+  padding: 4px;
+}
+
+/* Everyone on the board, however many there are and however short the screen. */
+.gcw-section .gcw-leaderboard {
+  --face: clamp(18px, calc(4.2 * var(--gcw-vh)), 38px);
+  gap: clamp(1px, calc(calc(2.6 * var(--gcw-vh)) - 10px), 14px);
+  padding-block: 4px;
+}
+
+.gcw-section .gcw-bar-meta {
+  font-size: clamp(0.8rem, calc(2 * var(--gcw-vh)), 0.98rem);
+  line-height: 1.25;
+}
+
+.gcw-section .gcw-bar-track {
+  height: clamp(4px, var(--gcw-vh), 8px);
+  margin-top: clamp(1px, calc(0.7 * var(--gcw-vh)), 6px);
+}
+
+.gcw-section .gcw-emoji-people {
+  container-type: size;
+  display: block;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.gcw-section .gcw-emoji-person {
+  --tall: min(64px, calc((100cqh - (var(--people) - 1) * 0.8cqh) / var(--people)));
+  box-sizing: border-box;
+  height: var(--tall);
+  margin-bottom: min(10px, 0.8cqh);
+  padding: 0 10px;
+  border-radius: 14px;
+}
+
+.gcw-section .gcw-emoji-person:last-child {
+  margin-bottom: 0;
+}
+
+.gcw-section .gcw-emoji-people.is-many {
+  overflow: hidden auto;
+}
+
+.gcw-section .is-many .gcw-emoji-person {
+  --tall: 40px;
+  margin-bottom: 6px;
+}
+
+.gcw-section .is-many .gcw-emoji-person h3 {
+  font-size: 0.86rem;
+}
+
+.gcw-section .is-many .gcw-emoji-person .gcw-emoji {
+  font-size: 1.1rem;
+}
+
+.gcw-section .gcw-emoji-person h3 {
+  font-size: clamp(0.78rem, 2.6cqh, 1rem);
+  line-height: 1.05;
+}
+
+.gcw-section .gcw-emoji-person-row {
+  padding: 0;
+  overflow: visible;
+}
+
+.gcw-section .gcw-emoji-person .gcw-emoji {
+  flex: 1 1 0;
+  flex-direction: row;
+  gap: 4px;
+  min-width: 0;
+  max-width: 76px;
+  min-height: 0;
+  height: calc(var(--tall) - 8px);
+  padding: 0 2px;
+  border-radius: 10px;
+  font-size: clamp(0.9rem, 3.4cqh, 1.45rem);
+}
+
+.gcw-section .gcw-emoji-person .gcw-emoji small {
+  font-size: clamp(0.62rem, 1.9cqh, 0.78rem);
+}
+
+.gcw-mobile .gcw-section .gcw-emoji-person-row {
+  gap: 4px;
+}
+
+.gcw-mobile .gcw-section.gcw-section-emojis .gcw-emoji-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+/* The year sits beside its days, or above them on a phone, where every bit of width counts. */
+.gcw:not(.gcw-mobile) .gcw-section .gcw-heatmap-year {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gcw:not(.gcw-mobile) .gcw-section .gcw-heatmap-grid {
+  --day: clamp(3px, calc(((100cqh - 40px) / var(--years) - 48px) / 7), 14px);
+  margin: 0;
+}
+
+.gcw-mobile .gcw-section:not(.gcw-hero) > .gcw-heatmap {
+  flex-basis: calc(var(--years) * 92px + 40px);
+}
+
+@media (max-height: 480px) and (min-width: 640px) {
+  .gcw-section .gcw-leaderboard {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+}
+
+/* Search. The bar waits in the middle of the page, and moves up once there is something to show. */
+.gcw-section.gcw-section-search {
+  max-width: min(1360px, 100%);
+  overflow: hidden;
+}
+
+.gcw-search {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gcw-search-top {
+  flex: 0 0 auto;
+  /* The bar waits over the empty results, and has to stay clickable there. */
+  position: relative;
+  z-index: 1;
+  transform: translateY(calc(24 * var(--gcw-vh)));
+  /* Going back down, it waits for the results to fade. */
+  transition: transform 220ms var(--gcw-ease-out) 140ms;
+}
+
+.gcw-search.is-open .gcw-search-top {
+  transform: none;
+  transition-delay: 0ms;
+}
+
+.gcw-search form {
+  position: relative;
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.gcw-search form svg {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  fill: none;
+  stroke: var(--gcw-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.gcw-search input {
+  width: 100%;
+  height: 52px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--gcw-ink);
+  padding: 0 20px 0 48px;
+  font: inherit;
+  font-size: 1.1rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.gcw-search input::placeholder {
+  color: #93939f;
+}
+
+.gcw-search-count {
+  min-height: 32px;
+  margin: 8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--gcw-muted);
+  font-size: 0.95rem;
+}
+
+.gcw-search-count p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.gcw-search-count button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 14px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--gcw-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gcw-finds {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.gcw-find {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--find);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.gcw-find.has-taps > .gcw-said-by {
+  padding-right: 54px;
+}
+
+.gcw-find-card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 14px 14px 14px 4px;
+  background: #3a3a3c;
+  background: color-mix(in oklab, var(--person, #8a8a90) 30%, #1f1f24);
+  color: #fff;
+  padding: 7px 12px 8px;
+}
+
+.gcw-find.is-placed {
+  visibility: visible;
+}
+
+.gcw-find-ghosts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gcw-find-text {
+  overflow-wrap: anywhere;
+}
+
+.gcw-find mark {
+  background: none;
+  color: #fff;
+  color: color-mix(in oklab, var(--person, #fff) 55%, #fff);
+  font-weight: 700;
+}
+
+.gcw-find-from {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.7rem;
+  line-height: 14px;
+}
+
+.gcw-find .gcw-tapback-float {
+  max-width: calc(100% + 16px);
+}
+
+.gcw-find .gcw-tapback-summary {
+  min-height: 34px;
+}
+
+/* An opened reaction spreads over the messages around it. */
+.gcw-find:has(.gcw-tapback-float.is-open, .gcw-tapback-float.is-closing) {
+  z-index: 2;
+}
+
+.gcw-finds[data-size='1'] .gcw-find-card {
+  font-size: 1.05rem;
+  padding: 10px 14px 11px;
+  border-radius: 18px 18px 18px 5px;
+}
+
+.gcw-finds[data-size='0'] .gcw-find-card {
+  font-size: 1.3rem;
+  gap: 6px;
+  padding: 13px 18px 14px;
+  border-radius: 22px 22px 22px 6px;
+}
+
+.gcw-finds[data-size='0'] .gcw-find-from {
+  font-size: 0.85rem;
+  line-height: 18px;
+}
+
+.gcw-finds[data-size='3'] .gcw-find-card {
+  font-size: 0.8rem;
+  padding: 6px 10px 7px;
+  border-radius: 12px 12px 12px 4px;
+}
+
+.gcw-finds[data-size='3'] .gcw-find-from {
+  font-size: 0.7rem;
+}
+
+.gcw-search.is-open .gcw-body {
+  display: none;
+}
+
+.gcw-search-none {
+  margin: clamp(8px, calc(9 * var(--gcw-vh)), 100px) auto 0;
+  max-width: 24em;
+  font-size: clamp(1.2rem, 1rem + calc(1.6 * var(--gcw-vw)), 2.2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.gcw-search-none mark {
+  background: none;
+  color: var(--gcw-accent);
+}
+
+@media (hover: hover) {
+  .gcw-find:hover .gcw-find-card {
+    background: color-mix(in oklab, var(--person, #8a8a90) 38%, #1f1f24);
+  }
+
+  .gcw-search-count button:hover {
+    background: #2a2a31;
+  }
+}
+
+.gcw-mobile .gcw-search.is-open .gcw-section-head {
+  display: none;
+}
+
+.gcw-mobile .gcw-find-card {
+  padding: 6px 10px 7px;
+}
+
+@media (max-height: 640px) {
+  .gcw-search.is-open .gcw-section-head {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcw-search-top {
+    transition: none;
+  }
+}
+
+/* ---- Smooth changes ----
+ * Quick and quiet: fades, and moves of a few pixels. They are transitions wherever something can be
+ * tapped again halfway, so it turns around from where it is instead of starting over. */
+
+/* The highlight slides between choices. The chosen label is bold, so every label keeps room for its
+   bold self and nothing beside it moves. */
+.gcw-toggle button {
+  position: relative;
+  z-index: 1;
+}
+
+.gcw-toggle button::after {
+  content: attr(data-label);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+}
+
+.gcw-toggle-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--gcw-accent);
+  pointer-events: none;
+  transition: clip-path 240ms var(--gcw-ease-out);
+}
+
+.gcw-toggle.is-marked button.is-active {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* What a filter shows: the old fades out quickly under the new. */
+.gcw-filter-view {
+  transition: opacity 200ms ease;
+}
+
+.gcw-filter-view[data-out] {
+  transition:
+    opacity 100ms ease,
+    visibility 100ms,
+    content-visibility 100ms allow-discrete;
+}
+
+.gcw-carousel-slide {
+  transition:
+    opacity 200ms ease,
+    filter 200ms ease;
+}
+
+.gcw-carousel-slide[data-out] {
+  transition: none;
+}
+
+.gcw-scatter.is-ready {
+  transition: opacity 200ms ease;
+}
+
+/* Words that change with a filter. */
+.gcw-swap {
+  animation: gcw-fade-in 200ms ease both;
+}
+
+@keyframes gcw-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.gcw-bar-fill {
+  transition: transform 320ms var(--gcw-ease-out);
+}
+
+.gcw-hour-fill,
+.gcw-reaction-face {
+  transition:
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.gcw-emoji {
+  transition: outline-color 160ms ease;
+}
+
+.gcw-emoji-person {
+  transition: border-color 160ms ease;
+}
+
+.gcw-slang-people button {
+  transition: color 160ms ease;
+}
+
+.gcw-slang-people button i {
+  transition: opacity 160ms ease;
+}
+
+/* The menu grows out of its button. */
+.gcw-menu-trigger svg {
+  transition: transform 160ms var(--gcw-ease-out);
+}
+
+.gcw-menu.is-open .gcw-menu-trigger svg {
+  transform: rotate(180deg);
+}
+
+.gcw-menu-list {
+  display: none;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  transform-origin: top right;
+  transition:
+    opacity 120ms ease,
+    transform 120ms var(--gcw-ease-out),
+    display 120ms allow-discrete;
+}
+
+.gcw-menu.is-open .gcw-menu-list {
+  display: block;
+  opacity: 1;
+  transform: none;
+  transition-duration: 160ms;
+}
+
+/* Threads and enlarged cards. */
+.gcw-thread-focus-backdrop,
+.gcw-card-focus {
+  transition: opacity 200ms ease;
+}
+
+.gcw-thread-focus-panel,
+.gcw-card-focus > img {
+  transition:
+    opacity 200ms ease,
+    transform 240ms var(--gcw-ease-out);
+}
+
+.gcw-thread-focus.is-closing > *,
+.gcw-card-focus.is-closing,
+.gcw-card-focus.is-closing > img {
+  opacity: 0;
+  transition-duration: 150ms;
+}
+
+.gcw-thread-focus.is-closing > .gcw-thread-focus-panel,
+.gcw-card-focus.is-closing > img {
+  transform: translateY(6px);
+}
+
+.gcw-thread-focus.is-closing,
+.gcw-card-focus.is-closing {
+  pointer-events: none;
+}
+
+/* A message gives a little under a finger, unless it is something on it being pressed. */
+.is-tappable {
+  transition:
+    scale 140ms var(--gcw-ease-out),
+    background 140ms ease;
+}
+
+.is-tappable:active:not(:has(button:active, a:active, .gcw-video:active)) {
+  scale: 0.985;
+}
+
+/* Pictures and things that arrive late. */
+.gcw-photo-plain > img,
+.gcw-bubble-photo,
+.gcw-video > img,
+.gcw-card-picture img {
+  transition: opacity 220ms ease;
+}
+
+.gcw-slang-words,
+.gcw-slang-people,
+.gcw-who-rounds,
+.gcw-empty,
+.gcw-heatmap-tip,
+.gcw-reaction-tip {
+  transition: opacity 180ms ease;
+}
+
+.gcw-heatmap-tip,
+.gcw-reaction-tip {
+  transition-duration: 120ms;
+}
+
+@starting-style {
+  .gcw-thread-focus-backdrop,
+  .gcw-thread-focus-panel,
+  .gcw-card-focus,
+  .gcw-card-focus > img,
+  .gcw-menu.is-open .gcw-menu-list,
+  .gcw-photo-plain > img,
+  .gcw-bubble-photo,
+  .gcw-video > img,
+  .gcw-meme-tile img,
+  .gcw-card-picture img,
+  .gcw-slang-words,
+  .gcw-slang-people,
+  .gcw-who-rounds,
+  .gcw-empty,
+  .gcw-heatmap-tip,
+  .gcw-reaction-tip {
+    opacity: 0;
+  }
+
+  .gcw-thread-focus-panel,
+  .gcw-card-focus > img {
+    transform: translateY(10px);
+  }
+
+  .gcw-menu.is-open .gcw-menu-list {
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+/* Fades stay, movement goes. */
+@media (prefers-reduced-motion: reduce) {
+  .gcw-toggle-mark,
+  .gcw-bar-fill,
+  .gcw-menu-trigger svg {
+    transition: none;
+  }
+
+  .gcw-thread-focus-panel,
+  .gcw-card-focus > img,
+  .gcw-menu-list,
+  .is-tappable {
+    transform: none !important;
+    scale: none !important;
+  }
+}

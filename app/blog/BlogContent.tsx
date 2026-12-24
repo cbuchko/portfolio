@@ -1,94 +1,62 @@
 'use client'
-import Link from '@/node_modules/next/link'
-import { useCallback, useMemo, useState } from 'react'
+
+import { useMemo, useState } from 'react'
 import { SearchBar } from '../components/SearchBar'
-import formatDate from '../utils/formatDate'
-import classNames from 'classnames'
+import { PostRow, PostSummary } from '../components/site/PostRow'
+import styles from './blog.module.css'
 
-type Post = {
-  slug: string
-  title: string
-  publishDate: string
-  excerpt: string
-  body: string
-  category: string
-}
-type BlogContentProps = {
-  posts: Post[]
-}
-export const BlogContent = ({ posts }: BlogContentProps) => {
-  const [searchValue, setSearchValue] = useState('')
-  const [filterValue, setFilterValue] = useState<'survivor' | 'tv' | undefined>(undefined)
+const FILTERS = [
+  { label: 'All', value: undefined },
+  { label: 'Survivor', value: 'survivor' },
+  { label: 'TV Reviews', value: 'tv' },
+]
 
-  const filteredPosts = useMemo(() => {
-    if (!searchValue && !filterValue) return posts
-    return posts.filter((post) => {
-      const searchTerm = `${post.title} ${post.excerpt}`.toLowerCase()
-      return (
-        searchTerm.includes(searchValue.toLowerCase()) &&
-        (!!filterValue ? post.category === filterValue : true)
-      )
+export const BlogContent = ({ posts }: { posts: PostSummary[] }) => {
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<string | undefined>(undefined)
+
+  const years = useMemo(() => {
+    const wanted = search.trim().toLowerCase()
+    const groups = new Map<string, PostSummary[]>()
+    posts.forEach((post) => {
+      if (filter && post.category !== filter) return
+      if (!`${post.title} ${post.excerpt}`.toLowerCase().includes(wanted)) return
+      const year = post.publishDate.slice(0, 4)
+      groups.set(year, [...(groups.get(year) ?? []), post])
     })
-  }, [posts, filterValue, searchValue])
+    return [...groups]
+  }, [posts, filter, search])
 
-  const toggleFilterValue = useCallback(
-    (value: 'survivor' | 'tv') => {
-      if (value === filterValue) {
-        setFilterValue(undefined)
-        return
-      }
-      setFilterValue(value)
-    },
-    [filterValue]
-  )
-
-  const sectionClass = 'bg-white p-8 rounded-lg shadow-lg shadow-blue-100 mb-16'
-  const headerClass = 'text-3xl tracking-wide font-semibold'
-  const paragraphClass = 'mt-4 text-lg tracking-lg leading-relaxed text-gray-800'
   return (
-    <>
-      <div className="flex gap-4 items-center mb-4">
-        <SearchBar
-          searchValue={searchValue}
-          handleSearch={(value) => setSearchValue(value)}
-          placeholderText="Search..."
-        />
-        <div className="flex items-center text-md md:text-xl gap-4">
-          <div
-            className={classNames('hover:text-blue-500 cursor-pointer', {
-              'text-blue-500': filterValue === 'survivor',
-            })}
-            onClick={() => toggleFilterValue('survivor')}
-          >
-            Survivor
-          </div>
-          <div
-            className={classNames('hover:text-blue-500 cursor-pointer', {
-              'text-blue-500': filterValue === 'tv',
-            })}
-            onClick={() => toggleFilterValue('tv')}
-          >
-            TV Reviews
-          </div>
-        </div>
-      </div>
-      {filteredPosts?.map((post, idx) => {
-        return (
-          <Link href={`blog/post/${post.slug}`} key={idx}>
-            <section
-              className={classNames(
-                sectionClass,
-                'transition-transform duration-300 ease-in-out hover:scale-[105%]'
-              )}
+    <div className={styles.list}>
+      <div className={styles.controls}>
+        <div className={styles.filters} role="group" aria-label="Show">
+          {FILTERS.map(({ label, value }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
             >
-              <h3 className={headerClass}>{post.title}</h3>
-              <p className={paragraphClass + ' !mt-1'}>{formatDate(post.publishDate)}</p>
-              <p className={paragraphClass}>{`${post.excerpt}...`}</p>
-            </section>
-          </Link>
-        )
-      })}
-      {filteredPosts.length === 0 && <h4>{`Uh... there's nothing here... sorry!`}</h4>}
-    </>
+              {label}
+            </button>
+          ))}
+        </div>
+        <SearchBar searchValue={search} handleSearch={setSearch} placeholderText="Search..." />
+      </div>
+      {years.map(([year, inYear]) => (
+        <section key={year} className={styles.year}>
+          <h2>{year}</h2>
+          <ul>
+            {inYear.map((post) => (
+              <PostRow key={post.slug} post={post} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {years.length === 0 && (
+        <p className={styles.nothing}>{`Uh... there's nothing here... sorry!`}</p>
+      )}
+    </div>
   )
 }
