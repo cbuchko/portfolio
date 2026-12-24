@@ -98,6 +98,8 @@ export default function GroupChatReplay({ sent = false }: { sent?: boolean }) {
   const [photoProgress, setPhotoProgress] = useState({ loaded: 0, total: 0 })
   const [coverPhotoPath, setCoverPhotoPath] = useState<string | undefined>()
   const [coverChoices, setCoverChoices] = useState<string[]>([])
+  // The one that came with a replay's file.
+  const [sentEnding, setSentEnding] = useState<string | undefined>()
   const [coverReady, setCoverReady] = useState(false)
   const [coverChosen, setCoverChosen] = useState(false)
   // The best covers once every photo has been looked at, if that took longer than the wait.
@@ -143,6 +145,10 @@ export default function GroupChatReplay({ sent = false }: { sent?: boolean }) {
       },
     }
   }, [stats, names, coverPhotoPath, liveShareIds, memePaths, origins])
+
+  // The show ends on another photo of everybody, if there is one.
+  const endingPhotoPath =
+    sentEnding ?? coverChoices.find((path) => path !== coverPhotoPath) ?? displayStats?.introPhotoPath
 
   // The slides know people by the names on screen.
   const looksByName = useMemo(
@@ -235,6 +241,7 @@ export default function GroupChatReplay({ sent = false }: { sent?: boolean }) {
       setNames(recap.names)
       setLooks(recap.looks)
       setCoverPhotoPath(recap.coverPath)
+      setSentEnding(recap.endingPath)
       // Only its own cover came with it.
       setCoverChoices([])
       setLateCovers(null)
@@ -306,6 +313,7 @@ export default function GroupChatReplay({ sent = false }: { sent?: boolean }) {
     names,
     looks,
     coverPath: coverPhotoPath,
+    endingPath: endingPhotoPath,
     memePaths,
     liveShareIds,
   }
@@ -350,6 +358,7 @@ export default function GroupChatReplay({ sent = false }: { sent?: boolean }) {
     setPhotoUrls({})
     setPhotoProgress({ loaded: 0, total: 0 })
     setCoverPhotoPath(undefined)
+    setSentEnding(undefined)
     setCoverChoices([])
     setCoverChosen(false)
     setLateCovers(null)
@@ -405,6 +414,7 @@ export default function GroupChatReplay({ sent = false }: { sent?: boolean }) {
     const created = createdUrlsRef.current
     setPhotoUrls({})
     setCoverPhotoPath(undefined)
+    setSentEnding(undefined)
     setCoverChoices([])
     setCoverChosen(false)
     setLateCovers(null)
@@ -749,6 +759,7 @@ export default function GroupChatReplay({ sent = false }: { sent?: boolean }) {
             photoUrls={photoUrls}
             attachments={attachments}
             chatTitle={chatTitle}
+            endingPhotoPath={endingPhotoPath}
             photosExpected={attachments.size > 0}
             photosReady={threadsReady}
             memesReady={memePaths !== null}

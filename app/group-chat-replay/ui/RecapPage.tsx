@@ -27,6 +27,7 @@ import { InstantReplay } from './moments/InstantReplay'
 import { Orbit } from './moments/Orbit'
 import { WhoSaidIt } from './moments/WhoSaidIt'
 import { BonusStars } from './stars/BonusStars'
+import { EndingSlide } from './EndingSlide'
 import { IntroSlide } from './IntroSlide'
 import { Look, Looks } from './people'
 import { useRemoteKeys } from './remote'
@@ -76,6 +77,7 @@ type RecapPageProps = {
   photoUrls: Record<string, string>
   attachments: LocalAttachmentMap
   chatTitle: string
+  endingPhotoPath?: string
   photosExpected?: boolean
   photosReady?: boolean
   memesReady?: boolean
@@ -100,6 +102,7 @@ export function RecapPage({
   photoUrls,
   attachments,
   chatTitle,
+  endingPhotoPath,
   photosExpected,
   photosReady,
   memesReady,
@@ -165,6 +168,17 @@ export function RecapPage({
                 onChangePhoto={onChangePhoto}
                 onPackForLater={onPackForLater}
                 onSaved={onSaved}
+              />
+            )
+          }
+
+          if (section.kind === 'ending') {
+            return (
+              <EndingSlide
+                key={section.id}
+                section={section}
+                stats={stats}
+                photo={endingPhotoPath ? photoUrls[endingPhotoPath] : undefined}
               />
             )
           }

@@ -23,6 +23,7 @@ export type SectionKind =
   | 'orbit'
   | 'who-said'
   | 'superlatives'
+  | 'ending'
   | 'search'
   | 'share'
 
@@ -278,6 +279,14 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
   }
 
   sections.push({
+    id: 'ending',
+    kind: 'ending',
+    kicker: 'The end',
+    title: 'Here’s to the group chat',
+    body: `${count(stats.messageCount, 'message')} between ${count(stats.participantCount, 'person', 'people')}`,
+  })
+
+  sections.push({
     id: 'search',
     kind: 'search',
     kicker: 'Search',
@@ -289,7 +298,7 @@ export const buildSections = (stats: WrappedStats, chatTitle: string): StorySect
     id: 'share',
     kind: 'share',
     kicker: 'Share',
-    title: 'Here’s to the group chat',
+    title: 'Something to remember it by',
     body: 'Share a card with the chat',
   })
 

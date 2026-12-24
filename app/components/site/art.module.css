@@ -1,0 +1,66 @@
+/* Art fills whatever height its panel has left over, and stands on the bottom edge. */
+.art {
+  flex: 1 1 200px;
+  width: 100%;
+  min-height: 0;
+  max-height: 440px;
+  margin-top: auto;
+}
+
+.icon {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.crowd {
+  display: flex;
+  gap: clamp(8px, 1.6vw, 24px);
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  margin-top: auto;
+}
+
+.crowd svg {
+  flex: none;
+  width: min(11vw, max(18svh, 92px), 150px);
+  margin-bottom: -2.4%;
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.crowd svg:nth-child(odd) {
+  margin-bottom: -4.6%;
+}
+
+.crowd svg:nth-child(4) {
+  width: min(19vw, max(32svh, 164px), 270px);
+  margin-bottom: -3%;
+}
+
+@media (max-width: 640px) {
+  .crowd svg {
+    width: 22vw;
+  }
+
+  .crowd svg:nth-child(1),
+  .crowd svg:nth-child(7) {
+    display: none;
+  }
+
+  .crowd svg:nth-child(4) {
+    width: 40vw;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a:hover > .crowd svg {
+    transform: translateY(-8%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crowd svg {
+    transition: none;
+  }
+}

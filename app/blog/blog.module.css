@@ -1,42 +1,61 @@
+/* Filtering should not make the page jump shorter. */
+.list {
+  width: min(100%, var(--column));
+  min-height: 90svh;
+  margin: 0 auto;
+  padding: 0 8px;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
   gap: 16px 32px;
   align-items: center;
+  justify-content: space-between;
+  padding-top: clamp(28px, 5svh, 48px);
 }
 
 .filters {
   display: flex;
-  gap: 24px;
-  font-size: 1.125rem;
+  gap: 8px;
 }
 
 .filters button {
-  padding: 8px 0;
-  color: #5c5f66;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .filters button[aria-pressed='true'] {
-  color: #9b5094;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 6px;
+  background: #9b5094;
+  color: #fff;
 }
 
 .filters button:focus-visible {
-  border-radius: 4px;
   outline: 3px solid #9b5094;
-  outline-offset: 4px;
+  outline-offset: 3px;
 }
 
-/* Typing in the search should not make the page jump shorter. */
-.years {
-  min-height: 80svh;
+.year {
+  display: grid;
+  gap: 12px clamp(32px, 5vw, 80px);
+  padding-top: clamp(40px, 7svh, 64px);
 }
 
-.years > section {
-  padding-top: 64px;
+.year h2 {
+  color: #9b5094;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* As on the home page: the rows' own padding hangs outside the column. */
+.year ul {
+  margin: 0 -8px;
 }
 
 .nothing {
@@ -44,31 +63,21 @@
   font-size: 1.25rem;
 }
 
-/* ---- One post ---- */
-
-.post {
-  display: grid;
-  gap: 32px;
-}
-
-.back {
-  align-self: start;
-  justify-self: start;
-  color: #9b5094;
-  font-size: 1.125rem;
-  line-height: 1.8;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
+/* ---- Under a post ---- */
 
 .around {
-  display: grid;
-  gap: 24px;
-  padding-top: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+  justify-content: space-between;
+  width: min(100%, 68ch);
+  margin: 0 auto;
+  padding: 72px 8px 0;
+  font-size: 1.25rem;
 }
 
 .around a {
-  justify-self: start;
+  max-width: 320px;
   font-size: 1.25rem;
   font-weight: 600;
   line-height: 1.4;
@@ -76,25 +85,57 @@
 
 .around small {
   display: block;
-  color: #5c5f66;
+  color: #9b5094;
   font-size: 1.125rem;
-  font-weight: 400;
+}
+
+.around a:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid #9b5094;
+  outline-offset: 4px;
+}
+
+.newer {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .filters {
+    gap: 4px;
+  }
+
+  .filters button {
+    padding: 8px 16px;
+  }
+
+  .controls input {
+    width: 100%;
+  }
+}
+
+@media (min-width: 641px) {
+  .year ul {
+    margin: 0 -16px;
+  }
+}
+
+@media (min-width: 900px) {
+  .year {
+    grid-template-columns: 4fr 9fr;
+  }
+
+  .year ul {
+    margin-top: -16px;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .filters button:hover,
+  .filters button:not([aria-pressed='true']):hover {
+    background: #f7eef6;
+  }
+
   .around a:hover {
     color: #9b5094;
-  }
-}
-
-@media (min-width: 768px) {
-  .post {
-    grid-template-columns: 1fr calc((200% - var(--gap)) / 3);
-    column-gap: var(--gap);
-  }
-
-  .around {
-    grid-column: 2;
   }
 }

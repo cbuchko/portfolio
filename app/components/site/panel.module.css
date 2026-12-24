@@ -1,0 +1,177 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* The first one leaves a peek of the second. Upright tablets would only get taller, not fuller. */
+  min-height: clamp(480px, min(100svh - 196px, 76vw), 780px);
+  padding: clamp(44px, 9svh, 88px) clamp(20px, 4vw, 48px) 0;
+  overflow: hidden;
+  border-radius: clamp(20px, 2.4vw, 32px);
+  background: var(--back);
+  color: var(--ink);
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.panel h1,
+.panel h2 {
+  max-width: 30ch;
+  font-size: clamp(2.125rem, 5.6vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+.panel p {
+  margin-top: 16px;
+  font-size: clamp(1.1875rem, 1.8vw, 1.5rem);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+/* A pointer can sit on it. */
+.button {
+  position: relative;
+  margin: 28px 0 40px;
+  padding: 14px 28px;
+  border-radius: 999px;
+  background: var(--button);
+  color: var(--button-ink);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.panel small {
+  display: none;
+}
+
+.panel:focus-visible {
+  outline: 4px solid #9b5094;
+  outline-offset: 4px;
+}
+
+.replay {
+  --back: #0b0b0d;
+  --ink: #fff;
+  --button: #ff4fa3;
+  --button-ink: #0b0b0d;
+}
+
+.factor {
+  --back: #1f4fd6;
+  --ink: #fff;
+  --button: #fff;
+  --button-ink: #1a3fa8;
+}
+
+/* Finished. Every stage before it takes something away, back to a page with no styles at all. */
+.clicker {
+  --back: #e7212e;
+  --ink: #fff;
+  --button: #fff;
+  --button-ink: #a80f1a;
+}
+
+/* before Make It Pop */
+.clicker:is(
+  [data-stage='0'],
+  [data-stage='1'],
+  [data-stage='2'],
+  [data-stage='3'],
+  [data-stage='4']
+) {
+  --back: #fff;
+  --ink: #000;
+  --button: #000;
+  --button-ink: #fff;
+
+  box-shadow: inset 0 0 0 2px #d9d9de;
+}
+
+/* before Update Title */
+.clicker:is([data-stage='0'], [data-stage='1'], [data-stage='2'], [data-stage='3'])
+  :is(h2, strong) {
+  font-family: 'Times New Roman', Times, serif;
+  letter-spacing: 0;
+}
+
+/* before Clicker Upgrade */
+.clicker:is([data-stage='0'], [data-stage='1'], [data-stage='2']) .button {
+  border-radius: 4px;
+  outline: 1px solid #767676;
+  background: #efefef;
+  color: #000;
+  font-weight: 400;
+}
+
+/* before Body Text */
+.clicker:is([data-stage='0'], [data-stage='1']) p {
+  opacity: 0;
+}
+
+/* before Center Align */
+.clicker[data-stage='0'] {
+  align-items: flex-start;
+  text-align: left;
+}
+
+/* The top of a blog post. */
+.blog {
+  --back: #9b5094;
+  --ink: #fff;
+  --button: #fff;
+  --button-ink: #6d2f67;
+
+  min-height: clamp(440px, 62svh, 600px);
+}
+
+.blog h1 {
+  max-width: 24ch;
+  font-size: clamp(2rem, 4.4vw, 3.5rem);
+}
+
+.blog h1 + p {
+  margin-bottom: 40px;
+}
+
+.panel:active .button {
+  transform: scale(0.97);
+}
+
+@media (max-width: 640px) {
+  .panel {
+    min-height: min(68svh, 500px);
+  }
+
+  .panel h2 {
+    font-size: min(9vw, 2.5rem);
+  }
+
+  .blog {
+    min-height: min(60svh, 480px);
+  }
+
+  .clicker {
+    min-height: 0;
+  }
+
+  .panel small {
+    display: block;
+    margin: -22px 0 28px;
+    font-size: 1.0625rem;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .panel:hover .button {
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}

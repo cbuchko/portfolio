@@ -1,6 +1,8 @@
 .blog {
-  max-width: 68ch;
-  font-size: 1.1875rem;
+  width: min(100%, 68ch);
+  margin: 0 auto;
+  padding: clamp(40px, 8svh, 72px) 8px 0;
+  font-size: 1.25rem;
   line-height: 1.7;
   overflow-wrap: break-word;
 }
@@ -45,7 +47,7 @@
 
 .blog ol,
 .blog ul {
-  padding-left: 1.4rem;
+  padding-left: 1.9rem;
 }
 
 .blog ol {
@@ -58,4 +60,16 @@
 
 .blog li {
   margin-top: 0.25rem;
+}
+
+/* Lyrics are written as a quote inside a quote, which should still get one line. */
+.blog > div > blockquote {
+  margin-top: 1.5rem;
+  padding-left: 1.25rem;
+  border-left: 4px solid #9b5094;
+}
+
+.blog blockquote > :first-child,
+.blog blockquote > :first-child > :first-child {
+  margin-top: 0;
 }

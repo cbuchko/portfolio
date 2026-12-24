@@ -53,6 +53,7 @@ export type Recap = {
   names: Record<string, string>
   looks: Record<string, Look>
   coverPath?: string
+  endingPath?: string
   memePaths: string[] | null
   liveShareIds: string[] | null
 }
@@ -117,13 +118,14 @@ export const packRecap = async (
   const limit = kept ? KEPT_LIMIT_BYTES : LIMIT_BYTES
   const { opening, filters, threads: listed } = collectPhotoPaths(recap.stats)
   // The page fetches some of these only when a conversation is opened. The file has to have them all.
+  const large = new Set([recap.coverPath, recap.endingPath])
   const listedFirst = new Set([...opening, ...filters])
   const threads = [...new Set([...listed, ...pathsIn(recap.stats, 'photoPath')])].filter(
     (path) => !listedFirst.has(path)
   )
   const photos = [
     ...new Set([
-      ...(recap.coverPath ? [recap.coverPath] : []),
+      ...[...large].flatMap((path) => path ?? []),
       ...opening,
       ...(recap.memePaths ?? []),
       ...filters,
@@ -161,7 +163,7 @@ export const packRecap = async (
   await shrink(photos, 1, (file, path) =>
     kept
       ? photoToKeep(file, path)
-      : photoForRecap(file, path, threadOnly.has(path) && path !== recap.coverPath)
+      : photoForRecap(file, path, threadOnly.has(path) && !large.has(path))
   )
   await shrink(wanted, VIDEO_WORK, async (file) =>
     videoForRecap(await openFile(file), kept ? 'large' : 'small')
@@ -193,7 +195,7 @@ export const packRecap = async (
   // only shows in a conversation goes last, along with the GIFs that didn't turn out to be memes.
   const memes = new Set(recap.memePaths ?? [])
   const later = new Set([
-    ...threads.filter((path) => path !== recap.coverPath && !memes.has(path)),
+    ...threads.filter((path) => !large.has(path) && !memes.has(path)),
     ...recap.stats.memeHits
       .map((item) => item.path)
       .filter((path) => recap.memePaths && !memes.has(path)),
