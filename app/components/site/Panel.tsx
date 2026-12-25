@@ -41,6 +41,14 @@ export const Panel = ({
       {children}
     </>
   )
+  // It comes with rules of its own about what it can talk to, which only a fresh page picks up.
+  if (href?.startsWith('/group-chat-replay')) {
+    return (
+      <a className={className} href={href} data-stage={stage}>
+        {inside}
+      </a>
+    )
+  }
   return href ? (
     <Link className={className} href={href} data-stage={stage} prefetch={false}>
       {inside}

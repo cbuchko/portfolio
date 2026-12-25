@@ -11,6 +11,7 @@ import { defaultLooks, Looks } from './people'
 import { ReactionGlyph } from './ReactionGlyph'
 import { SectionHead } from './RecapSections'
 import { Packing, PackRecap, SaveRecap } from './SaveRecap'
+import { useDialogFocus } from './useDialogFocus'
 import { useLinger } from './useLinger'
 import { useNear } from './useNear'
 
@@ -198,6 +199,8 @@ export const ShareCards = memo(function ShareCards({
   }
 
   const { shown: focus, leaving } = useLinger(open, 160)
+  const focusRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(focusRef, open !== null)
   const shown = focus && cards[focus]
 
   return (
@@ -277,6 +280,8 @@ export const ShareCards = memo(function ShareCards({
             <div
               className={`gcw gcw-card-focus ${leaving ? 'is-closing' : ''}`}
               inert={leaving}
+              ref={focusRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label={LABELS[focus]}

@@ -46,6 +46,15 @@
 }
 
 .gcw-privacy {
+  /* From the right. What doesn't fit goes to a second line, which is out of sight. */
+  display: flex;
+  flex-flow: row-reverse wrap;
+  flex: 1 1 0;
+  min-width: 0;
+  column-gap: 0.3em;
+  height: 1.5em;
+  overflow: hidden;
+  line-height: 1.5;
   color: var(--gcw-muted);
   font-size: 0.92rem;
   white-space: nowrap;
@@ -1704,4 +1713,20 @@
 
 .gcw-mobile .gcw-ending .gcw-intro-cast.is-crowd .gcw-cast-seat {
   width: calc((100% - 8 * 8px) / 9);
+}
+
+/* It is only there to hold the keyboard. */
+.gcw-thread-focus-scroll:focus,
+.gcw-card-focus:focus {
+  outline: none;
+}
+
+.gcw-broken {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
 }

@@ -55,7 +55,11 @@ self.onmessage = async ({ data }: MessageEvent<BackupRequest>) => {
       console.error('Could not read the messages', error)
       post({
         type: 'error',
-        message: error instanceof Error ? error.message : 'Those messages could not be read.',
+        // Only the ones written for people. The browser's own say nothing to anybody.
+        message:
+          error instanceof Error && error.constructor === Error
+            ? error.message
+            : 'Those messages could not be read.',
       })
     }
   }

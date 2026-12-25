@@ -7,7 +7,9 @@ import { ChatSnippet } from '../stats/types'
 import { MessageBubble } from './MessageBubble'
 import { MessageHead } from './MessageHead'
 import { ShareCard } from './ShareCard'
+import { SlideBoundary } from './SlideBoundary'
 import { ThreadFocusContext, ThreadOpenContext } from './threadFocusContext'
+import { useDialogFocus } from './useDialogFocus'
 import { useLinger } from './useLinger'
 import { useVideoMedia } from './videoMediaContext'
 
@@ -43,6 +45,8 @@ export function ThreadFocusProvider({
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
   const threadReady = photosReady || (focus !== null && loadedFor === focus.id)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  // On the messages, so the arrow keys scroll them.
+  useDialogFocus(scrollerRef, opened !== null)
   const { failed: failedVideos } = useVideoMedia()
   const thread = (focus?.thread?.length ? focus.thread : focus ? [focus] : []).filter((item) =>
     snippetCanRender(item, photoUrls, photosExpected, threadReady, failedVideos)
@@ -151,7 +155,8 @@ export function ThreadFocusProvider({
                     Close
                   </button>
                 </header>
-                <div className="gcw-thread-focus-scroll" ref={scrollerRef}>
+                <div className="gcw-thread-focus-scroll" ref={scrollerRef} tabIndex={-1}>
+                  <SlideBoundary key={focus.id} onBroken={() => setFocus(null)}>
                   {thread.map((item) => {
                     const share = snippetShare(item)
                     return (
@@ -175,6 +180,7 @@ export function ThreadFocusProvider({
                       </div>
                     )
                   })}
+                  </SlideBoundary>
                 </div>
               </div>
             </div>,
