@@ -5,7 +5,7 @@ import { useEffectInitializer } from '@/app/utils/useEffectUnsafe'
 import { arraysEqual } from '../utils'
 import Image from 'next/image'
 import { useSfx } from '@/app/utils/audio'
-import { ModalContainer } from '@/app/idle_game/menus/ModalContainer'
+import { ModalContainer } from '../components/ModalContainer'
 
 const answerLength = 4
 const generateAnswer = () => {
@@ -306,7 +306,7 @@ const HelpModal = ({
   setIsShowingHelp: React.Dispatch<React.SetStateAction<boolean>>
 }) => {
   return (
-    <ModalContainer setActiveModal={() => setIsShowingHelp((val) => !val)}>
+    <ModalContainer onClose={() => setIsShowingHelp((val) => !val)}>
       <div className="text-2xl mt-2">How to Play</div>
       <ul className="list-disc ml-4 mt-2">
         <li>The computer has chosen a secret code of 4 colors</li>

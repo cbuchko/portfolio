@@ -13,22 +13,11 @@ type PanelProps = {
   mascot?: ReactNode
   /** How much of the clicker's panel has been built. */
   stage?: number
-  phoneNote?: string
   children: ReactNode
 }
 
 /** One big thing at a time: a title, a line, a way in, and art standing on the bottom edge. */
-export const Panel = ({
-  look,
-  title,
-  line,
-  href,
-  button,
-  mascot,
-  stage,
-  phoneNote,
-  children,
-}: PanelProps) => {
+export const Panel = ({ look, title, line, href, button, mascot, stage, children }: PanelProps) => {
   const className = `${styles.panel} ${styles[look]}`
   const Title = href ? 'h2' : 'h1'
   const inside = (
@@ -37,7 +26,6 @@ export const Panel = ({
       <Title>{title}</Title>
       <p>{line}</p>
       {button && <span className={styles.button}>{button}</span>}
-      {phoneNote && <small>{phoneNote}</small>}
       {children}
     </>
   )

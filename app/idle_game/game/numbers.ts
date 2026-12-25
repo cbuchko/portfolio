@@ -1,0 +1,68 @@
+const NAMES = [
+  '',
+  'thousand',
+  'million',
+  'billion',
+  'trillion',
+  'quadrillion',
+  'quintillion',
+  'sextillion',
+  'septillion',
+  'octillion',
+  'nonillion',
+  'decillion',
+]
+const SHORT = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc']
+
+const split = (value: number): [number, number] => {
+  let step = Math.min(Math.floor(Math.log10(value) / 3), NAMES.length - 1)
+  let rest = value / 1000 ** step
+  // 999.96 thousand would print as 1000 thousand.
+  if (rest >= 999.5 && step < NAMES.length - 1) {
+    step += 1
+    rest /= 1000
+  }
+  return [rest, step]
+}
+
+const digits = (value: number) => {
+  if (value >= 100) return Math.floor(value).toString()
+  const places = value >= 10 ? 10 : 100
+  return (Math.floor(value * places + 1e-6) / places).toString()
+}
+
+/** 1.25M. For costs and anything small. */
+export const short = (value: number) => {
+  if (value < 1000) return value < 10 && value % 1 ? value.toFixed(1) : Math.floor(value).toString()
+  const [rest, step] = split(value)
+  return digits(rest) + SHORT[step]
+}
+
+/** 1,234,567 while it fits, then 1.234 billion. For the counter. */
+export const long = (value: number) => {
+  if (value < 1e9) return Math.floor(value).toLocaleString('en-US')
+  const [rest, step] = split(value)
+  return `${(Math.floor(rest * 1000) / 1000).toFixed(3)} ${NAMES[step]}`
+}
+
+/** Every last digit of it. */
+export const full = (value: number) =>
+  value < 1e21
+    ? Math.floor(value).toLocaleString('en-US')
+    : BigInt(Math.floor(value)).toLocaleString('en-US')
+
+export const money = (value: number) => `$${short(value)}`
+
+export const wait = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds > 5999) return ''
+  return seconds < 60 ? `${Math.ceil(seconds)}s` : `${Math.ceil(seconds / 60)}m`
+}
+
+export const playtime = (seconds: number) => {
+  const minutes = Math.round(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  const part = (count: number, name: string) => `${count} ${name}${count === 1 ? '' : 's'}`
+  return hours
+    ? `${part(hours, 'hour')} and ${part(minutes % 60, 'minute')}`
+    : part(minutes, 'minute')
+}

@@ -4,7 +4,7 @@ import { CSSProperties, useEffect, useRef, useState } from 'react'
 import styles from './clickerPanel.module.css'
 import { Panel } from './Panel'
 
-// The game's own first upgrades. Buying one does to this panel what it says.
+// Buying one does to this panel what it says.
 const UPGRADES = [
   { title: 'Center Align', cost: 5 },
   { title: 'Body Text', cost: 25 },
@@ -115,7 +115,6 @@ export const ClickerPanel = () => {
           </span>
         </>
       }
-      phoneNote="Needs a computer."
     >
       <div
         ref={art}
