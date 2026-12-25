@@ -236,7 +236,7 @@ const Paint = ({ id, order }: { id: string; order: number }) => {
   )
 }
 
-/** It's been on the list from the start, and he always has a reason. */
+/** It's been on the list from the start, and there's always a reason. */
 const NOT_YET = ['later', 'not today', 'in a bit', 'soon', 'next', 'nearly', 'later on']
 const MyName = () => {
   const { act } = useRunner()
@@ -255,13 +255,13 @@ const MyName = () => {
 }
 
 /** The last thing on the list, and the only one that needs somebody else to do it. */
-const NameHim = () => {
+const NameMe = () => {
   const { change } = useRunner()
   const [name, setName] = useState('')
   const given = name.trim()
   return (
     <form
-      className="name-him"
+      className="name-me"
       onSubmit={(event) => {
         event.preventDefault()
         if (!given) return
@@ -279,7 +279,7 @@ const NameHim = () => {
           maxLength={24}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Man, Smiling"
+          placeholder="Visitor Counter"
           onChange={({ target }) => setName(target.value)}
         />
       </label>
@@ -306,7 +306,7 @@ const Goodbye = () => {
   if (!step.before)
     return (
       <li className="task big goodbye" key={step.title} data-ready>
-        <NameHim />
+        <NameMe />
       </li>
     )
   return (
@@ -390,7 +390,7 @@ export const Switches = () => {
   )
 }
 
-/** His list. A panel beside the site, or on a phone, a sheet under it. */
+/** The list. A panel beside the site, or on a phone, a sheet under it. */
 export const List = () => {
   const { act } = useRunner()
   const once = useGame((game) =>

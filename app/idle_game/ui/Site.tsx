@@ -4,23 +4,23 @@ import { full, long, short } from '../game/numbers'
 import { OPENING } from '../game/story'
 import { BARS, BUTTONS, MISSION, PAPERS, PRAISE, WEBSITES } from '../game/words'
 import { Blog, Damage, Feed, Languages, Pages, Photos, Shop, Sponsors, Tests } from './Jobs'
-import { Photo, useSharp } from './parts'
+import { Photo, Portrait, useSharp } from './parts'
 import { siteBox } from './Roamers'
 import { useFrame, useGame, useRunner } from './runner'
 
 /** The more work goes into the name, the less of it there is. None of them is a name. */
 const NAMES: Record<number, string> = {
-  1: 'Man, Smiling',
-  2: 'MAN, SMILING!',
-  3: 'Man, Smiling',
-  4: 'Man, Smiling & Friends',
-  5: 'Smiling',
-  6: ':)',
+  1: 'Visitor Counter',
+  2: 'VISITOR COUNTER!',
+  3: 'Visitor Counter',
+  4: 'Visitor Counter & Friends',
+  5: 'Counter',
+  6: '+1',
 }
 
-/** Whatever he has to say. It is the only paragraph on the site, and it is him. */
+/** Whatever the counter has to say. It is the only paragraph on the site. */
 export const Says = () => {
-  // Looking back, he says whatever he said about it at the time.
+  // Looking back, it says whatever it said at the time.
   const line = useGame((game) =>
     game.visiting < 0 ? game.state.line : (game.latest()?.says ?? OPENING)
   )
@@ -183,13 +183,22 @@ export const Rate = () => {
   )
 }
 
+/** It has a button on its head. Of course it works. */
 const Picture = () => {
+  const { act } = useRunner()
   const sharp = useSharp()
-  const paid = useGame((game) => game.shows('paid'))
+  // The page goes back to how it was at the end, but the counter doesn't.
+  const kept = useGame((game) => game.state.era === 8 && game.visiting < 0)
+  const paid = useGame((game) => game.shows('paid')) || kept
   return (
-    <figure className="pic" data-sample={!paid || undefined}>
-      <Photo name="him" sharp={sharp} alt="A man in a red jumper, smiling" />
-    </figure>
+    <button
+      className="pic"
+      data-trial={!paid || undefined}
+      aria-label="The visitor counter. There’s a button on its head"
+      onClick={() => act((game) => game.refresh())}
+    >
+      <Portrait sharp={kept ? undefined : sharp} />
+    </button>
   )
 }
 
@@ -204,7 +213,13 @@ const SECTIONS = [
   ['team', 'team', 'Team'],
 ] as const
 
-const SEARCHES = ['how to boil an egg', 'is it tuesday', 'who is he', 'can dogs eat grapes', 'egg']
+const SEARCHES = [
+  'how to boil an egg',
+  'is it tuesday',
+  'how many is a lot',
+  'can dogs eat grapes',
+  'egg',
+]
 const Search = () => {
   const at = useGame((game) => Math.floor(game.state.playedFor / 5) % SEARCHES.length)
   return (
@@ -279,15 +294,15 @@ const Bars = ({ stacked }: { stacked: boolean }) => {
   )
 }
 
-/** Everybody who works here. All of them came with a stock photo. */
+/** Everybody who works here. They all came off other people's websites. */
 const STAFF = [
-  ['grandmother', 'grandmother', 'Grandmother, At Laptop', 'Writing'],
-  ['hardhat', 'hardhat', 'Man, In Hard Hat, Outdoors', 'Repairs'],
-  ['salad', 'salad', 'Woman, Laughing, With Salad', 'Pop-ups'],
-  ['pointing', 'pointing', 'Woman, Pointing At Chart', 'Buttons'],
-  ['hands', 'hands', 'Hands, Shaking', 'Sponsors'],
-  ['couple', 'couple', 'Couple, On Beach', 'The Feed'],
-  ['headset', 'headset', 'Woman, In Headset', 'Questions'],
+  ['keyboard', 'Keyboard (no Q)', 'Writing'],
+  ['sign', 'Under Construction', 'Repairs'],
+  ['cross', 'Close Button', 'Pop-ups'],
+  ['chart', 'Chart', 'Buttons'],
+  ['telephone', 'Telephone', 'Sponsors'],
+  ['camera', 'Camera', 'The Feed'],
+  ['help', 'Help Button', 'Questions'],
 ] as const
 
 const Team = () => {
@@ -302,13 +317,13 @@ const Team = () => {
     <section id="team" className="mod mod-team team">
       <header>
         <h2>The team</h2>
-        {jumping > 0 && <span className="takes">{full(jumping * 5)} people in the air</span>}
+        {jumping > 0 && <span className="takes">{full(jumping * 3)} counters in the air</span>}
       </header>
       <div className="mod-body">
         <ul className="staff">
-          {STAFF.filter(([id]) => hired.split(',').includes(id)).map(([id, name, title, does]) => (
+          {STAFF.filter(([id]) => hired.split(',').includes(id)).map(([id, title, does]) => (
             <li key={id}>
-              <Photo name={name} sharp={Math.min(sharp, 160)} alt={title} />
+              <Photo name={id} sharp={Math.min(sharp, 160)} alt={title} />
               <b>{title}</b>
               <span>{does}</span>
             </li>
@@ -317,7 +332,12 @@ const Team = () => {
         {jumping > 0 && (
           <div className="jumping">
             {Array.from({ length: Math.min(jumping, 6) }, (_, index) => (
-              <Photo key={index} name="team" sharp={Math.min(sharp, 160)} alt="A team, jumping" />
+              <Photo
+                key={index}
+                name="team"
+                sharp={Math.min(sharp, 160)}
+                alt="Three counters, jumping"
+              />
             ))}
           </div>
         )}
@@ -340,16 +360,16 @@ const Praise = () => {
   )
 }
 
-/** Eleven minutes and four seconds of a man holding still. */
+/** Eleven minutes and four seconds of counting. */
 const Video = () => {
   const at = useGame((game) => Math.floor(game.state.playedFor) % 664)
   const sharp = useSharp()
   const clock = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`
   return (
     <div className="video" style={{ '--part': at / 664 } as CSSProperties}>
-      <Photo name="him" sharp={sharp} />
+      <Portrait sharp={sharp} count={at} />
       <span>
-        <b>Man, Smiling (full film)</b>
+        <b>Me, counting (full film)</b>
         <small>{clock} / 11:04</small>
       </span>
       <i />
@@ -382,7 +402,7 @@ const Press = () => {
 }
 
 const TALL = 40
-/** What he is worth, and where it's been. It has only been the one way. */
+/** What it is worth, and where it's been. It has only been the one way. */
 const Shares = () => {
   const [log, setLog] = useState<number[]>([])
   const at = useGame((game) => Math.floor(game.state.playedFor / 1.5))
@@ -405,7 +425,7 @@ const Shares = () => {
   const up = last >= (log.at(-2) ?? last)
   return (
     <div className="shares">
-      <b>MAN</b>
+      <b>CLIK</b>
       <svg viewBox={`0 0 160 ${TALL}`} width="160" height={TALL} aria-hidden>
         <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" />
       </svg>
@@ -430,7 +450,7 @@ const Weight = () => {
   return (
     <div className="weight">
       {/* The enormous photo itself. There's only room for some of it. */}
-      <Photo name="him" />
+      <Photo name="me" />
       <b>{text}</b>
       <span>
         {full(count)} enormous {count === 1 ? 'photo' : 'photos'} of me. This is a bit of one.
@@ -447,7 +467,7 @@ const Bought = () => {
       {WEBSITES[0].slice(0, count).map((name) => (
         <span key={name}>
           <b>{name}</b>
-          <small>A Man, Smiling company</small>
+          <small>A Visitor Counter company</small>
         </span>
       ))}
     </div>

@@ -2,24 +2,29 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { full, playtime, short } from '../game/numbers'
 import type { GameState } from '../game/types'
 import { sound } from '../fx/sound'
-import { Photo } from './parts'
+import type { Mood } from '../fx/photos'
+import { Portrait } from './parts'
 import { useGame, useRunner } from './runner'
 
-/** His face, for once, does what the rest of him is doing. `lasts` is how long before the next. */
-const scene = (name: string): { line: string; face: string; lasts: number }[] => [
-  { line: `${name}.`, face: 'him', lasts: 2800 },
-  { line: `Hi. I’m ${name}.`, face: 'him', lasts: 3400 },
-  { line: 'I practised that. It’s much better with the end on.', face: 'him', lasts: 4600 },
+/** What is said, how it looks saying it, and how long before the next. */
+const scene = (name: string): { line: string; mood: Mood; lasts: number }[] => [
+  { line: `${name}.`, mood: 'smile', lasts: 2800 },
+  { line: `Hi. I’m ${name}.`, mood: 'glad', lasts: 3400 },
+  { line: 'I practised that. It’s much better with the end on.', mood: 'smile', lasts: 4600 },
   {
-    line: 'So that’s everything on the list. It’s finished. This is the bit where somebody turns the little tabs at the back.',
-    face: 'him',
-    lasts: 7000,
+    line: 'So that’s everything on the list. It’s finished. This is the bit where they take the counter off.',
+    mood: 'smile',
+    lasts: 6600,
   },
-  { line: 'Here comes Connor.', face: 'him/rest', lasts: 3600 },
-  { line: 'Connor’s holding a photo. It isn’t one of me.', face: 'him/rest', lasts: 4600 },
-  { line: 'It’s all right. I had a really good time.', face: 'him/rest', lasts: 5200 },
-  { line: 'Oh.', face: 'him/rest', lasts: 3200 },
-  { line: 'There’s room on the wall for two.', face: 'him/smile', lasts: 0 },
+  { line: 'Here comes Connor.', mood: 'rest', lasts: 3600 },
+  { line: 'Connor’s having a look round. Connor’s got to the fish.', mood: 'rest', lasts: 4800 },
+  {
+    line: 'It’s all right. I got all the way to one, and I had a really good time.',
+    mood: 'rest',
+    lasts: 5600,
+  },
+  { line: 'Oh.', mood: 'rest', lasts: 3000 },
+  { line: 'Connor says I can stay.', mood: 'glad', lasts: 0 },
 ]
 
 const some = (count: number, one: string, many = `${one}s`) =>
@@ -29,7 +34,7 @@ const totals = ({ clicks, blog, sponsors, ads, feed, walk, lifetime }: GameState
   `${short(lifetime)} visits`,
   `${some(clicks, 'press', 'presses')} of the button, by you`,
   `${some(blog.written, 'blog post')}, mostly true`,
-  `${some(sponsors.signed.length, 'company', 'companies')} who paid to be next to me`,
+  `${some(sponsors.signed.length, 'company', 'companies')} who paid to be near me`,
   `${some(ads.closed, 'pop-up')} closed`,
   `${some(feed.hits, 'time')} everybody got the photo they wanted`,
   ...(walk.caught ? [`${some(walk.caught, 'time')} you went and fetched the button`] : []),
@@ -61,7 +66,7 @@ const After = () => {
           Watch it all being built
         </button>
         {sure ? (
-          <button onClick={startOver}>Really? He’ll go back in the packet</button>
+          <button onClick={startOver}>Really? All the way back to zero?</button>
         ) : (
           <button onClick={() => setSure(true)}>Start again</button>
         )}
@@ -70,10 +75,10 @@ const After = () => {
   )
 }
 
-/** A wall, with him on it. */
+/** The finished site: the counter on a shelf, and what Connor put up next to it. */
 export const Finish = () => {
   const { game, act } = useRunner()
-  const name = useGame(({ state }) => state.name) || 'Man, Smiling'
+  const name = useGame(({ state }) => state.name) || 'Visitor Counter'
   const [quick] = useState(() => game.has('publish'))
   const lines = scene(name)
   const last = lines.length - 1
@@ -93,28 +98,18 @@ export const Finish = () => {
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the lines only change with the step
   }, [step])
-  const { line, face } = lines[step]
+  const { line, mood } = lines[step]
   const done = step === last
   return (
     <div className="finish" data-step={step} data-done={done || undefined} onClick={next}>
       <div className="wall">
-        <figure className="hung">
-          <div className="wood">
-            <div className="mount">
-              {['him', 'him/rest', 'him/smile'].map((one) => (
-                <Photo
-                  key={one}
-                  name={one}
-                  className={one === face ? 'on' : undefined}
-                  alt={one === face ? name : ''}
-                />
-              ))}
-            </div>
-          </div>
+        <figure className="kept">
+          <Portrait bare mood={mood} />
+          <i aria-hidden />
           <figcaption>{name}</figcaption>
         </figure>
         {step >= last - 1 && (
-          <figure className="hung second">
+          <figure className="hung">
             {/* A full page load, so nothing of the game's is left behind. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/" className="wood" onClick={(event) => event.stopPropagation()}>

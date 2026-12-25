@@ -217,7 +217,7 @@
   flex-direction: column;
 }
 
-/* The first frame he ever had to himself. */
+/* The counter's first frame. */
 .pc[data-hero='2'] .pic {
   width: 124px;
   border: 5px solid #8a5a2e;
@@ -518,7 +518,7 @@
   color: #fff;
 }
 
-/* His photos go right across, one row of them, the way a portfolio would. */
+/* The photos go right across, one row of them, the way a portfolio would. */
 .pc:not([data-boxes='1'], [data-boxes='2']) .mods .mod-photos {
   flex-basis: 100%;
   grid-column: 1 / -1;
@@ -1118,7 +1118,7 @@
 
 /* ═══════════════════════════════════════ 6 · alive. Nobody can remember how it works. */
 
-/* He is made of letters, so it is the letters that come alive. The rest is flat paint, a different
+/* It is mostly letters, so it is the letters that come alive. The rest is flat paint, a different
    one for every part, and a part that wants something turns itself inside out. */
 :is(.pc, .mini)[data-paint='6'] {
   --solid: var(--ink);
@@ -1424,7 +1424,7 @@
   text-shadow: 0 1px 6px rgb(0 0 0 / 0.8);
 }
 
-/* So big that all there's room for is some of the smile. */
+/* So big that all there's room for is some of the face. */
 .weight .photo {
   position: absolute;
   inset: 0;

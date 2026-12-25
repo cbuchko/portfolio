@@ -29,7 +29,7 @@ const Welcome = () => {
         You came back! <b>{short(amount)}</b> people visited while you were out.
       </p>
       <button className="btn yes" onClick={close}>
-        Were they smiling?
+        Good counting
       </button>
     </div>
   )

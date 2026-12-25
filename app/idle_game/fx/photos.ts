@@ -1,8 +1,9 @@
 import { SHOTS, type Place, type Thing } from '../game/shots'
 
 /**
- * Every photograph on the site. They are all drawn here, from the same few parts, the way stock
- * photos are: somebody from the chest up, smiling, holding a thing, in front of a place.
+ * Every photograph on the site, all drawn here from the same few parts. The one they are nearly all
+ * of is a counter, the sort you press to count people in: a button on its head, a number on its
+ * front. The rest of them are bits of other websites. What each one does is on its tummy.
  *
  * A photo is 100 wide and 125 tall, whatever size it ends up.
  */
@@ -10,49 +11,8 @@ import { SHOTS, type Place, type Thing } from '../game/shots'
 const TALL = 1.25
 
 type Pen = CanvasRenderingContext2D
-export type Mood = 'grin' | 'rest' | 'smile'
-export type Who = 'him' | 'salad' | 'grandmother' | 'pointing' | 'headset' | 'hardhat' | 'couple'
-
-type Person = {
-  skin: string
-  shade: string
-  hair: string
-  style: 'part' | 'bob' | 'bun' | 'curls' | 'short' | 'tail'
-  top: string
-  collar?: string
-  glasses?: boolean
-}
-
-const PEOPLE: Record<Who, Person> = {
-  him: {
-    skin: '#f2b991',
-    shade: '#dc9a70',
-    hair: '#5b3522',
-    style: 'part',
-    top: '#a3323f',
-    collar: '#ffffff',
-  },
-  salad: { skin: '#c98a5e', shade: '#ae7148', hair: '#2a1a16', style: 'curls', top: '#f4f1e8' },
-  grandmother: {
-    skin: '#f4c9a8',
-    shade: '#dba583',
-    hair: '#dcdde2',
-    style: 'bun',
-    top: '#7d6aa8',
-    glasses: true,
-  },
-  pointing: {
-    skin: '#8a5a3c',
-    shade: '#734829',
-    hair: '#1b1413',
-    style: 'bob',
-    top: '#2b4c7e',
-    collar: '#ffffff',
-  },
-  headset: { skin: '#eab088', shade: '#d3946a', hair: '#a5512a', style: 'tail', top: '#2f8f7a' },
-  hardhat: { skin: '#b9794e', shade: '#a0653c', hair: '#20140f', style: 'short', top: '#f08a24' },
-  couple: { skin: '#f0c19a', shade: '#d9a279', hair: '#d9a441', style: 'bob', top: '#3f9fc9' },
-}
+export type Mood = 'smile' | 'glad' | 'rest'
+export type Who = 'keyboard' | 'sign' | 'cross' | 'chart' | 'telephone' | 'camera' | 'help'
 
 const oval = (pen: Pen, x: number, y: number, rx: number, ry: number, colour: string, turn = 0) => {
   pen.fillStyle = colour
@@ -166,8 +126,8 @@ const PLACES: Record<Place, (pen: Pen) => void> = {
     box(pen, 0, 75, 100, 50, '#6d9c8a')
   },
   stage: (pen) => {
-    box(pen, 0, 0, 100, 125, '#7a1626')
-    for (let x = 0; x < 100; x += 12) box(pen, x, 0, 5, 125, '#941f31')
+    box(pen, 0, 0, 100, 125, '#3a2a63')
+    for (let x = 0; x < 100; x += 12) box(pen, x, 0, 5, 125, '#483677')
     const light = pen.createRadialGradient(50, 50, 6, 50, 52, 62)
     light.addColorStop(0, 'rgb(255 240 190 / 0.75)')
     light.addColorStop(1, 'rgb(255 240 190 / 0)')
@@ -284,204 +244,284 @@ const THINGS: Record<Exclude<Thing, 'umbrella' | 'laptop' | 'balloon'>, (pen: Pe
   },
 }
 
-/** Holding something means an arm to hold it with. */
-const holding = (pen: Pen, { top, skin }: Person, thing: Thing) => {
+/** Where its hand is, once it has moved over to make room. The big things go in front, in both. */
+const handOf = (thing: Thing) => (thing === 'guitar' || thing === 'fish' ? [50, 113] : [79, 99])
+
+const holding = (pen: Pen, thing: Thing) => {
   if (thing === 'laptop') {
-    shape(pen, 'M17 90 H83 L87 125 H13 Z', '#c9ccd4')
-    oval(pen, 50, 107, 5, 5, '#ffffff')
+    shape(pen, 'M17 92 H83 L87 125 H13 Z', '#c9ccd4')
+    oval(pen, 50, 108, 5, 5, '#ffffff')
     return
   }
-  const [x, y] = thing === 'guitar' || thing === 'fish' ? [56, 106] : [71, 104]
-  line(pen, `M88 126 L${x + 10} ${y + 7}`, top, 15)
+  const [x, y] = handOf(thing)
   pen.save()
   pen.translate(x, y)
   if (thing === 'umbrella') line(pen, 'M0 4 V-78', '#4b4e59', 2.6)
-  else if (thing === 'balloon') line(pen, 'M0 0 C6 -24 9 -40 12 -56', '#ffffff', 1.4)
+  else if (thing === 'balloon') line(pen, 'M0 0 C6 -24 3 -40 6 -52', '#ffffff', 1.4)
   else THINGS[thing](pen)
   pen.restore()
-  oval(pen, x + 1, y + 4, 7, 6, skin)
+  oval(pen, x + 1, y + 4, 5.4, 5, MINE.shade)
+  if (x < 60) oval(pen, x - 20, y - 4, 5.4, 5, MINE.shade)
 }
 
-/** Some of them are bigger than he is, and go round the back. */
-const behind = (pen: Pen, thing?: Thing) => {
+/** Some of them are bigger than it is, and go round the back. */
+const behind = (pen: Pen, thing: Thing) => {
   if (thing === 'umbrella') {
+    pen.save()
+    pen.translate(20, 0)
     shape(pen, 'M12 34 C12 4 36 -4 58 -4 C82 -4 104 6 106 34 Z', '#f2c230')
     shape(pen, 'M44 34 C44 8 50 -4 58 -4 C66 -4 73 8 74 34 Z', '#fff4cf')
+    pen.restore()
   }
   if (thing === 'balloon') {
-    oval(pen, 84, 30, 15, 18, '#e2382f')
-    oval(pen, 79, 23, 3.4, 5, '#ff8d85', 0.4)
+    oval(pen, 84, 30, 15, 18, '#2f7fe0')
+    oval(pen, 79, 23, 3.4, 5, '#8dbcf5', 0.4)
   }
 }
 
 // ————————————————————————————————————————————————— them
 
-const HAIR: Record<Person['style'], { back?: string; front: string }> = {
-  part: {
-    front:
-      'M30 48 C27 28 36 19 52 19 C67 19 74 30 70 49 C68 43 67 38 63 35 C54 37 44 35 38 30 C36 36 33 41 30 48 Z',
-  },
-  short: {
-    front: 'M31 45 C29 27 38 21 50 21 C62 21 71 27 69 45 C66 36 60 32 50 32 C40 32 34 36 31 45 Z',
-  },
-  bob: {
-    back: 'M25 74 C22 34 32 17 50 17 C68 17 78 34 75 74 C70 79 30 79 25 74 Z',
-    front: 'M30 50 C30 32 39 26 52 26 C62 27 70 34 70 50 C64 45 58 40 54 33 C48 41 38 44 30 50 Z',
-  },
-  bun: {
-    back: 'M40 15 a10 9 0 1 0 20 0 a10 9 0 1 0 -20 0 Z',
-    front: 'M30 48 C28 28 38 20 50 20 C62 20 72 28 70 48 C66 37 59 31 50 31 C41 31 34 37 30 48 Z',
-  },
-  curls: {
-    back: 'M24 70 C14 58 16 40 24 34 C24 20 38 12 50 15 C62 12 76 20 76 34 C84 40 86 58 76 70 C70 80 30 80 24 70 Z',
-    front: 'M30 47 C28 32 38 25 50 25 C62 25 72 32 70 47 C64 42 60 34 50 34 C40 34 36 42 30 47 Z',
-  },
-  tail: {
-    back: 'M66 24 C88 22 90 50 80 72 C76 60 76 46 66 36 Z',
-    front: 'M30 48 C28 28 38 19 50 19 C62 19 72 28 70 48 C67 38 60 31 48 30 C40 32 34 38 30 48 Z',
-  },
-}
+const INK = '#2b1b24'
 
-const MOUTHS: Record<Mood, (pen: Pen, person: Person) => void> = {
-  // The only one he has ever been asked for.
-  grin: (pen) => {
-    shape(
-      pen,
-      'M36.5 58 C44 60.5 56 60.5 63.5 58 C63 69 57 74 50 74 C43 74 37 69 36.5 58 Z',
-      '#7c2630'
-    )
-    shape(
-      pen,
-      'M38 59 C45 61 55 61 62 59 C61.4 65 57 68.4 50 68.4 C43 68.4 38.6 65 38 59 Z',
-      '#ffffff'
-    )
-  },
-  rest: (pen, { shade }) => {
-    line(pen, 'M43 65 H57', '#a4553f', 2)
-    line(pen, 'M46 70.5 H54', shade, 1.4)
-  },
-  smile: (pen) => line(pen, 'M42 63.5 C46 67.5 54 67.5 58 63.5', '#a4553f', 2.2),
-}
-
-const drawPerson = (pen: Pen, person: Person, who: Who, mood: Mood, thing?: Thing) => {
-  const { skin, shade, hair, top, collar } = person
-  const { back, front } = HAIR[person.style]
-  if (back) shape(pen, back, hair)
-  shape(pen, 'M2 126 C4 98 20 92 38 87 H62 C80 92 96 98 98 126 Z', top)
-  shape(pen, 'M41 66 H59 V88 C56 95 44 95 41 88 Z', shade)
-  if (collar) shape(pen, 'M40 84 L50 99 L60 84 L68 90 L58 105 L50 99 L42 105 L32 90 Z', collar)
-  oval(pen, 30.5, 52, 4.6, 6.4, shade)
-  oval(pen, 69.5, 52, 4.6, 6.4, shade)
-  shape(
-    pen,
-    'M31 44 C31 26 40 22 50 22 C60 22 69 26 69 44 C70 64 62 79 50 79 C38 79 30 64 31 44 Z',
-    skin
-  )
-  shape(pen, front, hair)
-  line(pen, 'M37.5 42 C40 39.6 43.5 39.6 46 41 M54 41 C56.5 39.6 60 39.6 62.5 42', hair, 2)
-  // They crease up when he smiles for the camera, and not otherwise.
-  oval(pen, 42, 48.5, 2.3, 2.7, '#231a18')
-  oval(pen, 58, 48.5, 2.3, 2.7, '#231a18')
-  oval(pen, 42.8, 47.6, 0.7, 0.7, '#ffffff')
-  oval(pen, 58.8, 47.6, 0.7, 0.7, '#ffffff')
-  line(pen, 'M50 50 C48.6 54 48.4 56 51 56.2', shade, 1.7)
-  if (mood === 'grin')
-    line(pen, 'M33.8 55.5 C34.6 58 34.8 60 34 62 M66.2 55.5 C65.4 58 65.2 60 66 62', shade, 1.5)
-  if (who === 'him') oval(pen, 62.4, 55.4, 0.85, 0.85, '#8a4f35')
-  MOUTHS[mood](pen, person)
-  if (person.glasses) {
-    pen.strokeStyle = '#4a3a5f'
-    pen.lineWidth = 1.6
-    for (const x of [41, 59]) {
-      pen.beginPath()
-      pen.arc(x, 49, 6.6, 0, 7)
-      pen.stroke()
+/** Everybody here has the same face, whatever they are. It is the only thing they have in common. */
+const face = (pen: Pen, x: number, y: number, mood: Mood, { blink = false, wide = 11 } = {}) => {
+  pen.save()
+  pen.translate(x, y)
+  for (const side of [-1, 1]) {
+    oval(pen, side * (wide + 8), 8, 4.4, 2.9, 'rgb(255 190 170 / 0.75)')
+    if (mood === 'glad')
+      line(pen, `M${side * wide - 4.4} 1.5 Q${side * wide} -5.5 ${side * wide + 4.4} 1.5`, INK, 2.7)
+    else if (blink) line(pen, `M${side * wide - 4} 1 H${side * wide + 4}`, INK, 2.5)
+    else {
+      oval(pen, side * wide, 0, 4.5, 5.7, INK)
+      oval(pen, side * wide + 1.4, -2.1, 1.8, 2, '#ffffff')
     }
-    line(pen, 'M47.6 48 H52.4', '#4a3a5f', 1.6)
+    if (mood === 'rest') line(pen, `M${side * (wide + 4)} -9 L${side * (wide - 3)} -11.5`, INK, 1.9)
   }
-  if (who === 'headset') {
-    line(pen, 'M29 50 C27 8 73 8 71 50', '#2b2d35', 3)
-    box(pen, 25, 45, 7, 14, '#2b2d35', 3)
-    line(pen, 'M29 58 C31 70 38 71 43 70', '#2b2d35', 2)
-  }
-  if (who === 'hardhat') {
-    shape(pen, 'M29 36 C29 14 40 9 50 9 C60 9 71 14 71 36 Z', '#ffd23e')
-    box(pen, 24, 33, 52, 5, '#f0b915', 2)
-    box(pen, 46, 8, 8, 25, '#f0b915', 2)
-  }
-  if (thing) holding(pen, person, thing)
+  if (mood === 'glad') {
+    shape(pen, 'M-5.5 6 H5.5 C5.5 14 -5.5 14 -5.5 6 Z', INK)
+    oval(pen, 0, 10.6, 2.8, 1.5, '#ff8d85')
+  } else if (mood === 'rest') line(pen, 'M-3 9 Q0 7.4 3 9', INK, 2.2)
+  else line(pen, 'M-4.6 6.6 Q0 11.4 4.6 6.6', INK, 2.3)
+  pen.restore()
 }
 
-/** Just the hands. Nobody has ever seen the rest of them. */
-const drawHands = (pen: Pen) => {
-  PLACES.office(pen)
-  pen.fillStyle = 'rgb(255 255 255 / 0.35)'
-  pen.fillRect(0, 0, 100, 125)
-  shape(pen, 'M-4 96 L-4 62 L30 58 L34 82 Z', '#2b3f63')
-  shape(pen, 'M28 59 L36 58 L39 81 L32 83 Z', '#ffffff')
-  shape(pen, 'M104 92 L104 58 L70 56 L66 82 Z', '#5b5f6b')
-  shape(pen, 'M72 57 L64 57 L61 81 L68 82 Z', '#ffffff')
-  shape(pen, 'M63 58 C54 53 46 55 40 60 L37 72 C40 82 48 86 56 84 L63 80 Z', '#8a5a3c')
-  shape(
-    pen,
-    'M37 59 C46 55 54 58 59 64 C62 68 59 72 55 70 L48 66 L56 77 C57 81 53 83 50 80 L44 73 L48 81 C48 85 44 86 41 82 L36 75 Z',
-    '#f2b991'
-  )
-  line(pen, 'M51 70 L56 77 M46 73 L50 80', '#dc9a70', 1.3)
+const feet = (pen: Pen, colour: string, apart = 11, y = 98) => {
+  for (const side of [-1, 1]) {
+    line(pen, `M${50 + side * apart} ${y - 4} V${y + 7}`, colour, 6)
+    oval(pen, 50 + side * (apart + 2), y + 10, 8.4, 4.6, colour)
+  }
+}
+
+type Enamel = { body: string; shade: string; light: string; button: string; top: string }
+const MINE: Enamel = {
+  body: '#f26b4a',
+  shade: '#c94a30',
+  light: '#ff9c80',
+  button: '#f0b429',
+  top: '#ffd35c',
+}
+const OTHERS: Enamel[] = [
+  { body: '#4d9de0', shade: '#2f75b3', light: '#8cc4f2', button: '#f4f1e8', top: '#ffffff' },
+  { body: '#5fb878', shade: '#3b8f56', light: '#99dba9', button: '#f26b4a', top: '#ff9c80' },
+  { body: '#f2c230', shade: '#c7951a', light: '#ffe07a', button: '#4d9de0', top: '#8cc4f2' },
+]
+
+export type Pose = {
+  mood?: Mood
+  /** How far down its button is, from 0 to 1. The rest of it goes down a little as well. */
+  press?: number
+  blink?: boolean
+  /** What it says on its front. There's only room for three of them. */
+  count?: number
+  enamel?: Enamel
+  arms?: 'down' | 'up' | 'left'
+}
+
+export const drawCounter = (
+  pen: Pen,
+  { mood = 'smile', press = 0, blink, count = 1, enamel = MINE, arms = 'down' }: Pose = {}
+) => {
+  const { body, shade, light, button, top } = enamel
+  feet(pen, shade)
+  pen.save()
+  pen.translate(50, 104)
+  pen.scale(1 + press * 0.045, 1 - press * 0.06)
+  pen.translate(-50, -104)
+  if (arms === 'up') line(pen, 'M24 66 L9 47 M76 66 L91 47', shade, 6.5)
+  else line(pen, arms === 'down' ? 'M23 70 L12 84 M77 70 L88 84' : 'M23 70 L12 84', shade, 6.5)
+  const down = press * 7
+  box(pen, 45, 17 + down, 10, 16, '#aab4bf')
+  box(pen, 33, 9 + down, 34, 13, button, [8, 8, 4, 4])
+  box(pen, 36, 10.5 + down, 28, 5, top, [6, 6, 3, 3])
+  box(pen, 38, 28, 24, 8, '#cdd5dd', 3)
+  box(pen, 20, 33, 60, 68, shade, 26)
+  box(pen, 20, 33, 60, 63, body, 25)
+  line(pen, 'M27 52 C28 44 33 39 41 38', light, 4)
+  face(pen, 50, 55, mood, { blink })
+  box(pen, 30, 71, 40, 18, shade, 4)
+  pen.font = '700 12px Arial, Helvetica, sans-serif'
+  pen.textAlign = 'center'
+  pen.textBaseline = 'middle'
+  for (const [at, digit] of [...String(count % 1000).padStart(3, '0')].entries()) {
+    const x = 32 + at * 12.2
+    box(pen, x, 73, 11.4, 14, '#fff6e2', 1.5)
+    pen.fillStyle = INK
+    pen.fillText(digit, x + 5.7, 80.6)
+  }
+  pen.restore()
+}
+
+const FRIENDS: Record<Who, { place: Place; draw: (pen: Pen) => void }> = {
+  keyboard: {
+    place: 'kitchen',
+    draw: (pen) => {
+      feet(pen, '#4f5b75', 18)
+      box(pen, 8, 38, 84, 62, '#4f5b75', 12)
+      box(pen, 8, 38, 84, 57, '#6f7f9f', 12)
+      face(pen, 50, 51, 'smile', { wide: 12 })
+      // The first one along is where the Q was.
+      for (let row = 0; row < 3; row += 1)
+        for (let key = 0; key < 6; key += 1)
+          box(pen, 15 + key * 12, 66 + row * 9, 10, 7, row || key ? '#f4f1e8' : '#3e4860', 1.6)
+    },
+  },
+  sign: {
+    place: 'park',
+    draw: (pen) => {
+      line(pen, 'M41 84 L34 112 M59 84 L66 112', '#8a5a2e', 6)
+      pen.save()
+      pen.translate(50, 58)
+      pen.rotate(Math.PI / 4)
+      box(pen, -31, -31, 62, 62, INK, 9)
+      box(pen, -28.5, -28.5, 57, 57, '#ffcb2f', 7)
+      pen.restore()
+      face(pen, 50, 53, 'smile')
+      box(pen, 38, 72, 24, 3.4, INK, 1.7)
+      box(pen, 43, 78, 14, 3.4, INK, 1.7)
+    },
+  },
+  cross: {
+    place: 'studio',
+    draw: (pen) => {
+      line(pen, 'M27 36 L73 100 M73 36 L27 100', '#a92b2b', 27)
+      line(pen, 'M27 33 L73 97 M73 33 L27 97', '#e24a44', 27)
+      face(pen, 50, 62, 'smile', { wide: 9 })
+    },
+  },
+  chart: {
+    place: 'office',
+    draw: (pen) => {
+      feet(pen, '#1d6b62', 14)
+      box(pen, 14, 70, 24, 30, '#7fd1c1', [5, 0, 0, 5])
+      box(pen, 38, 50, 24, 50, '#3fae9b', [5, 0, 0, 0])
+      box(pen, 62, 26, 24, 74, '#2a8f80', [5, 5, 5, 0])
+      face(pen, 60, 66, 'smile')
+      line(pen, 'M16 56 L38 36 L50 38 L70 14 M60 14 H71 V25', '#e2412f', 3.4)
+    },
+  },
+  telephone: {
+    place: 'office',
+    draw: (pen) => {
+      feet(pen, '#553c86', 16)
+      shape(
+        pen,
+        'M30 42 H70 C78 42 88 88 88 94 C88 100 84 101 80 101 H20 C16 101 12 100 12 94 C12 88 22 42 30 42 Z',
+        '#553c86'
+      )
+      shape(
+        pen,
+        'M30 40 H70 C78 40 88 84 88 90 C88 96 84 97 80 97 H20 C16 97 12 96 12 90 C12 84 22 40 30 40 Z',
+        '#7a5cb8'
+      )
+      line(pen, 'M20 34 C22 22 78 22 80 34', '#553c86', 11)
+      oval(pen, 20, 36, 10, 8, '#553c86')
+      oval(pen, 80, 36, 10, 8, '#553c86')
+      face(pen, 50, 55, 'smile')
+      for (let row = 0; row < 3; row += 1)
+        for (let key = 0; key < 3; key += 1)
+          box(pen, 34 + key * 11.5, 71 + row * 8, 9, 6, '#f4f1e8', 2)
+    },
+  },
+  camera: {
+    place: 'beach',
+    draw: (pen) => {
+      feet(pen, '#263a5e', 16)
+      box(pen, 34, 27, 32, 16, '#263a5e', 5)
+      box(pen, 16, 24 + 6, 13, 9, '#e2412f', 3)
+      box(pen, 10, 37, 80, 64, '#263a5e', 13)
+      box(pen, 10, 37, 80, 59, '#3d5a8c', 13)
+      face(pen, 50, 51, 'smile')
+      oval(pen, 50, 80, 15, 15, '#dfe5ec')
+      oval(pen, 50, 80, 11.5, 11.5, '#1c2740')
+      oval(pen, 46, 76, 3.4, 3.4, '#8cc4f2')
+    },
+  },
+  help: {
+    place: 'studio',
+    draw: (pen) => {
+      feet(pen, '#23683a')
+      line(pen, 'M42 20 C42 9 58 9 58 19 C58 26 50 25 50 33', '#23683a', 5.6)
+      oval(pen, 50, 70, 33, 32, '#23683a')
+      oval(pen, 50, 67, 33, 31.5, '#3f9e5b')
+      line(pen, 'M25 58 C28 48 35 42 43 40', '#8fd6a2', 4)
+      face(pen, 50, 62, 'smile')
+      pen.fillStyle = '#ffffff'
+      pen.font = '700 12px Arial, Helvetica, sans-serif'
+      pen.textAlign = 'center'
+      pen.textBaseline = 'middle'
+      pen.fillText('HELP', 50, 85)
+    },
+  },
 }
 
 /** Everyone in the photo has just left the ground, and will not be coming back to it. */
 const drawTeam = (pen: Pen) => {
   PLACES.park(pen)
-  for (const [x, y, top, skin, size] of [
-    [22, 62, '#2b4c7e', '#f2b991', 0.92],
-    [78, 60, '#5b5f6b', '#8a5a3c', 0.92],
-    [50, 50, '#a3323f', '#c98a5e', 1.12],
-  ] as const) {
+  for (const [index, [x, y, size]] of [
+    [1, 34, 0.42],
+    [57, 32, 0.42],
+    [25, 18, 0.5],
+  ].entries()) {
+    oval(pen, x + size * 50, 101, size * 22, 2.4, 'rgb(30 60 20 / 0.3)')
     pen.save()
     pen.translate(x, y)
     pen.scale(size, size)
-    line(pen, 'M-5 18 L-15 32 M5 18 L16 30', '#23262f', 7)
-    line(pen, 'M-6 0 L-19 -17 M6 0 L19 -17', top, 6)
-    box(pen, -9, -5, 18, 25, top, 5)
-    oval(pen, -20, -19, 3.4, 3.4, skin)
-    oval(pen, 20, -19, 3.4, 3.4, skin)
-    oval(pen, 0, -15, 8.4, 9.4, skin)
-    shape(pen, 'M-9 -15 C-9 -27 9 -27 9 -15 C5 -20 -5 -20 -9 -15 Z', '#33211a')
-    shape(pen, 'M-4.5 -13 H4.5 C4 -8 -4 -8 -4.5 -13 Z', '#ffffff')
+    drawCounter(pen, { enamel: OTHERS[index], arms: 'up', mood: 'glad', count: index + 2 })
     pen.restore()
   }
 }
 
 // ————————————————————————————————————————————————— the photographs themselves
 
-const HELD: Partial<Record<Who, [Thing | undefined, Place]>> = {
-  salad: ['salad', 'kitchen'],
-  grandmother: ['laptop', 'kitchen'],
-  pointing: [undefined, 'office'],
-  headset: [undefined, 'office'],
-  hardhat: [undefined, 'park'],
-  couple: ['ball', 'beach'],
+/** Us, on our own, for the top of the page. It's drawn again whenever something happens to it. */
+export const drawPortrait = (pen: Pen, pose?: Pose) => {
+  PLACES.studio(pen)
+  oval(pen, 50, 114, 30, 4, 'rgb(20 50 65 / 0.25)')
+  drawCounter(pen, pose)
 }
 
-/**
- * Which photo, as text, so that it can be kept under it: `him`, `him/rest`, `shot/3`, `hands`,
- * `team`, or anybody else by name.
- */
+/** Which photo, as text, so that it can be kept under it: `me`, `shot/3`, `team`, or who it is. */
 export const drawPhoto = (pen: Pen, name: string) => {
   const [first, second] = name.split('/')
-  if (first === 'hands') return drawHands(pen)
+  if (first === 'me') return drawPortrait(pen)
   if (first === 'team') return drawTeam(pen)
   if (first === 'shot') {
     const { thing, place } = SHOTS[Number(second) % SHOTS.length]
     PLACES[place](pen)
     behind(pen, thing)
-    return drawPerson(pen, PEOPLE.him, 'him', 'grin', thing)
+    pen.save()
+    const both = thing === 'laptop' || handOf(thing)[0] < 60
+    if (!both) pen.translate(-11, 0)
+    drawCounter(pen, { arms: both ? 'down' : 'left' })
+    if (!both) line(pen, 'M77 72 L90 100', MINE.shade, 6.5)
+    pen.restore()
+    return holding(pen, thing)
   }
-  const who = first as Who
-  const [thing, place] = HELD[who] ?? [undefined, 'studio']
+  const { place, draw } = FRIENDS[first as Who]
   PLACES[place](pen)
-  drawPerson(pen, PEOPLE[who], who, (second as Mood | undefined) ?? 'grin', thing)
+  oval(pen, 50, 111, 32, 4, 'rgb(20 30 40 / 0.22)')
+  draw(pen)
 }
 
 const FULL = 320
@@ -517,7 +557,7 @@ export const photo = (name: string, sharp = FULL) => {
 
 // ————————————————————————————————————————————————— the shop
 
-/** What each thing in the shop is shaped like, and where on it he goes. */
+/** What each thing in the shop is shaped like, and where on it we go. */
 const GOODS: {
   shape: string
   colour: string
@@ -540,7 +580,7 @@ const GOODS: {
   // A cushion.
   {
     shape: 'M16 22 C38 28 62 28 84 22 C78 42 78 60 84 80 C62 74 38 74 16 80 C22 60 22 42 16 22 Z',
-    colour: '#e3a93b',
+    colour: '#f0cf7a',
     face: [50, 51, 38],
   },
   // A T-shirt.
@@ -559,11 +599,11 @@ const GOODS: {
     face: [50, 50, 50],
   },
   // A jigsaw, with one piece missing.
-  { shape: 'M14 14 H86 V64 H64 V86 H14 Z', colour: '#c7855a', face: [44, 46, 50] },
+  { shape: 'M14 14 H86 V64 H64 V86 H14 Z', colour: '#7a97c9', face: [44, 46, 50] },
   // A cake.
   {
     shape: 'M12 34 C12 26 88 26 88 34 V74 C88 84 12 84 12 74 Z',
-    colour: '#f3b7c8',
+    colour: '#f7d3de',
     face: [50, 54, 38],
   },
   // A duvet.
@@ -575,7 +615,7 @@ const GOODS: {
   // A garden gnome, more or less.
   {
     shape: 'M50 2 L70 40 C82 50 82 88 76 92 H24 C18 88 18 50 30 40 Z',
-    colour: '#c43c34',
+    colour: '#3f8f5b',
     face: [50, 55, 34],
   },
   // A hot air balloon.
@@ -600,16 +640,20 @@ export const goods = (index: number) => {
   pen.fillStyle = colour
   pen.fill(body, 'evenodd')
   const [x, y, size] = face
-  const [him, his] = paper(200, 250)
-  his.scale(2, 2)
-  drawPhoto(his, 'him')
   pen.save()
-  pen.beginPath()
-  if (index % GOODS.length === GOODS.length - 1) pen.rect(26, 16, 48, 68)
-  else pen.ellipse(x, y, size / 2, size / 2, 0, 0, 7)
-  pen.clip()
-  const wide = size * 1.15
-  pen.drawImage(him, x - wide / 2, y - wide * 0.5, wide, wide * TALL)
+  if (index % GOODS.length === GOODS.length - 1) {
+    pen.beginPath()
+    pen.rect(26, 16, 48, 68)
+    pen.clip()
+    pen.translate(23, 16)
+    pen.scale(0.545, 0.545)
+    drawPhoto(pen, 'me')
+  } else {
+    const scale = size / 72
+    pen.translate(x - scale * 50, y - scale * 60)
+    pen.scale(scale, scale)
+    drawCounter(pen)
+  }
   pen.restore()
   if (index % GOODS.length === 4) {
     line(pen, 'M50 50 V26 M50 50 L66 58', '#17181d', 3)

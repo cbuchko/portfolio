@@ -15,7 +15,7 @@ import type { Call, Care, Era, GameEvent, GameState, Job, Nerve, Test, Trend } f
 import { ADS, BUTTONS, DRAFTS, PUZZLES, QUESTIONS, WEBSITES } from './words'
 import { SHOTS } from './shots'
 
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 /** How many of something there have to be before it doubles. */
 const MILESTONES = [10, 25, 50, 75, 100, 125, 150, 175, 200]
@@ -323,7 +323,7 @@ export class Game {
     if (from) this.emit({ type: 'gain', from, amount, money: true })
   }
 
-  // ————————————————————————————————————————————————— what he says
+  // ————————————————————————————————————————————————— what it says
 
   say(line: string, now = false) {
     const s = this.state
@@ -341,7 +341,7 @@ export class Game {
     this.emit({ type: 'said' })
   }
 
-  /** Somebody has pressed the one thing on the list that he won't do. */
+  /** Somebody has pressed the one thing on the list that it won't do. */
   excuse() {
     const s = this.state
     this.say(LATER[s.excuses % LATER.length], true)
@@ -403,7 +403,7 @@ export class Game {
     return todo.id !== 'last' || this.everythingElse()
   }
 
-  /** Whether he has thought of it yet. */
+  /** Whether the counter has thought of it yet. */
   private seen(todo: Todo) {
     const s = this.state
     if (!this.ready(todo)) return false
@@ -423,7 +423,7 @@ export class Game {
     return this.has(id) || (this.state.owned[id] ?? 0) > 0
   }
 
-  /** How finished the site is, out of 100. It goes down whenever he thinks of something else. */
+  /** How finished the site is, out of 100. It goes down whenever the counter thinks of something else. */
   finished() {
     const s = this.state
     if (s.era === 9) return 100
@@ -992,7 +992,7 @@ export class Game {
     s.line = ''
   }
 
-  /** The next thing to take down, once he has said why. */
+  /** The next thing to take down, once the counter has said why. */
   nextGoodbye() {
     const { era, ending } = this.state
     return era === 8 && ending >= 0 ? (ENDING[ending] ?? null) : null
@@ -1173,9 +1173,9 @@ export class Game {
       if (!blog.rest) this.emit({ type: 'idea' })
       return
     }
-    if (!this.has('grandmother')) return
+    if (!this.has('keyboard')) return
     if (blog.choosing) {
-      // She waits to see whether anybody has a view. She doesn't hold with lying.
+      // It waits to see whether anybody has a view. It doesn't hold with lying.
       blog.helper += dt
       if (blog.helper > 8) this.publish(1, false)
     } else {
@@ -1215,7 +1215,7 @@ export class Game {
       if (bugs.list.some(({ left }) => left <= 0))
         bugs.list = bugs.list.filter(({ left }) => left > 0)
     }
-    if (this.has('hardhat')) {
+    if (this.has('sign')) {
       bugs.helper += dt
       const oldest = bugs.list.find(({ feature }) => !feature)
       if (bugs.helper > 12 && oldest) {
@@ -1247,7 +1247,7 @@ export class Game {
     for (const side of [0, 1] as const)
       test.noise[side] +=
         (Math.random() - 0.5) * wild * 9 * Math.sqrt(dt) * 0.55 - test.noise[side] * dt * 1.6
-    if (this.has('pointing') && test.age > TEST_SETTLES * 1.2) this.call(test.better, false)
+    if (this.has('chart') && test.age > TEST_SETTLES * 1.2) this.call(test.better, false)
     else if (test.age > TEST_FIZZLES) {
       tests.now = null
       tests.next = between(4, 8)
@@ -1273,7 +1273,7 @@ export class Game {
       ad.age = AD_RIPE + 1
       open()
     }
-    if (!this.has('salad')) return
+    if (!this.has('cross')) return
     ads.helper += dt
     const late = ads.list.find(({ age }) => age > AD_RIPE + 4)
     if (ads.helper > 3 && late) {
@@ -1292,7 +1292,7 @@ export class Game {
     }
     call.left -= dt
     if (call.left > 0) return
-    if (this.has('hands')) this.sign(false)
+    if (this.has('telephone')) this.sign(false)
     else this.hangUp(true)
   }
 
@@ -1307,8 +1307,8 @@ export class Game {
     }
     trend.left -= dt
     if (trend.left > 0) return
-    if (trend.picked < 0 && this.has('couple')) {
-      // They know what they're doing, but it isn't his streak.
+    if (trend.picked < 0 && this.has('camera')) {
+      // It knows what it's doing, but it isn't the player's streak.
       this.post(trend.shot, false)
       return
     }
@@ -1343,7 +1343,7 @@ export class Game {
     }
     for (const one of chat.list) one.left -= dt
     const late = chat.list.find(({ left, said }) => left <= 0 && said < 0)
-    if (late && this.has('headset')) this.answer(late.id, 0, false)
+    if (late && this.has('help')) this.answer(late.id, 0, false)
     if (s.chat.list.some(({ left }) => left <= 0))
       s.chat = { ...s.chat, list: s.chat.list.filter(({ left }) => left > 0) }
   }

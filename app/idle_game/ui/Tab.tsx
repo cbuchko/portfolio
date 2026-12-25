@@ -7,8 +7,8 @@ import { useGame } from './runner'
 
 /** What it says up there while nobody's looking. It has the tab to itself. */
 const ALONE: Partial<Record<Era, string[]>> = {
-  2: ['Hello?', 'You’ve left the page on', 'I’ll keep smiling'],
-  3: ['Back in a minute?', 'Still smiling', 'I’ve tidied up a bit', 'Hello?'],
+  2: ['Hello?', 'You’ve left the page on', 'I’ll keep counting'],
+  3: ['Back in a minute?', 'Still counting', 'I’ve tidied up a bit', 'Hello?'],
   4: [
     '(1) Come back',
     '(2) Come back',
@@ -16,9 +16,9 @@ const ALONE: Partial<Record<Era, string[]>> = {
     '(9) Something broke',
     '(99) OK',
   ],
-  5: ['We miss you', 'The team’s still up there', 'You’re trending', 'Smiling. Alone. At a tab'],
-  6: ['It’s still moving', 'The button’s gone off', 'It came back', 'It asked where you were'],
-  7: ['It’s quiet up here', 'I can see your other tabs', 'They look nice', 'I won’t touch them'],
+  5: ['We miss you', 'The team’s still up there', 'You’re trending', 'I’ve saved your place'],
+  6: ['It’s still moving', 'The button’s gone off', 'It came back', 'It asked after you'],
+  7: ['It’s quiet up here', 'So many stars', 'I’ve counted them', 'And back again'],
   8: ['I’ll wait'],
 }
 
@@ -40,22 +40,26 @@ const drawIcon = (pen: CanvasRenderingContext2D, face: Era, titled: boolean) => 
     pen.arc(32, 32, radius, 0, 7)
     pen.fill()
   }
-  /** A face, with as much in it as anybody would notice at this size. */
-  const smile = (skin: string, ink: string, wide = 5) => {
+  /** The counter, with as much of it as anybody would notice at this size. */
+  const counter = (skin: string, ink: string, wide = 5) => {
     pen.fillStyle = skin
+    pen.strokeStyle = ink
+    pen.lineWidth = 3
     pen.beginPath()
-    pen.arc(32, 32, 29, 0, 7)
+    pen.roundRect(18, 3, 28, 13, 5)
+    pen.roundRect(4, 15, 56, 46, 20)
     pen.fill()
+    if (skin === PAPER) pen.stroke()
     pen.strokeStyle = ink
     pen.lineWidth = wide
     pen.lineCap = 'round'
     pen.beginPath()
-    pen.arc(32, 32, 16, 0.35, Math.PI - 0.35)
+    pen.arc(32, 38, 10, 0.4, Math.PI - 0.4)
     pen.stroke()
     pen.fillStyle = ink
-    for (const x of [23, 41]) {
+    for (const x of [20, 44]) {
       pen.beginPath()
-      pen.arc(x, 24, wide * 0.8, 0, 7)
+      pen.arc(x, 33, wide * 0.9, 0, 7)
       pen.fill()
     }
   }
@@ -66,9 +70,9 @@ const drawIcon = (pen: CanvasRenderingContext2D, face: Era, titled: boolean) => 
     pen.strokeStyle = '#888'
     pen.lineWidth = 3
     pen.strokeRect(11, 5, 42, 54)
-  } else if (face === 1 || face === 9) smile(PAPER, '#111')
+  } else if (face === 1 || face === 9) counter(PAPER, '#111')
   else if (face < 5) {
-    smile(accent, PAPER)
+    counter(accent, PAPER)
     if (face === 4) {
       pen.fillStyle = '#e0241b'
       pen.beginPath()
@@ -80,7 +84,7 @@ const drawIcon = (pen: CanvasRenderingContext2D, face: Era, titled: boolean) => 
     const ground = root && getComputedStyle(root).getPropertyValue('--ground').trim()
     pen.fillStyle = (face === 6 && ground) || '#0c0c0d'
     pen.fillRect(0, 0, 64, 64)
-    letter(':)', face === 5 ? PAPER : '#120f0e', '800 46px Archivo, sans-serif', 32, 32)
+    letter('+1', face === 5 ? PAPER : '#120f0e', '800 42px Archivo, sans-serif', 31, 34)
   } else if (face === 7) {
     const sea = pen.createRadialGradient(24, 22, 2, 32, 32, 22)
     sea.addColorStop(0, '#9cc4ff')
@@ -109,14 +113,14 @@ export const Tab = () => {
   const left = useGame(({ state }) => (state.era === 7 ? full(10 ** state.space.left) : ''))
   const name =
     {
-      1: titled ? 'Man, Smiling' : 'Untitled',
-      2: 'MAN, SMILING!!!',
-      3: 'Man, Smiling - Home',
-      4: `(${waiting}) Man, Smiling & Friends | Eggs | Free smile`,
-      5: waiting ? `(${waiting}) Smiling` : 'Smiling',
-      6: waiting ? `(${waiting}) :)` : ':)',
+      1: titled ? 'Visitor Counter' : 'Untitled',
+      2: 'VISITOR COUNTER!!!',
+      3: 'Visitor Counter - Home',
+      4: `(${waiting}) Visitor Counter & Friends | Eggs | Mugs`,
+      5: waiting ? `(${waiting}) Counter` : 'Counter',
+      6: waiting ? `(${waiting}) +1` : '+1',
       7: `${left} to go`,
-      8: 'Man, Smiling',
+      8: 'Visitor Counter',
       9: mine,
     }[face] ?? ''
 

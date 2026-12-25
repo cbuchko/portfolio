@@ -163,7 +163,7 @@ const drawPage = (cities: number, { ground, dark: night, boxes }: Paints) => {
     if (random() < 0.6) {
       const wide = w * 0.4
       const tall = Math.min(h * 0.4, 60)
-      // It's his website, so it's him.
+      // It's the counter's website, so it's the counter.
       pen.save()
       pen.beginPath()
       pen.rect(x + 8, line, wide, tall)
@@ -217,7 +217,7 @@ const drawPage = (cities: number, { ground, dark: night, boxes }: Paints) => {
   return canvas
 }
 
-/** Every photo he ever did, side by side. */
+/** Every photo of the counter, side by side. */
 const drawPhotos = () => {
   const canvas = document.createElement('canvas')
   canvas.width = 1024

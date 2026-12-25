@@ -72,14 +72,14 @@ export type GameState = {
   owned: Record<string, number>
   /** When the first of each was bought. */
   first: Record<string, number>
-  /** When he gets round to the things he hesitates over. */
+  /** When the counter gets round to the things it hesitates over. */
   waits: Record<string, number>
 
   line: string
   lineAge: number
   lineQueue: string[]
   said: Record<string, boolean>
-  /** How often he has been asked about his name. */
+  /** How often it has been asked about its name. */
   excuses: number
   name: string
 
@@ -87,7 +87,7 @@ export type GameState = {
     draft: number
     text: number
     choosing: boolean
-    /** Until he has thought of something else to say. */
+    /** Until there is something else to say. */
     rest: number
     posts: Post[]
     written: number

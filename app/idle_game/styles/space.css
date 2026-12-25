@@ -57,9 +57,29 @@
 .space-top {
   position: absolute;
   top: 16px;
-  left: 20px;
-  max-width: min(420px, 42%);
+  left: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: min(480px, 46%);
   pointer-events: none;
+}
+
+/* It isn't standing on anything any more. */
+.space-top .photo {
+  flex: none;
+  width: 76px;
+  animation: afloat 5s infinite alternate ease-in-out;
+}
+
+@keyframes afloat {
+  from {
+    transform: translateY(-3px) rotate(-5deg);
+  }
+
+  to {
+    transform: translateY(5px) rotate(4deg);
+  }
 }
 
 .space-top .words {
@@ -354,11 +374,20 @@
   font-size: 1.25rem;
 }
 
+.space[data-hole] .space-top .photo {
+  width: 112px;
+}
+
 @media (max-width: 860px) {
   .space-top {
     right: 14px;
     left: 14px;
+    gap: 8px;
     max-width: none !important;
+  }
+
+  .space .space-top .photo {
+    width: 54px;
   }
 
   .space-top .words {

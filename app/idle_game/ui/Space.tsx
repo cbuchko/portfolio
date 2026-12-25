@@ -4,7 +4,7 @@ import { LAST_WEBSITE, WEBSITES } from '../game/words'
 import { makePlanet, type Paints, type PlanetLook } from '../fx/planet'
 import type { Stage } from '../fx/stage'
 import { Feed } from './Jobs'
-import { Logo } from './parts'
+import { Logo, Portrait } from './parts'
 import { Counter, Rate, Refresh, Says } from './Site'
 import { siteBox } from './Roamers'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
@@ -177,6 +177,7 @@ export const Space = ({ stageRef }: { stageRef: RefObject<Stage | null> }) => {
         </div>
       )}
       <div className="space-top">
+        <Portrait bare mood={hole ? 'rest' : 'smile'} />
         <Says />
       </div>
       <div className="space-count">

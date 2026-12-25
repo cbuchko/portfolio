@@ -123,7 +123,7 @@
   line-height: 1.15;
 }
 
-/* He's always next to whatever he's saying. */
+/* It's always next to whatever it's saying. */
 .me {
   display: flex;
   align-items: flex-start;
@@ -131,7 +131,7 @@
   max-width: 100%;
 }
 
-/* Kept as tall as his longest lines, so the button never moves under a pointer. */
+/* Kept as tall as its longest lines, so the button never moves under a pointer. */
 .say {
   flex: 1 1 auto;
   min-width: 0;
@@ -317,7 +317,7 @@
   }
 }
 
-/* ——— his photos */
+/* ——— the photos */
 
 .shots {
   display: grid;
@@ -976,20 +976,20 @@
 }
 
 /* It comes off if you pay. */
-.pic[data-sample]::after {
+.pic[data-trial]::after {
   position: absolute;
-  inset: 0;
+  inset: 62% 0 0;
   display: grid;
   place-items: center;
-  color: rgb(255 255 255 / 0.85);
+  color: rgb(255 255 255 / 0.9);
   font:
-    700 1.45rem/1 Arial,
+    700 1.7rem/1 Arial,
     Helvetica,
     sans-serif;
   letter-spacing: 0.08em;
   text-shadow: 0 0 3px rgb(0 0 0 / 0.55);
-  content: 'SAMPLE';
-  rotate: -38deg;
+  content: 'TRIAL';
+  rotate: -14deg;
 }
 
 .nav {
@@ -1107,7 +1107,7 @@
   position: absolute;
   inset: 0;
   height: 100%;
-  object-position: 50% 30%;
+  object-position: 50% 42%;
 }
 
 .video > span {
@@ -1294,7 +1294,7 @@
 .ad {
   position: fixed;
   z-index: 45;
-  /* Never on top of the big button, or of what he's saying. That would only be rude. */
+  /* Never on top of the big button, or of what the counter's saying. That would only be rude. */
   top: calc(46% + var(--y) * (54% - 220px));
   left: calc(10px + var(--x) * 0.62 * (100vw - 344px - 270px));
   width: 236px;
@@ -1855,27 +1855,27 @@
   font-style: italic;
 }
 
-.name-him {
+.name-me {
   display: grid;
   gap: 10px;
   padding: 14px;
   border: 2px solid var(--accent);
 }
 
-.name-him :is(b, small) {
+.name-me :is(b, small) {
   display: block;
 }
 
-.name-him b {
+.name-me b {
   font-size: 1.1875rem;
 }
 
-.name-him small {
+.name-me small {
   color: var(--list-soft);
   font-size: 0.875rem;
 }
 
-.name-him input {
+.name-me input {
   width: 100%;
   margin-top: 8px;
   padding: 8px 10px;

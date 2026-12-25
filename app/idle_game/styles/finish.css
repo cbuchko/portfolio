@@ -1,4 +1,4 @@
-/* A wall, a nail, and a frame with somebody in it. */
+/* A wall, with a shelf for the counter, and a nail for whatever Connor hangs up next to it. */
 
 .pc[data-era='9'] {
   --paper: #e9e4da;
@@ -49,8 +49,8 @@
   height: 58px;
   border: solid #8d8375;
   border-width: 1.5px 0 0 1.5px;
-  transform: translateX(-50%) scaleY(0.4) rotate(45deg);
-  transform-origin: 50% 0;
+  transform: scaleY(0.4) rotate(45deg);
+  transform-origin: 0 0;
 }
 
 .hung::after {
@@ -85,19 +85,30 @@
   box-shadow: 0 0 0 2px #5b3819;
 }
 
-/* All three of his faces are here. It only takes a moment to change, but he takes it. */
-.mount .photo {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 1100ms ease-in-out;
+.kept {
+  display: grid;
+  justify-items: center;
 }
 
-.mount .photo.on {
-  opacity: 1;
+.kept .photo {
+  width: clamp(150px, 27vh, 270px);
+  /* Cut off at its feet, so that it stands on the shelf. */
+  aspect-ratio: 100 / 112;
+  object-position: 50% 0;
+  pointer-events: auto;
 }
 
-.hung figcaption {
+/* The shelf. */
+.kept i {
+  width: 118%;
+  height: 15px;
+  margin-bottom: 20px;
+  border-radius: 2px;
+  background: linear-gradient(#b98450 5px, #8a5a2e 5px);
+  box-shadow: 0 14px 20px -6px rgb(50 35 20 / 0.45);
+}
+
+:is(.kept, .hung) figcaption {
   max-width: 240px;
   min-width: 90px;
   padding: 5px 16px 6px;
@@ -109,7 +120,7 @@
   overflow-wrap: anywhere;
 }
 
-.hung.second {
+.hung {
   animation: hang 900ms var(--out) both;
 }
 
@@ -120,7 +131,7 @@
   }
 }
 
-.second .wood {
+.hung .wood {
   background: #2f2d2b;
   box-shadow:
     inset 0 0 0 2px #1c1b19,
@@ -130,7 +141,7 @@
   transition: transform 180ms var(--out);
 }
 
-.second .mount b {
+.hung .mount b {
   padding: 0 14px;
   font-size: clamp(1.0625rem, 2.4vh, 1.375rem);
   font-weight: 400;
@@ -140,7 +151,7 @@
 }
 
 @media (hover: hover) {
-  .second .wood:hover {
+  .hung .wood:hover {
     transform: rotate(-1.5deg);
   }
 }

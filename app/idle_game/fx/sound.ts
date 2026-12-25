@@ -376,7 +376,7 @@ class Sound {
     if (this.ready()) this.run([-5, -5, -5], 0.22, 0.16, 'square', 0.06)
   }
 
-  /** He's thought of something. */
+  /** There's something new on the list. */
   idea() {
     if (this.ready()) this.run([19, 24], 0.09, 0.3, 'sine', 0.2)
   }

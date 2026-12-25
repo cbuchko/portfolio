@@ -19,7 +19,7 @@ import {
 import { Goods, Logo, Mod, Photo, Shot, useSharp, Worth } from './parts'
 import { useFrame, useGame, useRunner } from './runner'
 
-// ————————————————————————————————————————————————— his photos
+// ————————————————————————————————————————————————— the photos
 
 /** Newest first, so that buying one puts it where it can be seen. */
 export const Photos = () => {
@@ -42,9 +42,7 @@ export const Photos = () => {
           return (
             <li key={index}>
               <Shot index={index} sharp={Math.min(sharp, 160)} />
-              {captions && (
-                <span>{boxes < 3 ? SHOTS[index].title : SHOTS[index].title.slice(14)}</span>
-              )}
+              {captions && <span>{SHOTS[index].title}</span>}
             </li>
           )
         })}
@@ -64,7 +62,7 @@ export const Pages = () => {
           const index = (count - 1 - at) % PAGES.length
           return (
             <li key={index}>
-              <Photo name="him" sharp={40} />
+              <Photo name="me" sharp={40} />
               <u>{PAGES[index]}</u>
             </li>
           )
@@ -123,15 +121,13 @@ export const Blog = () => {
   const typed = useGame((game) => Math.floor(game.state.blog.draft))
   const rest = useGame((game) => Math.ceil(game.state.blog.rest))
   const pays = useGame((game) => short(game.headline(0).pays))
-  const helped = useGame((game) => game.shows('grandmother'))
+  const helped = useGame((game) => game.shows('keyboard'))
   const ready = !rest && !choosing
   return (
     <Mod
       id="blog"
       title="Blog"
-      helper={
-        helped && { who: 'grandmother', does: 'Grandmother, At Laptop, writes when you don’t' }
-      }
+      helper={helped && { who: 'keyboard', does: 'The keyboard writes when you don’t' }}
       worth={ready && <Worth>+{pays}</Worth>}
       alert={!rest}
     >
@@ -148,7 +144,7 @@ export const Blog = () => {
           data-resting={rest > 0 || undefined}
           disabled={rest > 0}
           onClick={() => act((game) => game.type(9))}
-          aria-label={rest ? 'He is thinking of something to write' : 'Write some more of the post'}
+          aria-label={rest ? 'Thinking of something to write' : 'Write some more of the post'}
         >
           <span>
             {rest ? 'Thinking of something to say…' : text.slice(0, typed)}
@@ -211,13 +207,13 @@ export const Shop = () => {
 export const Sponsors = () => {
   const signed = useGame((game) => game.state.sponsors.signed)
   const wall = useGame((game) => game.shows('wall'))
-  const hands = useGame((game) => game.shows('hands'))
+  const helped = useGame((game) => game.shows('telephone'))
   const shown = signed.slice(-40)
   return (
     <Mod
       id="sponsors"
       title={wall ? 'Thank you to our sponsors!' : 'Our sponsors'}
-      helper={hands && { who: 'hands', does: 'Hands, Shaking, sign whoever you miss' }}
+      helper={helped && { who: 'telephone', does: 'The telephone signs whoever you miss' }}
       worth={
         signed.length > 0 && (
           <span className="takes">+{signed.length * (wall ? 5 : 1)}% visits</span>
@@ -321,7 +317,7 @@ export const Tests = () => {
   const on = useGame(({ state }) => !!state.tests.now)
   const asking = useGame(({ state }) => !!state.tests.now && state.tests.now.picked < 0)
   const called = useGame(({ state }) => state.tests.right + state.tests.wrong)
-  const helped = useGame((game) => game.shows('pointing'))
+  const helped = useGame((game) => game.shows('chart'))
   const label = useGame(({ state }) => BUTTONS[state.tests.label])
   const pays = useGame((game) => {
     const { now } = game.state.tests
@@ -331,7 +327,7 @@ export const Tests = () => {
     <Mod
       id="tests"
       title="Which button?"
-      helper={helped && { who: 'pointing', does: 'Woman, Pointing At Chart, picks if you don’t' }}
+      helper={helped && { who: 'chart', does: 'The chart picks if you don’t' }}
       hint={called < 2 && 'Click the one more people press. Guess early and it pays more.'}
       worth={asking && <Worth>+{pays}</Worth>}
       alert={asking}
@@ -361,7 +357,7 @@ export const Feed = () => {
   const hits = useGame(({ state }) => state.feed.hits)
   const viral = useGame(({ state }) => Math.ceil(state.viral))
   const pays = useGame((now) => short(now.feedPays()))
-  const helped = useGame((now) => now.shows('couple'))
+  const helped = useGame((now) => now.shows('camera'))
   const sharp = useSharp()
   useFrame(() => {
     const { trend } = game.state.feed
@@ -373,7 +369,7 @@ export const Feed = () => {
     <Mod
       id="feed"
       title="The Feed"
-      helper={helped && { who: 'couple', does: 'Couple, On Beach, post when you’re busy' }}
+      helper={helped && { who: 'camera', does: 'The camera posts when you’re busy' }}
       hint={hits < 2 && 'Post the photo everybody wants. Ten right in a row and you go viral.'}
       worth={waiting && <Worth>+{pays}</Worth>}
       alert={waiting}
