@@ -11,11 +11,11 @@ export const WORN = '[worn]'
 export const WORN_WORD = 'intentionally'
 
 /** All that's left of whatever was here. */
-export const OPENING = `This page ${WORN} left blank.`
+export const OPENING = `This page is ${WORN} blank.`
 
 /** What the first few clicks wake up. */
 export const WAKING: Record<number, string> = {
-  2: `This page ${WORN} left… oh! It’s a person! Hello!`,
+  2: `This page is ${WORN}… oh! It’s a person! Hello!`,
   5: 'I’m Rummage. I’d have tidied up if I’d known you were coming. Do you want half a biscuit? It’s the good half.',
   8: 'There used to be a website here. Quite a big one. It’s just me now, and the button. You’re very good at the button.',
   11: 'Every press is somebody coming to visit! Do you want to help me put it all back? I’ve still got the old list. You can have the good pencil.',
