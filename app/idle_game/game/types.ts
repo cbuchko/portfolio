@@ -132,7 +132,7 @@ export type GameState = {
 export type GameEvent =
   | { type: 'click'; amount: number; crit: boolean }
   | { type: 'gain'; from: string; amount: number; money?: boolean }
-  | { type: 'bought'; id: string; first: boolean }
+  | { type: 'bought'; id: string; first: boolean; cost: number }
   | { type: 'milestone'; id: string }
   | { type: 'said' }
   | { type: 'era'; era: Era }

@@ -470,7 +470,7 @@ export class Game {
     this.work()
     // It always lands on a day when there was something to report.
     if (id === 'press') this.earn('press', 120 * this.rates.perSecond)
-    this.emit({ type: 'bought', id, first })
+    this.emit({ type: 'bought', id, first, cost })
 
     if (id === 'last') this.enter(7)
     else if (todo.era > s.era) s.era = todo.era

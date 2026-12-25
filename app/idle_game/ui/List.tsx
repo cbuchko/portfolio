@@ -7,6 +7,55 @@ import { sound } from '../fx/sound'
 import { Counter, Refresh } from './Site'
 import { useGame, useGameEvent, useRunner } from './runner'
 
+/** A price, in whichever of the two it is paid in. A visitor is an arrow, here as on the page. */
+const Price = ({ cost, cash }: { cost: number; cash?: boolean }) => (
+  <span className="price">
+    {!cash && <i className="visitor" role="img" aria-label="visits" />}
+    {cash ? money(cost) : short(cost)}
+  </span>
+)
+
+/** Bought this soon after the last one, it is all one sum. */
+const ONE_SUM = 700
+
+/** What the last thing cost, coming off what it was paid out of. */
+const Spent = ({ cash }: { cash?: boolean }) => {
+  const [spent, setSpent] = useState({ key: 0, sum: 0, at: 0 })
+  useGameEvent((event) => {
+    if (event.type !== 'bought' || !TODO[event.id].cash !== !cash) return
+    const at = performance.now()
+    setSpent((last) => ({
+      key: last.key + 1,
+      sum: event.cost + (at - last.at < ONE_SUM ? last.sum : 0),
+      at,
+    }))
+  })
+  if (!spent.key) return null
+  return (
+    <em key={spent.key} className="spent" aria-hidden>
+      −{cash ? money(spent.sum) : short(spent.sum)}
+    </em>
+  )
+}
+
+/** Everything there is to spend, right above what there is to spend it on. */
+const Purse = ({ rich }: { rich: string }) => (
+  <div className="purse">
+    <p>
+      <i className="visitor" aria-hidden />
+      <Counter brief />
+      <span>visits to spend</span>
+      <Spent />
+    </p>
+    {rich && (
+      <p className="wallet">
+        {rich}
+        <Spent cash />
+      </p>
+    )}
+  </div>
+)
+
 /** What buying it would do this minute, so that it can be weighed against the others. */
 const useGain = (id: string) =>
   useGame((game) => {
@@ -66,7 +115,7 @@ const Task = ({ id, leaving, order }: { id: string; leaving?: boolean; order: nu
           </small>
         </span>
         <span className="cost" data-cash={todo.cash || undefined}>
-          {todo.cash ? money(cost) : short(cost)}
+          <Price cost={cost} cash={todo.cash} />
           {left && <small>{left}</small>}
         </span>
       </button>
@@ -128,7 +177,7 @@ const Again = ({ id }: { id: string }) => {
           )}
         </span>
         <span className="cost" data-cash={todo.cash || undefined}>
-          {todo.cash ? money(cost) : short(cost)}
+          <Price cost={cost} cash={todo.cash} />
           {mark && owned > 0 && <small>doubles at {mark}</small>}
         </span>
       </button>
@@ -160,7 +209,7 @@ const Paint = ({ id, order }: { id: string; order: number }) => {
           <small>{todo.does}</small>
         </span>
         <span className="cost">
-          {short(todo.cost)}
+          <Price cost={todo.cost} />
           {left && <small>{left}</small>}
         </span>
       </div>
@@ -385,8 +434,17 @@ export const List = () => {
     <aside className="list" data-open={open || undefined}>
       <div className="dock">
         <div className="dock-count">
-          <Counter brief />
-          {rich && <b className="dock-money">{rich}</b>}
+          <p>
+            <i className="visitor" aria-hidden />
+            <Counter brief />
+            <Spent />
+          </p>
+          {rich && (
+            <p className="dock-money">
+              {rich}
+              <Spent cash />
+            </p>
+          )}
         </div>
         <Refresh small />
         <button className="dock-list" onClick={() => setOpen((now) => !now)} aria-expanded={open}>
@@ -405,11 +463,9 @@ export const List = () => {
         </ul>
       )}
       <div className="sheet">
-        <div className="list-top">
-          <h2>To do</h2>
-          {rich && <span className="wallet">{rich}</span>}
-        </div>
+        <h2>To do</h2>
         <Finished />
+        {era < 8 && <Purse rich={rich} />}
         <ul className="tasks">
           <Goodbye />
           {leaving

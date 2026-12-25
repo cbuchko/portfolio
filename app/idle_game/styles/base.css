@@ -1621,12 +1621,6 @@
   display: none;
 }
 
-.list-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
 .list h2 {
   font-size: 1.5rem;
   font-weight: 700;
@@ -1640,11 +1634,96 @@
   font-weight: 700;
 }
 
-.wallet {
-  color: var(--cash, #14813a);
-  font-size: 1.25rem;
-  font-weight: 700;
+/* Stays put while the list goes by under it, so a price is never far from what would pay it. */
+.purse {
+  position: sticky;
+  z-index: 3;
+  top: -14px;
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -12px;
+  padding: 8px 12px;
+  background: var(--list-paper);
   font-variant-numeric: tabular-nums;
+}
+
+.purse p {
+  position: relative;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.purse p > span:not(.number) {
+  margin-left: 6px;
+  color: var(--list-soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.purse .wallet,
+.dock-money {
+  color: var(--cash, #14813a);
+}
+
+.visitor {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.9em;
+  margin-right: 0.28em;
+  background: currentColor;
+  clip-path: polygon(0 0, 0 82%, 28% 62%, 48% 100%, 68% 91%, 49% 55%, 100% 55%);
+  vertical-align: -0.06em;
+}
+
+.price {
+  display: block;
+  white-space: nowrap;
+}
+
+/* Leaves the way it came in: off the number, and gone. */
+.spent {
+  position: absolute;
+  z-index: 4;
+  top: 100%;
+  left: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--list-ink);
+  color: var(--list-paper);
+  font-size: 0.9375rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: spent 1100ms both var(--out);
+}
+
+.wallet .spent {
+  right: 0;
+  left: auto;
+}
+
+@keyframes spent {
+  from {
+    opacity: 1;
+    transform: translateY(-12px);
+  }
+
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .finished {
@@ -2203,16 +2282,20 @@
     line-height: 1.2;
   }
 
-  .dock-count .number {
-    display: block;
-    overflow: hidden;
-    font-size: 0.9375rem;
-    text-overflow: ellipsis;
+  .dock-count p {
+    position: relative;
+    font-size: 1.0625rem;
+    white-space: nowrap;
   }
 
-  .dock-money {
-    color: var(--cash, #14813a);
-    font-size: 0.9375rem;
+  .dock .spent {
+    top: auto;
+    bottom: 100%;
+  }
+
+  /* The same two numbers are always just below, by the button. */
+  .purse {
+    display: none;
   }
 
   .refresh-small {
