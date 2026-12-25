@@ -1,43 +1,32 @@
-import { LATIN } from '../game/story'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { SERVER_BUSY } from '../game/engine'
+import { FRENZY_TIMES, VIRAL_TIMES } from '../game/engine'
 import { full, long, short } from '../game/numbers'
-import {
-  BACKLINKS,
-  BARS,
-  BUTTONS,
-  KEYWORDS,
-  LIBRARIES,
-  MISSIONS,
-  PRAISE,
-  STICKERS,
-  WEBSITES,
-} from '../game/words'
-import { Blog, Feed, Guestbook, Servers, Tests, Work } from './Jobs'
-import { Sprite } from './parts'
+import { OPENING } from '../game/story'
+import { BARS, BUTTONS, MISSION, PAPERS, PRAISE, WEBSITES } from '../game/words'
+import { Blog, Damage, Feed, Languages, Pages, Photos, Shop, Sponsors, Tests } from './Jobs'
+import { Photo, useSharp } from './parts'
 import { siteBox } from './Roamers'
 import { useFrame, useGame, useRunner } from './runner'
-import { drawSea } from '../fx/sea'
 
-/** The more work goes into a name, the less of it there is. */
+/** The more work goes into the name, the less of it there is. None of them is a name. */
 const NAMES: Record<number, string> = {
-  1: 'Lorem Ipsum',
-  2: 'Lorem Ipsum!',
-  3: 'Lorem Ipsum',
-  4: 'Lorem Ipsum & Co.',
-  5: 'Lorem',
-  6: 'L.',
+  1: 'Man, Smiling',
+  2: 'MAN, SMILING!',
+  3: 'Man, Smiling',
+  4: 'Man, Smiling & Friends',
+  5: 'Smiling',
+  6: ':)',
 }
 
-/** Whatever Lorem has to say. It is the only paragraph on the site, and it is him. */
-export const Lorem = () => {
+/** Whatever he has to say. It is the only paragraph on the site, and it is him. */
+export const Says = () => {
   // Looking back, he says whatever he said about it at the time.
   const line = useGame((game) =>
-    game.visiting < 0 ? game.state.line : (game.latest()?.says ?? LATIN)
+    game.visiting < 0 ? game.state.line : (game.latest()?.says ?? OPENING)
   )
   return (
     <div className="say">
-      <p key={line} className="lorem" aria-live="polite">
+      <p key={line} className="words" aria-live="polite">
         {line.split(' ').map((word, index) => (
           <span key={index} style={{ animationDelay: `${Math.min(index * 22, 900)}ms` }}>
             {word}{' '}
@@ -123,7 +112,7 @@ const useWalk = (out: boolean) => {
 
 export const Refresh = ({ small }: { small?: boolean }) => {
   const { act, game } = useRunner()
-  const label = useGame((now) => (now.shows('experiment') ? now.state.tests.label : 0))
+  const label = useGame((now) => (now.shows('tests') ? now.state.tests.label : 0))
   const out = useGame((now) => !small && now.state.walk.out > 0)
   const button = useWalk(out)
   const held = useRef({ wait: 0, repeat: 0, did: false })
@@ -141,7 +130,7 @@ export const Refresh = ({ small }: { small?: boolean }) => {
         stop()
         if (out) act((now) => now.catchButton())
         held.current.did = false
-        if (!game.has('wedge') || game.state.era > 7) return
+        if (!game.has('hold') || game.state.era > 7) return
         held.current.wait = window.setTimeout(() => {
           held.current.did = true
           held.current.repeat = window.setInterval(() => act((now) => now.refresh()), 135)
@@ -165,8 +154,9 @@ export const Refresh = ({ small }: { small?: boolean }) => {
 export const Rate = () => {
   const perSecond = useGame((game) => short(game.rates.perSecond))
   const perClick = useGame((game) => short(game.rates.perClick))
-  const hot = useGame((game) => game.state.frenzy > 0)
-  const human = useGame((game) => game.state.captcha.verified > 0)
+  const lucky = useGame((game) => Math.ceil(game.state.frenzy))
+  const viral = useGame((game) => Math.ceil(game.state.viral))
+  const human = useGame((game) => Math.ceil(game.state.captcha.verified))
   const over = useGame((game) => game.state.era >= 8)
   if (over) return null
   return (
@@ -177,155 +167,99 @@ export const Rate = () => {
           , <b>{perSecond}</b> a second
         </>
       )}
-      {hot && <em className="hot">Feature! ×5</em>}
-      {human && <em className="hot human">Human! ×3</em>}
+      {lucky > 0 && (
+        <em className="hot">
+          Lucky! ×{FRENZY_TIMES} for {lucky}s
+        </em>
+      )}
+      {viral > 0 && (
+        <em className="hot">
+          Viral! ×{VIRAL_TIMES} for {viral}s
+        </em>
+      )}
+      {human > 0 && <em className="hot">All people! ×3 for {human}s</em>}
+      <Damage />
     </p>
   )
 }
 
 const Picture = () => {
-  const real = useGame((game) => game.state.era === 8 && game.state.ending >= 7)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    if (real && canvas.current) drawSea(canvas.current)
-  }, [real])
+  const sharp = useSharp()
+  const paid = useGame((game) => game.shows('paid'))
   return (
-    <figure className="pic" data-real={real || undefined}>
-      {real ? (
-        <canvas ref={canvas} width={300} height={200} aria-label="A photo of the sea" />
-      ) : (
-        <span>300 × 200</span>
-      )}
+    <figure className="pic" data-sample={!paid || undefined}>
+      <Photo name="him" sharp={sharp} alt="A man in a red jumper, smiling" />
     </figure>
   )
 }
 
+const SECTIONS = [
+  ['photos', 'photo', 'Photos'],
+  ['blog', 'blog', 'Blog'],
+  ['feed', 'feed', 'Feed'],
+  ['tests', 'tests', 'Buttons'],
+  ['sponsors', 'sponsors', 'Sponsors'],
+  ['pages', 'page', 'Pages'],
+  ['shop', 'shop', 'Shop'],
+  ['team', 'team', 'Team'],
+] as const
+
+const SEARCHES = ['how to boil an egg', 'is it tuesday', 'who is he', 'can dogs eat grapes', 'egg']
+const Search = () => {
+  const at = useGame((game) => Math.floor(game.state.playedFor / 5) % SEARCHES.length)
+  return (
+    <span className="search" aria-hidden>
+      <svg viewBox="0 0 16 16" width="14" height="14">
+        <path
+          d="M7 2a5 5 0 1 0 0 10A5 5 0 0 0 7 2zm3.6 8.6L14.5 14.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span key={at}>{SEARCHES[at]}</span>
+    </span>
+  )
+}
+
 const Nav = () => {
-  const mods = useGame((now) =>
-    (
-      [
-        ['work', 'work1', 'Work'],
-        ['guestbook', 'guestbook', 'Guestbook'],
-        ['blog', 'blog', 'Blog'],
-        ['tests', 'experiment', 'Tests'],
-        ['servers', 'servers', 'Servers'],
-        ['feed', 'feed', 'Feed'],
-      ] as const
-    )
-      .filter(([, id]) => now.shows(id))
-      .map((one) => one.join('/'))
+  const mods = useGame((game) =>
+    SECTIONS.filter(([, id]) => game.shows(id))
+      .map(([mod]) => mod)
       .join()
   )
-  const needy = useGame((now) => {
-    const { state } = now
-    const { trend } = state.feed
-    return [
-      state.guestbook.queue.length > 4 && 'guestbook',
-      state.blog.options.length && 'blog',
-      !now.has('jane') &&
-        state.tests.list.some((one) => one.picked < 0 && now.early(one) < 0.35) &&
-        'tests',
-      state.servers.list.some(({ load, down }) => !down && load > SERVER_BUSY) && 'servers',
-      trend && state.stock[trend] && 'feed',
+  const needy = useGame(({ state }) =>
+    [
+      state.blog.rest <= 0 && 'blog',
+      state.tests.now && state.tests.now.picked < 0 && 'tests',
+      state.feed.trend && state.feed.trend.picked < 0 && 'feed',
     ]
       .filter(Boolean)
       .join()
-  })
-  if (!mods.includes(',')) return null
+  )
+  const search = useGame((game) => game.shows('search'))
   return (
     <nav className="nav">
-      {mods.split(',').map((one) => {
-        const [mod, , title] = one.split('/')
-        return (
-          <a
-            key={mod}
-            href={`#${mod}`}
-            data-needy={needy.split(',').includes(mod) || undefined}
-            onClick={(event) => {
-              event.preventDefault()
-              document.getElementById(mod)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-            }}
-          >
-            {title}
-          </a>
-        )
-      })}
+      {SECTIONS.filter(([mod]) => mods.split(',').includes(mod)).map(([mod, , title]) => (
+        <a
+          key={mod}
+          href={`#${mod}`}
+          data-needy={needy.split(',').includes(mod) || undefined}
+          onClick={(event) => {
+            event.preventDefault()
+            document.getElementById(mod)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }}
+        >
+          {title}
+        </a>
+      ))}
+      {search && <Search />}
     </nav>
   )
 }
 
 // ————————————————————————————————————————————————— everything else that ends up on a website
-
-const Stickers = () => {
-  const count = useGame((game) => game.count('sticker'))
-  return (
-    <div className="stickers" aria-hidden>
-      {Array.from({ length: Math.min(count, 40) }, (_, index) => {
-        const [top, bottom] = STICKERS[(index * 7) % STICKERS.length].split('|')
-        return (
-          <span
-            key={index}
-            className="sticker"
-            data-shape={(index * 3) % 4}
-            data-paint={(index * 5) % 6}
-            style={{ '--turn': `${((index * 37) % 31) - 15}deg` } as CSSProperties}
-          >
-            {top}
-            <b>{bottom}</b>
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
-const Ticker = () => (
-  <div className="ticker" aria-hidden>
-    <div>
-      {[0, 1].map((copy) => (
-        <p key={copy}>
-          {[
-            'This is the moving bit',
-            'You are here',
-            'So am I',
-            'Please sign the guestbook',
-            'Please',
-            'Lorem ipsum dolor sit amet and so on',
-            'It goes round again in a second',
-            'Here it goes',
-          ].map((text) => (
-            <span key={text}>{text}</span>
-          ))}
-        </p>
-      ))}
-    </div>
-  </div>
-)
-
-const Tags = () => {
-  const count = useGame((game) => game.count('keyword'))
-  return (
-    <div className="tags">
-      {KEYWORDS.slice(0, Math.min(count, KEYWORDS.length)).map((word, index) => (
-        <span key={word} style={{ fontSize: `${0.8 + ((index * 7) % 6) * 0.14}em` }}>
-          {word}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-const Backlinks = () => {
-  const count = useGame((game) => game.count('backlink'))
-  return (
-    <p className="backlinks">
-      <b>Our friends:</b>
-      {Array.from({ length: Math.min(count, 48) }, (_, index) => (
-        <span key={index}>{BACKLINKS[index % BACKLINKS.length]}</span>
-      ))}
-    </p>
-  )
-}
 
 /** Stacked up at first. Once somebody has designed it, they take turns. */
 const Bars = ({ stacked }: { stacked: boolean }) => {
@@ -339,26 +273,56 @@ const Bars = ({ stacked }: { stacked: boolean }) => {
         <div key={text} className="notice" data-paint={(from + index) % 5}>
           <span>{text}</span>
           <u>{button}</u>
-          <i>×</i>
         </div>
       ))}
     </div>
   )
 }
 
+/** Everybody who works here. All of them came with a stock photo. */
+const STAFF = [
+  ['grandmother', 'grandmother', 'Grandmother, At Laptop', 'Writing'],
+  ['hardhat', 'hardhat', 'Man, In Hard Hat, Outdoors', 'Repairs'],
+  ['salad', 'salad', 'Woman, Laughing, With Salad', 'Pop-ups'],
+  ['pointing', 'pointing', 'Woman, Pointing At Chart', 'Buttons'],
+  ['hands', 'hands', 'Hands, Shaking', 'Sponsors'],
+  ['couple', 'couple', 'Couple, On Beach', 'The Feed'],
+  ['headset', 'headset', 'Woman, In Headset', 'Questions'],
+] as const
+
 const Team = () => {
-  const count = useGame((game) => game.count('intern'))
+  const hired = useGame((game) =>
+    STAFF.filter(([id]) => game.shows(id))
+      .map(([id]) => id)
+      .join()
+  )
+  const jumping = useGame((game) => game.count('team'))
+  const sharp = useSharp()
   return (
-    <div className="team">
-      {Array.from({ length: Math.min(count, 14) }, (_, index) => (
-        <span key={index} style={{ '--turn': `${index * 47}deg` } as CSSProperties}>
-          <Sprite name="john" size={26} />
-        </span>
-      ))}
-      <p>
-        <b>{count}</b> {count === 1 ? 'intern' : 'interns'}, all called Firstname
-      </p>
-    </div>
+    <section id="team" className="mod mod-team team">
+      <header>
+        <h2>The team</h2>
+        {jumping > 0 && <span className="takes">{full(jumping * 5)} people in the air</span>}
+      </header>
+      <div className="mod-body">
+        <ul className="staff">
+          {STAFF.filter(([id]) => hired.split(',').includes(id)).map(([id, name, title, does]) => (
+            <li key={id}>
+              <Photo name={name} sharp={Math.min(sharp, 160)} alt={title} />
+              <b>{title}</b>
+              <span>{does}</span>
+            </li>
+          ))}
+        </ul>
+        {jumping > 0 && (
+          <div className="jumping">
+            {Array.from({ length: Math.min(jumping, 6) }, (_, index) => (
+              <Photo key={index} name="team" sharp={Math.min(sharp, 160)} alt="A team, jumping" />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -376,65 +340,100 @@ const Praise = () => {
   )
 }
 
-const CHATS = [
-  'Hi! This is 555-0100. How can I help?',
-  'I’ve been waiting for someone to press that.',
-  'Is it about the phone? Is it ringing? I can’t tell from here.',
-  'I was in a film once. A detective wrote me on a napkin.',
-  'Thank you for holding. I’m holding too.',
-  'You’re the first person to ask me anything. Ask me anything.',
-]
-const Chat = () => {
-  const [said, setSaid] = useState(-1)
+/** Eleven minutes and four seconds of a man holding still. */
+const Video = () => {
+  const at = useGame((game) => Math.floor(game.state.playedFor) % 664)
+  const sharp = useSharp()
+  const clock = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`
   return (
-    <div className="chat">
-      {said >= 0 && <p key={said}>{CHATS[said % CHATS.length]}</p>}
-      <button onClick={() => setSaid((count) => count + 1)} aria-label="Chat with 555-0100">
-        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden>
-          <path
-            d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"
-            fill="currentColor"
-          />
-        </svg>
-      </button>
+    <div className="video" style={{ '--part': at / 664 } as CSSProperties}>
+      <Photo name="him" sharp={sharp} />
+      <span>
+        <b>Man, Smiling (full film)</b>
+        <small>{clock} / 11:04</small>
+      </span>
+      <i />
     </div>
   )
 }
 
-const Consent = () => {
-  const [hidden, setHidden] = useState(false)
-  if (hidden) return null
+const Newsletter = () => {
+  const due = useGame(({ state }) => state.blog.echoes.length)
   return (
-    <div className="consent">
-      <p>We’d like to remember you. It’s only a small file.</p>
-      <button className="btn yes" onClick={() => setHidden(true)}>
-        Accept
-      </button>
-      <button className="btn" onClick={() => setHidden(true)}>
-        Accept, but sadly
-      </button>
+    <div className="newsletter">
+      <b>Get me in your inbox</b>
+      <p>{due ? 'The next one’s going out now.' : 'Every post, again, at your house.'}</p>
+      <span className="field">somebodysmother@home.com</span>
+      <span className="btn">Subscribed</span>
+    </div>
+  )
+}
+
+const Press = () => {
+  const count = useGame((game) => game.count('press'))
+  return (
+    <p className="press">
+      <span>As seen in</span>
+      {PAPERS.slice(0, count).map((paper) => (
+        <b key={paper}>{paper}</b>
+      ))}
+    </p>
+  )
+}
+
+const TALL = 40
+/** What he is worth, and where it's been. It has only been the one way. */
+const Shares = () => {
+  const [log, setLog] = useState<number[]>([])
+  const at = useGame((game) => Math.floor(game.state.playedFor / 1.5))
+  const price = useGame((game) => 40 * Math.log10(game.state.lifetime + 10))
+  const [was, setWas] = useState(-1)
+  if (was !== at) {
+    // A new price every second and a half. It wobbles, or it wouldn't look like money.
+    setWas(at)
+    setLog([...log.slice(-40), price + Math.sin(at * 2.3) * 3 + Math.sin(at * 0.7) * 5])
+  }
+  const low = Math.min(...log)
+  const high = Math.max(...log, low + 1)
+  const points = log
+    .map(
+      (one, index) =>
+        `${(index / 40) * 160},${TALL - ((one - low) / (high - low)) * (TALL - 4) - 2}`
+    )
+    .join(' ')
+  const last = log.at(-1) ?? price
+  const up = last >= (log.at(-2) ?? last)
+  return (
+    <div className="shares">
+      <b>MAN</b>
+      <svg viewBox={`0 0 160 ${TALL}`} width="160" height={TALL} aria-hidden>
+        <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" />
+      </svg>
+      <span data-up={up || undefined}>
+        {up ? '▲' : '▼'} ${last.toFixed(2)}
+      </span>
     </div>
   )
 }
 
 const Weight = () => {
-  const count = useGame((game) => game.count('library'))
+  const count = useGame((game) => game.count('huge'))
   const looking = useGame((game) => game.shows('scales'))
   const blind = useGame((game) => game.shows('unweigh'))
   const weight = 4.2 * 1.34 ** count
+  const heavy = weight > 1000
   const text = blind
     ? 'Page weight: we’re not looking'
     : looking
-      ? `Page weight: ${weight > 1000 ? `${short(weight / 1000)} tonnes` : `${Math.round(weight)} kg`}`
-      : `Page weight: ${weight > 1000 ? `${short(weight / 1000)} GB` : `${Math.round(weight)} MB`}`
+      ? `Page weight: ${heavy ? `${short(weight / 1000)} tonnes` : `${Math.round(weight)} kg`}`
+      : `Page weight: ${heavy ? `${short(weight / 1000)} GB` : `${Math.round(weight)} MB`}`
   return (
     <div className="weight">
+      {/* The enormous photo itself. There's only room for some of it. */}
+      <Photo name="him" />
       <b>{text}</b>
       <span>
-        {Array.from(
-          { length: Math.min(count, 14) },
-          (_, index) => LIBRARIES[(count - index + 40) % LIBRARIES.length]
-        ).join(', ')}
+        {full(count)} enormous {count === 1 ? 'photo' : 'photos'} of me. This is a bit of one.
       </span>
     </div>
   )
@@ -448,7 +447,7 @@ const Bought = () => {
       {WEBSITES[0].slice(0, count).map((name) => (
         <span key={name}>
           <b>{name}</b>
-          <small>A Lorem Ipsum company</small>
+          <small>A Man, Smiling company</small>
         </span>
       ))}
     </div>
@@ -456,18 +455,16 @@ const Bought = () => {
 }
 
 const Foot = () => {
-  const version = useGame((game) => {
+  const changes = useGame((game) => {
     const { done, owned } = game.state
     const all = Object.values(owned).reduce((sum, count) => sum + count, 0)
-    return `0.${Object.keys(done).filter((id) => game.shows(id)).length}.${all}`
+    return Object.keys(done).filter((id) => game.shows(id)).length + all
   })
   return (
     <footer className="foot">
-      <span>Version {version}</span>
+      <span>Changed {full(changes)} times</span>
       <span>Last updated just now</span>
-      <span>
-        Read to the end by <b>0</b> people
-      </span>
+      <span>Not finished yet</span>
     </footer>
   )
 }
@@ -535,87 +532,62 @@ export const Site = () => {
   const has = useGame((game) => game.features()).split(' ')
   const leaving = useGame((game) => game.state.era >= 8)
   const on = (id: string) => has.includes(id)
-  const second = on('guestbook') || on('blog')
   return (
     <div className="page">
       {moving && <Alive />}
       {on('bar') && <Bars stacked={stacked} />}
-      {on('ticker') && <Ticker />}
-      {on('acme') && (
-        <div className="sponsor">
-          <b>ACME</b> Anvils, holes, and ads for anvils and holes. <u>Since for ever.</u>
-        </div>
-      )}
+      {on('menu') && <Nav />}
       <div className="hero">
         <div className="masthead">
           {on('title') && <h1 className="name">{name}</h1>}
-          {on('sign') && <span className="sign">Almost finished</span>}
-          {on('award') && (
-            <span className="award">
-              <Sprite name="star" size={26} />
-              <b>
-                Best website
-                <br />
-                1st of 1
-              </b>
-            </span>
-          )}
+          {on('language') && <Languages />}
         </div>
-        {on('picture') && <Picture />}
-        <Lorem />
-        {on('mission') && <p className="mission">{MISSIONS}</p>}
+        <div className="me">
+          {on('picture') && <Picture />}
+          <Says />
+        </div>
+        {on('mission') && <p className="mission">{MISSION}</p>}
         <div className="act">
           <div className="count">
             <span className="label">You are visitor number</span> <Counter exact={leaving} />
           </div>
           <Rate />
           <Refresh />
-          {on('share') && (
-            <div className="share" aria-hidden>
-              {['a', 'b', 'c', '@', '#', '&', '!', '?', '%', '+', '…'].map((letter, index) => (
-                <i key={letter} data-paint={index % 6}>
-                  {letter}
-                </i>
-              ))}
-            </div>
-          )}
+          {on('share') && <Share />}
         </div>
       </div>
-      {on('rule') && <hr className="rule" />}
-      {second && <Nav />}
+      {on('press') && <Press />}
+      {on('shares') && !leaving && <Shares />}
       <div className="mods">
-        {on('servers') && <Servers />}
-        {on('feed') && <Feed />}
-        {on('experiment') && <Tests />}
+        {on('photo') && <Photos />}
         {on('blog') && <Blog />}
-        {on('guestbook') && <Guestbook />}
-        {on('work1') && <Work />}
-        {on('intern') && <Team />}
-        {on('praise') && <Praise />}
-        {on('autoplay') && (
-          <div className="video">
-            <i />
-            <span>Your video will play after this video</span>
-          </div>
-        )}
-        {on('newsletter') && (
-          <div className="newsletter">
-            <b>Join 40,000 readers called test@test.com</b>
-            <span className="field">test@test.com</span>
-            <span className="btn">Subscribed</span>
-          </div>
-        )}
+        {on('feed') && <Feed />}
+        {on('tests') && <Tests />}
+        {on('sponsors') && <Sponsors />}
+        {on('page') && <Pages />}
+        {on('shop') && <Shop />}
+        {(on('team') || STAFF.some(([id]) => on(id))) && <Team />}
+        {on('reviews') && <Praise />}
+        {on('video') && <Video />}
+        {on('newsletter') && <Newsletter />}
       </div>
       <div className="extras">
-        {on('sticker') && <Stickers />}
-        {on('keyword') && <Tags />}
-        {on('backlink') && <Backlinks />}
-        {on('library') && !leaving && <Weight />}
+        {on('huge') && !leaving && <Weight />}
         {on('acquire') && <Bought />}
       </div>
-      {second && !leaving && <Foot />}
-      {on('consent') && !leaving && <Consent />}
-      {on('chat') && !leaving && <Chat />}
+      {on('menu') && !leaving && <Foot />}
     </div>
   )
 }
+
+/** Eleven of them. One is just a leaf. */
+const SHARES = ['f', 'x', 'in', 'P', '@', '✉', '#', '☎', '+', '…', '❧']
+const Share = () => (
+  <div className="share" aria-hidden>
+    {SHARES.map((letter, index) => (
+      <i key={letter} data-paint={index % 6}>
+        {letter}
+      </i>
+    ))}
+  </div>
+)

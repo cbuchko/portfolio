@@ -5,16 +5,15 @@
 export type Era = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 /** The parts of the page. Each gets better by itself, one job at a time. */
-export type Part = 'paint' | 'type' | 'hero' | 'button' | 'boxes' | 'strips'
+export type Part = 'paint' | 'type' | 'hero' | 'button' | 'boxes' | 'strips' | 'photo'
 export type Care = Record<Part, number>
 
-/** Things to post on the Feed. */
-export type Topic = 'message' | 'post' | 'chart' | 'bug' | 'ad'
+/** Everything there is to do by hand that pays. */
+export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'tests' | 'feed' | 'chat' | 'shop'
 
-export type GuestMessage = { id: number; text: number; spam: boolean }
-
-export type PostKind = 'plain' | 'evergreen' | 'take' | 'list'
-export type Post = { id: number; title: string; kind: PostKind; fresh: number }
+/** 0 is the truth, 1 stretches it, 2 is a lie. */
+export type Nerve = 0 | 1 | 2
+export type Post = { id: number; title: string; nerve: Nerve; paid: number }
 
 /** Something on the page that has gone wrong. `spot` picks which thing, `kind` picks how. */
 export type Bug = { id: number; feature: boolean; left: number; spot: number; kind: number }
@@ -32,8 +31,12 @@ export type Test = {
   picked: -1 | 0 | 1
   rest: number
 }
-/** `load` runs from 0 up to 1, where it falls over. `down` counts until it is back. */
-export type Server = { id: number; load: number; down: number; restarting: boolean }
+/** A company on the phone. `asks` is how often it has been asked for more. */
+export type Call = { id: number; brand: number; offer: number; asks: number; left: number }
+/** What everybody wants to see, and the photos there are to show them. */
+export type Trend = { id: number; shot: number; choices: number[]; left: number; picked: number }
+/** Somebody with a question. `order` is where each answer went, and 0 is the right one. */
+export type Chat = { id: number; question: number; order: number[]; left: number; said: number }
 
 /** A website adrift. `distance` is 1 at the edge of the screen and 0 on the ground. */
 export type Drifter = {
@@ -57,6 +60,7 @@ export type GameState = {
   visits: number
   lifetime: number
   money: number
+  earned: number
   clicks: number
 
   era: Era
@@ -68,53 +72,37 @@ export type GameState = {
   owned: Record<string, number>
   /** When the first of each was bought. */
   first: Record<string, number>
+  /** When he gets round to the things he hesitates over. */
+  waits: Record<string, number>
 
   line: string
   lineAge: number
   lineQueue: string[]
   said: Record<string, boolean>
+  /** How often he has been asked about his name. */
+  excuses: number
+  name: string
 
-  stock: Record<Topic, number>
-
-  guestbook: {
-    queue: GuestMessage[]
-    next: number
-    helper: number
-    regulars: number
-    binned: number
-  }
   blog: {
     draft: number
     text: number
-    options: { title: string; kind: PostKind }[]
-    waiting: number
+    choosing: boolean
+    /** Until he has thought of something else to say. */
+    rest: number
     posts: Post[]
     written: number
-  }
-  bugs: { list: Bug[]; next: number; nextFeature: number; checks: number; fixed: number }
-  frenzy: number
-  /** `lift` is how many seconds the last winner is still good for, `label` what the button says. */
-  tests: { list: Test[]; lift: number; label: number; right: number; wrong: number }
-  ads: { list: PopUp[]; next: number; agent: number; closed: number; earned: number }
-  servers: {
-    list: Server[]
-    /** Seconds left of a crowd turning up at once. */
-    spike: number
-    nextSpike: number
-    /** Seconds left of having scaled up. */
-    scaled: number
-    crashed: number
-  }
-  feed: {
-    trend: Topic | null
-    next: Topic
-    patience: number
-    rest: number
-    hype: number
+    /** The newsletter goes out a little after each post. */
+    echoes: { in: number; amount: number }[]
     helper: number
-    posted: { id: number; topic: Topic; hit: boolean; at: number }[]
-    hits: number
   }
+  bugs: { list: Bug[]; next: number; nextFeature: number; helper: number; fixed: number }
+  frenzy: number
+  viral: number
+  tests: { now: Test | null; next: number; label: number; right: number; wrong: number }
+  ads: { list: PopUp[]; next: number; helper: number; closed: number }
+  sponsors: { call: Call | null; next: number; signed: number[]; lost: number }
+  feed: { trend: Trend | null; rest: number; streak: number; hits: number; best: number }
+  chat: { list: Chat[]; next: number; helped: number }
   captcha: {
     next: number
     puzzle: number
@@ -150,15 +138,19 @@ export type GameEvent =
   | { type: 'era'; era: Era }
   | { type: 'broke'; id: number }
   | { type: 'fixed'; id: number; feature: boolean; byHand: boolean }
-  | { type: 'published' }
+  | { type: 'idea' }
+  | { type: 'published'; worked: boolean; nerve: Nerve }
   | { type: 'typed' }
-  | { type: 'called'; id: number; right: boolean; early: boolean }
-  | { type: 'restart'; id: number }
-  | { type: 'crash'; id: number }
-  | { type: 'spike' }
-  | { type: 'scaled' }
-  | { type: 'posted'; hit: boolean }
-  | { type: 'missed' }
+  | { type: 'called'; right: boolean; early: boolean }
+  | { type: 'ringing' }
+  | { type: 'raised' }
+  | { type: 'signed' }
+  | { type: 'hungup' }
+  | { type: 'trending' }
+  | { type: 'posted'; hit: boolean; streak: number }
+  | { type: 'viral' }
+  | { type: 'asked' }
+  | { type: 'answered'; right: boolean; id: number }
   | { type: 'popup' }
   | { type: 'verified' }
   | { type: 'walk' }

@@ -3,8 +3,9 @@ import { LAST_PULLS, START_LEFT } from '../game/engine'
 import { LAST_WEBSITE, WEBSITES } from '../game/words'
 import { makePlanet, type Paints, type PlanetLook } from '../fx/planet'
 import type { Stage } from '../fx/stage'
-import { Feed, Servers } from './Jobs'
-import { Counter, Lorem, Rate, Refresh } from './Site'
+import { Feed } from './Jobs'
+import { Logo } from './parts'
+import { Counter, Rate, Refresh, Says } from './Site'
 import { siteBox } from './Roamers'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
 
@@ -62,7 +63,7 @@ const Drifter = ({
         <b />
         <b />
       </i>
-      <span>{broken ? '404. Link broken!' : WEBSITES[Math.floor(name / 100)][name % 100]}</span>
+      <span>{broken ? 'Come loose! Click it' : WEBSITES[Math.floor(name / 100)][name % 100]}</span>
     </button>
   )
 }
@@ -176,7 +177,7 @@ export const Space = ({ stageRef }: { stageRef: RefObject<Stage | null> }) => {
         </div>
       )}
       <div className="space-top">
-        <Lorem />
+        <Says />
       </div>
       <div className="space-count">
         <Counter />
@@ -205,7 +206,6 @@ export const Space = ({ stageRef }: { stageRef: RefObject<Stage | null> }) => {
       {!hole && ending < 0 && (
         <div className="space-mods">
           <Feed />
-          {!orbit && <Servers />}
         </div>
       )}
       {!hole && orbit && <Satellites />}
@@ -213,13 +213,15 @@ export const Space = ({ stageRef }: { stageRef: RefObject<Stage | null> }) => {
   )
 }
 
+/** They paid extra to go round. */
 const Satellites = () => {
-  const count = useGame(({ state }) => state.servers.list.length)
+  const signed = useGame(({ state }) => state.sponsors.signed)
+  const some = signed.slice(-10)
   return (
     <div className="satellites" aria-hidden>
-      {Array.from({ length: count }, (_, index) => (
-        <span key={index} style={{ '--at': index / count } as CSSProperties}>
-          <i />
+      {some.map((brand, index) => (
+        <span key={brand} style={{ '--at': index / some.length } as CSSProperties}>
+          <Logo brand={brand} />
         </span>
       ))}
     </div>

@@ -6,6 +6,7 @@ import type { Stage } from '../fx/stage'
 import { Effects } from './Effects'
 import { Finish } from './Finished'
 import { List } from './List'
+import { Chats, PhoneCall } from './Jobs'
 import { Bugs, Captcha, PopUps } from './Roamers'
 import { Runner, RunnerContext, useGame, useRunner } from './runner'
 import { Site } from './Site'
@@ -28,7 +29,7 @@ const Welcome = () => {
         You came back! <b>{short(amount)}</b> people visited while you were out.
       </p>
       <button className="btn yes" onClick={close}>
-        I missed you too
+        Were they smiling?
       </button>
     </div>
   )
@@ -83,6 +84,7 @@ const Game = () => {
   const face = useGame((game) => game.face())
   const era = useGame((game) => game.state.era)
   const visiting = useGame((game) => game.visiting >= 0)
+  const viral = useGame(({ state }) => state.viral > 0)
   const care = useGame((game) => {
     const { paint, type, hero, button, boxes, strips } = game.care()
     return [paint, type, hero, button, boxes, strips].join('')
@@ -106,7 +108,7 @@ const Game = () => {
       const busy = (event.target as HTMLElement).closest?.('button, a, input, summary')
       if (event.key === ' ' && !busy) {
         event.preventDefault()
-        if (!event.repeat || runner.game.has('wedge')) runner.act((game) => game.refresh())
+        if (!event.repeat || runner.game.has('hold')) runner.act((game) => game.refresh())
       } else if (event.key.length === 1 && event.key !== ' ' && !event.repeat)
         runner.act((game) => game.type(5))
     }
@@ -130,7 +132,7 @@ const Game = () => {
       style={{ '--bend': bend } as CSSProperties}
       data-look={look}
       data-has={features}
-      data-hot={hot || undefined}
+      data-hot={hot || viral || undefined}
       data-awake={awake || undefined}
       data-over={era === 9 || undefined}
     >
@@ -142,6 +144,8 @@ const Game = () => {
         <>
           <Bugs />
           <PopUps />
+          <PhoneCall />
+          <Chats />
           <Captcha />
         </>
       )}

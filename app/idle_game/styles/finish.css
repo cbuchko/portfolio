@@ -1,209 +1,178 @@
-/* The same words in the same font as the first page. This time somebody set them. */
+/* A wall, a nail, and a frame with somebody in it. */
 
 .pc[data-era='9'] {
-  --paper: #fff;
-  --ink: #0b0b0c;
-  --soft: #5b5c63;
-  --accent: #0000ee;
-  --body: 'Times New Roman', Times, serif;
+  --paper: #e9e4da;
+  --ink: #221d18;
+  --soft: #6d645a;
+  --accent: #221d18;
+  --body: Georgia, 'Times New Roman', serif;
 }
 
 .finish {
   position: absolute;
   inset: 0;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-}
-
-.final {
-  max-width: 660px;
-  margin: 0 auto;
-  padding: clamp(56px, 16vh, 150px) 24px 18vh;
-  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
-  line-height: 1.52;
-  text-wrap: pretty;
-}
-
-.final h1 {
-  margin: 0 0 0.45em -0.04em;
-  font-size: clamp(3.6rem, 13vw, 7rem);
-  font-weight: 400;
-  letter-spacing: -0.045em;
-  line-height: 0.92;
-}
-
-.final h2 {
-  margin: 2.6em 0 0.7em;
-  font-size: 1.7em;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
-.final section > p + p {
-  margin-top: 0.95em;
-}
-
-.final dl {
-  margin-top: 1.4em;
-}
-
-.final dl > div {
-  padding: 0.75em 0;
-  border-top: 1px solid #d5d6dc;
-}
-
-.final dt {
-  font-weight: 700;
-}
-
-.final dd {
-  color: var(--ink);
-}
-
-.final canvas {
-  display: block;
-  width: 100%;
-  margin-top: 1.6em;
-  image-rendering: pixelated;
-}
-
-.w {
-  color: #c9cbd3;
-  transition: color 420ms;
-}
-
-.w[data-read] {
-  color: inherit;
-}
-
-.last-task button {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 26px 14px 20px;
-  border: 1.5px solid var(--ink);
-  font-size: 1.2em !important;
-  transition:
-    transform 140ms var(--out),
-    background-color 200ms;
-}
-
-.last-task button:disabled {
-  border-color: #c9cbd3;
-  color: #9b9da6;
-}
-
-.last-task .tick {
-  width: 24px;
-  height: 24px;
-  border-color: currentcolor;
-  --list-ink: var(--ink);
-}
-
-.last-task button:not(:disabled):active {
-  transform: scale(0.97);
-}
-
-@media (hover: hover) {
-  .last-task button:not(:disabled):hover {
-    background: #f0f1f5;
-  }
-}
-
-.last-task .how-far {
-  margin-top: 0.7em;
-  color: var(--soft);
-  font-size: 0.85em;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ——— the two letters */
-
-.launch {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: 100%;
-  padding: clamp(70px, 22vh, 220px) 24px 60px;
+  overflow: hidden auto;
+  padding: clamp(40px, 9vh, 90px) 20px 50px;
+  background: radial-gradient(90% 70% at 50% 26%, #f8f4ec, #e6e0d4);
   text-align: center;
 }
 
-.launch h1 {
+.wall {
   display: flex;
-  font-size: clamp(2.6rem, 10.6vw, 7.5rem);
-  font-weight: 400;
-  letter-spacing: -0.045em;
-  line-height: 1;
-  white-space: nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(22px, 6vw, 84px);
 }
 
-/* The name moves over to make room, and then they land in it. */
-.launch .do {
-  max-width: 0;
+.hung {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+/* The nail, and the wire that goes over it. */
+.hung::before,
+.hung::after {
+  position: absolute;
+  left: 50%;
+  content: '';
+}
+
+/* The wire is the top half of a square, standing on its corner. */
+.hung::before {
+  top: -9px;
+  width: 58px;
+  height: 58px;
+  border: solid #8d8375;
+  border-width: 1.5px 0 0 1.5px;
+  transform: translateX(-50%) scaleY(0.4) rotate(45deg);
+  transform-origin: 50% 0;
+}
+
+.hung::after {
+  top: -14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4c443a;
+  transform: translateX(-50%);
+}
+
+.wood {
+  position: relative;
+  display: block;
+  width: clamp(142px, 25vh, 250px);
+  padding: clamp(11px, 1.9vh, 18px);
+  background: #8a5a2e;
+  box-shadow:
+    inset 0 0 0 2px #6e4420,
+    inset 0 0 0 5px #a5713f,
+    0 2px 3px rgb(50 35 20 / 0.35),
+    0 18px 30px -8px rgb(50 35 20 / 0.45);
+}
+
+.mount {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 2px #5b3819;
+}
+
+/* All three of his faces are here. It only takes a moment to change, but he takes it. */
+.mount .photo {
+  position: absolute;
+  inset: 0;
   opacity: 0;
-  transform-origin: top left;
-  transition: max-width 700ms cubic-bezier(0.77, 0, 0.175, 1);
+  transition: opacity 1100ms ease-in-out;
 }
 
-.launch:not([data-step='0'], [data-step='1']) .do {
-  max-width: 1.1em;
+.mount .photo.on {
   opacity: 1;
 }
 
-.launch .todo {
-  margin-top: 0.9em;
-  font-size: clamp(1.7rem, 5vw, 3rem);
-  letter-spacing: -0.02em;
-  line-height: 1;
-  transition: opacity 600ms;
+.hung figcaption {
+  max-width: 240px;
+  min-width: 90px;
+  padding: 5px 16px 6px;
+  background: #c9a85c;
+  box-shadow: 0 1px 2px rgb(50 35 20 / 0.4);
+  color: #2c2210;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
-.launch:not([data-step='0'], [data-step='1']) .todo {
-  color: transparent;
+.hung.second {
+  animation: hang 900ms var(--out) both;
 }
 
-.launch[data-step='1'] .todo span:first-child {
-  color: #c9cbd3;
-  transition: color 900ms;
+@keyframes hang {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) rotate(4deg);
+  }
 }
 
-.launch .lines {
-  min-height: 4.6em;
-  margin-top: 1em;
-  font-size: clamp(1.25rem, 2.6vw, 1.625rem);
-  line-height: 1.5;
+.second .wood {
+  background: #2f2d2b;
+  box-shadow:
+    inset 0 0 0 2px #1c1b19,
+    inset 0 0 0 5px #4a4744,
+    0 2px 3px rgb(50 35 20 / 0.35),
+    0 18px 30px -8px rgb(50 35 20 / 0.45);
+  transition: transform 180ms var(--out);
 }
 
-.launch[data-step='5'] .todo {
-  display: none;
-}
-
-.launch .lines p,
-.launch .after {
-  animation: arrive 900ms both;
-}
-
-.launch .after {
-  max-width: 660px;
-  font-size: 1.1875rem;
-}
-
-.finished-line {
-  font-size: 1.5rem;
-}
-
-.look-back {
-  margin: 34px 0 26px;
-  padding: 10px 20px;
-  border: 1px solid var(--ink);
+.second .mount b {
+  padding: 0 14px;
+  font-size: clamp(1.0625rem, 2.4vh, 1.375rem);
+  font-weight: 400;
+  line-height: 1.25;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (hover: hover) {
-  .look-back:hover {
-    background: var(--ink);
-    color: var(--paper);
+  .second .wood:hover {
+    transform: rotate(-1.5deg);
   }
+}
+
+.said {
+  max-width: 32em;
+  min-height: 3.2em;
+  margin-top: clamp(24px, 5vh, 46px);
+  font-size: clamp(1.25rem, 2.6vw, 1.625rem);
+  line-height: 1.45;
+  text-wrap: balance;
+  animation: arrive 700ms both;
+}
+
+.after {
+  max-width: 660px;
+  font-size: 1.0625rem;
+  animation: arrive 1200ms 1400ms both;
+}
+
+.finished-line {
+  font-size: 1.375rem;
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 22px;
+  margin: 16px 0 24px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
 }
 
 .doors {
@@ -236,7 +205,7 @@
   padding: 12px 24px calc(14px + env(safe-area-inset-bottom));
   background: #0b0b0c;
   color: #fff;
-  font-family: 'Times New Roman', Times, serif;
+  font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.125rem;
 }
 
@@ -292,6 +261,14 @@ html[data-pc-reveal='restyle'] {
     view-transition-name: pc-say;
   }
 
+  .pc #pages {
+    view-transition-name: pc-pages;
+  }
+
+  .pc #team {
+    view-transition-name: pc-team;
+  }
+
   .pc .pic {
     view-transition-name: pc-pic;
   }
@@ -304,24 +281,24 @@ html[data-pc-reveal='restyle'] {
     view-transition-name: pc-nav;
   }
 
-  .pc #guestbook {
-    view-transition-name: pc-guestbook;
+  .pc #photos {
+    view-transition-name: pc-photos;
   }
 
   .pc #blog {
     view-transition-name: pc-blog;
   }
 
-  .pc #work {
-    view-transition-name: pc-work;
+  .pc #sponsors {
+    view-transition-name: pc-sponsors;
   }
 
   .pc #tests {
     view-transition-name: pc-tests;
   }
 
-  .pc #servers {
-    view-transition-name: pc-servers;
+  .pc #shop {
+    view-transition-name: pc-shop;
   }
 
   .pc #feed {

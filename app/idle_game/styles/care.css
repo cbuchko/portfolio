@@ -101,8 +101,13 @@
   font-size: 0.9375rem;
 }
 
-.pc[data-hero='1'] .pic {
-  margin: 0 0 12px;
+.pc[data-hero='1'] .me {
+  margin-bottom: 4px;
+}
+
+.pc[data-hero='1'][data-has~='center'] .me {
+  flex-direction: column;
+  align-items: center;
 }
 
 .pc[data-hero='1'][data-has~='center'] .hero {
@@ -117,15 +122,6 @@
 .pc[data-boxes='1'][data-has~='center'] .mod {
   width: 100%;
   margin: 0 auto;
-}
-
-.pc[data-boxes='1'] .works {
-  padding-left: 34px;
-  list-style: disc;
-}
-
-.pc[data-boxes='1'] .works li {
-  margin-bottom: 8px;
 }
 
 .pc[data-paint='1'][data-has~='pop'] {
@@ -192,12 +188,6 @@
   padding: 0 14px;
 }
 
-/* Every dot was placed with great enthusiasm. */
-.pc[data-paint='2'][data-has~='pattern'] .site {
-  background: radial-gradient(circle, var(--speck) 7px, transparent 7.6px) 0 0 / 38px 38px
-    var(--paper);
-}
-
 .pc[data-hero='2'] .hero {
   align-items: center;
   margin-top: 14px;
@@ -211,7 +201,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 6px 20px;
+}
+
+.masthead .langs {
+  justify-content: center;
 }
 
 .pc[data-hero='2'] .name {
@@ -219,15 +213,29 @@
   font-size: clamp(1.7rem, 4.4vw, 2.7rem);
 }
 
+.pc[data-hero='2'] .masthead {
+  flex-direction: column;
+}
+
+/* The first frame he ever had to himself. */
 .pc[data-hero='2'] .pic {
-  margin: 10px 0 2px;
-  border: 4px solid var(--line);
-  box-sizing: content-box;
+  width: 124px;
+  border: 5px solid #8a5a2e;
+  outline: 4px solid var(--line);
+  outline-offset: 0;
+  margin: 4px;
+}
+
+.pc[data-hero='2'] .me {
+  gap: 18px;
+  width: 100%;
+  max-width: 660px;
+  margin-top: 12px;
+  text-align: left;
 }
 
 .pc[data-hero='2'] .say {
-  min-height: 4.7em;
-  margin-top: 10px;
+  min-height: 7em;
 }
 
 .pc[data-hero='2'] .count .number {
@@ -236,7 +244,7 @@
   font-weight: 700;
 }
 
-.pc[data-hero='2'][data-has~='counter'] .count .number {
+.pc[data-hero='2'][data-button='2'] .count .number {
   display: inline-block;
   margin-left: 6px;
   padding: 1px 12px 2px;
@@ -263,12 +271,6 @@
   font-weight: 700;
 }
 
-.pc[data-hero='2'] .rule {
-  height: 8px;
-  border: 0;
-  background: var(--line);
-}
-
 .pc[data-boxes='2'] .nav {
   border: 4px solid var(--line);
   background: var(--card);
@@ -287,7 +289,7 @@
   border: 4px solid var(--line);
 }
 
-/* A different colour each, because there were several. */
+/* A different colour each, because there were several pots. */
 .pc[data-boxes='2'] .mod header {
   margin: -12px -14px 0;
   padding: 5px 12px 6px;
@@ -299,8 +301,24 @@
   --tab: #ff8f6b;
 }
 
-.pc[data-boxes='2'][data-paint='2'] .mod-guestbook header {
+.pc[data-boxes='2'][data-paint='2'] .mod-blog header {
   --tab: #8fdc8a;
+}
+
+.pc[data-boxes='2'][data-paint='2'] .mod-pages header {
+  --tab: #9fd0ff;
+}
+
+.pc[data-boxes='2'][data-paint='2'] .mod-shop header {
+  --tab: #ffb3d1;
+}
+
+.pc[data-boxes='2'] :is(.shots .photo, .goods, .draft) {
+  border: 3px solid var(--line);
+}
+
+.pc[data-boxes='2'] .takes {
+  color: inherit;
 }
 
 .pc[data-boxes='2'] .mod h2 {
@@ -315,156 +333,6 @@
 
 .pc[data-boxes='2'] .btn.yes {
   background: #8fdc8a;
-}
-
-.pc[data-boxes='2'] .works li {
-  margin-bottom: 7px;
-}
-
-.pc[data-boxes='2'][data-has~='work2'] .works li {
-  padding: 6px 9px;
-  border: 3px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 35%, #fff);
-}
-
-/* ——— things that start here and never leave */
-
-.ticker {
-  --strip: var(--line);
-
-  /* Right out to the sides of the window, however wide the page is. */
-  border-image: linear-gradient(var(--strip) 0 0) fill 0 / 0 / 0 100vw;
-  color: var(--paper);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.ticker > div {
-  display: inline-flex;
-  animation: ticker 40s linear infinite;
-}
-
-.ticker p {
-  flex: none;
-  padding: 5px 0;
-}
-
-.ticker span {
-  margin-right: 64px;
-}
-
-@keyframes ticker {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-.sign {
-  flex: none;
-  padding: 3px 11px 4px;
-  border: 3px solid var(--line);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.pc[data-hero='2'] .sign {
-  transform: rotate(-4deg);
-}
-
-.award {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 7px;
-  font-size: 0.75rem;
-  line-height: 1.2;
-  text-align: left;
-}
-
-.stickers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  max-height: 172px;
-  overflow: hidden;
-  padding: 16px 6px 10px;
-}
-
-.sticker {
-  display: grid;
-  align-content: center;
-  width: 78px;
-  height: 78px;
-  margin: -5px -4px;
-  border-radius: 50%;
-  background: #e23b2e;
-  box-shadow: 0 0 0 3px #fff;
-  color: #fff;
-  font:
-    700 10px/1.1 Arial,
-    Helvetica,
-    sans-serif;
-  text-align: center;
-  rotate: var(--turn);
-  animation: stick 320ms var(--out);
-}
-
-@keyframes stick {
-  from {
-    opacity: 0;
-    scale: 1.9;
-  }
-}
-
-.sticker b {
-  display: block;
-  font-size: 12.5px;
-}
-
-.sticker[data-shape='1'] {
-  width: 96px;
-  height: 46px;
-  border-radius: 99px;
-}
-
-.sticker[data-shape='2'] {
-  width: 74px;
-  height: 66px;
-  border-radius: 5px;
-}
-
-.sticker[data-shape='3'] {
-  width: 92px;
-  height: 54px;
-  border-radius: 14px 14px 14px 0;
-}
-
-.sticker[data-paint='1'] {
-  background: #1f4fe0;
-}
-
-.sticker[data-paint='2'] {
-  background: #12a05c;
-}
-
-.sticker[data-paint='3'] {
-  background: #ffcf26;
-  color: #17171d;
-}
-
-.sticker[data-paint='4'] {
-  background: #17171d;
-}
-
-.sticker[data-paint='5'] {
-  background: #ff8ab4;
-  color: #17171d;
 }
 
 /* ═══════════════════════════════════════ 3 · laid out. There is a grid, and it is obeyed. */
@@ -503,7 +371,7 @@
 }
 
 /* Kept until somebody gives everything enough room not to bump into. */
-.pc:is([data-boxes='3'], [data-boxes='4'])[data-has~='corners'] {
+.pc:is([data-boxes='3'], [data-boxes='4']) {
   --round: 6px;
 }
 
@@ -525,17 +393,6 @@
 }
 
 /* Until the strips have been seen to as well, it goes by whatever colours are going. */
-.pc[data-strips='3'] .ticker {
-  --strip: color-mix(in srgb, var(--band) 86%, #fff);
-
-  color: color-mix(in srgb, var(--band-ink) 76%, var(--band));
-  font-size: 0.8125rem;
-  font-weight: 400;
-}
-
-.pc[data-strips='3'] .ticker p {
-  padding: 8px 0;
-}
 
 .pc[data-hero='3'] .hero {
   display: grid;
@@ -557,32 +414,27 @@
   letter-spacing: -0.02em;
 }
 
-.pc[data-hero='3'] .sign {
-  border: 1px solid rgb(255 255 255 / 0.55);
-  border-radius: calc(var(--round) * 0.5);
-  background: none;
-  color: #fff;
-  font-weight: 400;
-}
-
-.pc:is([data-hero='3'], [data-hero='4']) .award {
+.pc:is([data-hero='3'], [data-hero='4'], [data-hero='5']) .masthead .langs {
+  justify-content: flex-end;
+  max-width: 46%;
+  max-height: 2.9em;
   margin-left: auto;
+  overflow: hidden;
+  color: inherit;
 }
 
 .pc[data-hero='3'] .pic {
-  overflow: hidden;
-  grid-column: span 2;
-  width: auto;
+  width: 142px;
   border-radius: var(--round);
 }
 
 .pc[data-hero='3'] .say {
-  grid-column: span 6;
   font-size: 1.125rem;
 }
 
-.pc[data-hero='3']:not([data-has~='picture']) .say {
+.pc[data-hero='3'] .me {
   grid-column: span 8;
+  gap: 24px;
 }
 
 .pc[data-hero='3'] .act {
@@ -650,10 +502,6 @@
   font-weight: 700;
 }
 
-.pc:is([data-hero='3'], [data-hero='4'], [data-hero='5'], [data-hero='6']) .rule {
-  display: none;
-}
-
 .pc[data-boxes='3'] .mods {
   gap: 24px;
   margin-top: 24px;
@@ -670,47 +518,50 @@
   color: #fff;
 }
 
-.pc:is([data-boxes='3'], [data-boxes='4']) .works li {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 9px;
+/* His photos go right across, one row of them, the way a portfolio would. */
+.pc:not([data-boxes='1'], [data-boxes='2']) .mods .mod-photos {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
-.pc:is([data-boxes='3'][data-has~='work3'], [data-boxes='4'], [data-boxes='5'], [data-boxes='6'])
-  .thumb {
-  display: block;
-  flex: none;
-  width: 54px;
-  height: 38px;
-  border-radius: calc(var(--round) * 0.4);
-  background:
-    linear-gradient(to top right, transparent 49%, #8b8e98 49% 51%, transparent 51%),
-    linear-gradient(to bottom right, transparent 49%, #8b8e98 49% 51%, transparent 51%), #cdd0d8;
-}
-
-.pc:is([data-strips='3'], [data-strips='4'], [data-strips='5'], [data-strips='6']) .stickers {
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  max-height: none;
+.pc:not([data-boxes='1'], [data-boxes='2']) .shots {
+  grid-template-rows: auto;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  grid-auto-rows: 0;
+  row-gap: 0;
   overflow: hidden;
 }
 
-.pc:is([data-strips='3'], [data-strips='4'], [data-strips='5'], [data-strips='6']) .sticker {
-  flex: none;
-  margin-inline: -9px;
+.pc:not([data-boxes='1'], [data-boxes='2']) .shots span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 1px 13px;
-  max-height: 4.5em;
-  overflow: hidden;
-  margin-top: 6px;
-  color: var(--accent);
-  line-height: 1.5;
+/* So does the team, once there is one. */
+.pc:is([data-boxes='4'], [data-boxes='5'], [data-boxes='6']) .mods .mod-team {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+}
+
+.pc:is([data-boxes='4'], [data-boxes='5'], [data-boxes='6']) .staff {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.pc:is([data-boxes='4'], [data-boxes='5'], [data-boxes='6']) .staff li {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  grid-template-columns: 62px 1fr;
+  column-gap: 10px;
+}
+
+.pc:is([data-boxes='4'], [data-boxes='5'], [data-boxes='6']) .staff li > * {
+  grid-column: 2;
+}
+
+.pc:is([data-boxes='4'], [data-boxes='5'], [data-boxes='6']) .staff li > :first-child {
+  grid-row: 1 / -1;
+  grid-column: 1;
 }
 
 /* ═══════════════════════════════════════ 4 · packed. Every gap has been found and filled. */
@@ -819,39 +670,9 @@
   color: #111;
 }
 
-.pc[data-strips='4'] .ticker {
-  --strip: var(--accent);
-
-  color: var(--accent-ink);
-  font-size: 0.8125rem;
-}
-
-.pc[data-strips='4'] .ticker > div {
-  animation-duration: 26s;
-}
-
-.pc[data-strips='4'] .ticker p {
-  padding: 4px 0;
-}
-
-.sponsor {
-  margin: 6px 0 0;
-  padding: 6px 14px;
-  background: #17305c;
-  color: #fff;
-  text-align: center;
-}
-
-.sponsor b {
-  margin-right: 8px;
-  color: #ffd23e;
-  font-family: Georgia, serif;
-  font-size: 1.25rem;
-}
-
 .pc[data-hero='4'] .hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(270px, auto);
+  grid-template-columns: minmax(0, 1fr) minmax(290px, auto);
   align-items: center;
   gap: 6px 14px;
   margin-top: 6px;
@@ -875,19 +696,14 @@
   font-weight: 700;
 }
 
-.pc[data-hero='4'] .sign {
-  border: 0;
-  background: var(--accent);
-  color: #fff;
-}
-
-.pc[data-hero='4'] .award .pc-sprite {
-  filter: brightness(0.15);
-}
-
 .pc[data-hero='4'] .say {
-  min-height: 5.6em;
+  min-height: 7em;
   font-size: 1rem;
+}
+
+.pc[data-hero='4'] .pic {
+  width: 118px;
+  border: 1px solid var(--line);
 }
 
 .pc[data-hero='4'] .act {
@@ -1007,10 +823,6 @@
   font-size: 1.0625rem;
 }
 
-.pc[data-boxes='4'] .mod-tag {
-  color: inherit;
-}
-
 .pc[data-boxes='4'] .btn {
   font-weight: 700;
 }
@@ -1018,37 +830,6 @@
 .pc[data-boxes='4'] .btn.yes {
   background: var(--solid);
   color: #fff;
-}
-
-.pc[data-boxes='4'][data-has~='work4'] .works li {
-  background: repeating-linear-gradient(-24deg, transparent 0 26px, rgb(0 0 0 / 0.07) 26px 40px);
-}
-
-.video {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 14px;
-  min-height: 170px;
-  border-radius: var(--round);
-  background: #101014;
-  color: #ddd;
-  font-size: 0.875rem;
-}
-
-.video i {
-  width: 46px;
-  height: 46px;
-  border: 5px solid #444;
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: turn 900ms linear infinite;
-}
-
-@keyframes turn {
-  to {
-    transform: rotate(1turn);
-  }
 }
 
 .newsletter {
@@ -1074,50 +855,6 @@
   background: var(--accent);
   color: var(--accent-ink);
   text-align: center;
-}
-
-.backlinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  max-height: 4.2em;
-  overflow: hidden;
-  margin-top: 8px;
-  color: var(--soft);
-  font-size: 0.8125rem;
-}
-
-.backlinks span {
-  text-decoration: underline;
-}
-
-.consent {
-  position: sticky;
-  z-index: 30;
-  bottom: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: 10px calc(var(--edge) * -1) 0;
-  padding: 10px 16px;
-  background: #22232b;
-  color: #fff;
-}
-
-.consent p {
-  flex: 1 1 180px;
-}
-
-.pc .consent .btn {
-  border-color: #6d6f7c;
-  background: none;
-  color: #fff;
-}
-
-.pc .consent .yes {
-  border-color: #1f8a49;
-  background: #1f8a49;
 }
 
 /* ═══════════════════════════════════════ 5 · polished. Somebody who knows how has been in. */
@@ -1165,40 +902,11 @@
   animation: arrive 600ms;
 }
 
-.pc:is([data-strips='5'], [data-strips='6']) .ticker > div {
-  animation-duration: 60s;
-}
-
-.pc[data-strips='5'] .ticker {
-  border-image: none;
-  border-bottom: 1px solid var(--line);
-  color: var(--soft);
-  font-size: 0.875rem;
-  font-weight: 400;
-}
-
-.pc:is([data-strips='5'], [data-strips='6']) .sponsor {
-  align-self: flex-start;
-  padding: 8px 0 0;
-  background: none;
-  color: var(--soft);
-  font-size: 0.875rem;
-}
-
-.pc:is([data-strips='5'], [data-strips='6']) .sponsor b {
-  color: inherit;
-  font-size: 1.0625rem;
-}
-
-.pc:is([data-hero='5'], [data-hero='6']) .pic {
-  display: none;
-}
-
 /* The same three columns as everything under it. */
 .pc[data-hero='5'] .hero {
   display: grid;
   grid-template:
-    'mast mast mast' 'count count count' 'say say go' 'rate rate go' 'mission mission share' /
+    'mast mast mast' 'count count count' 'me me go' 'rate rate go' 'mission mission share' /
     minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: 0 32px;
@@ -1218,22 +926,6 @@
 .pc[data-hero='5'] .name {
   font-size: 1.5rem;
   letter-spacing: -0.03em;
-}
-
-.pc[data-hero='5'] .sign {
-  border: 0;
-  background: none;
-  color: var(--soft);
-  font-weight: 400;
-}
-
-.pc:is([data-hero='5'], [data-hero='6']) .award {
-  margin-left: auto;
-  font-size: 0.8125rem;
-}
-
-.pc:is([data-hero='5'], [data-hero='6']) .award .pc-sprite {
-  filter: brightness(0);
 }
 
 .pc[data-hero='5'] .count {
@@ -1264,12 +956,20 @@
 }
 
 .pc[data-hero='5'] .say {
-  grid-area: say;
-  min-height: 5.4em;
-  margin-top: 20px;
+  min-height: 6.6em;
   font-size: clamp(1.125rem, 1.8vw, 1.5rem);
   line-height: 1.3;
   text-wrap: pretty;
+}
+
+.pc:is([data-hero='5'], [data-hero='6']) .me {
+  grid-area: me;
+  gap: 22px;
+  margin-top: 20px;
+}
+
+.pc[data-hero='5'] .pic {
+  width: clamp(112px, 13vw, 176px);
 }
 
 .pc[data-hero='5'] .rate {
@@ -1396,50 +1096,7 @@
   color: #fff;
 }
 
-.pc:is([data-boxes='5'], [data-boxes='6']) .works li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.pc:is([data-boxes='5'], [data-boxes='6']) .works b {
-  font-weight: 600;
-}
-
-.pc:is([data-boxes='5'], [data-boxes='6']) .works {
-  max-height: 232px;
-  overflow: hidden;
-}
-
 /* Somebody had the stickers reprinted to match. */
-.pc[data-strips='5'] .stickers {
-  filter: grayscale(1) contrast(1.35);
-}
-
-.pc[data-strips='5'] .tags {
-  justify-content: flex-start;
-  color: var(--ink);
-}
-
-.team span {
-  display: inline-block;
-  width: 34px;
-  height: 34px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  margin: 0 -1px -1px 0;
-  animation: pop-up 240ms var(--out);
-}
-
-.team .pc-sprite {
-  filter: hue-rotate(var(--turn));
-}
-
-.team p {
-  margin-top: 8px;
-  color: var(--soft);
-}
 
 .praise .stars {
   letter-spacing: 2px;
@@ -1457,47 +1114,6 @@
 .praise cite {
   color: var(--soft);
   font-style: normal;
-}
-
-.chat {
-  position: sticky;
-  z-index: 29;
-  bottom: 14px;
-  display: flex;
-  align-items: flex-end;
-  align-self: flex-start;
-  flex-direction: row-reverse;
-  margin-top: 10px;
-}
-
-.chat button {
-  display: grid;
-  place-items: center;
-  flex: none;
-  order: 1;
-  width: 54px;
-  height: 54px;
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.chat p {
-  max-width: 270px;
-  padding: 10px 14px;
-  border: 1px solid var(--ink);
-  background: #fff;
-  color: #0c0c0d;
-}
-
-.pc:is([data-strips='5'], [data-strips='6']) .consent {
-  bottom: 0;
-  margin: 14px 0 0;
-  background: var(--ink);
-}
-
-.pc[data-strips='5'] .consent .yes {
-  border-color: var(--accent);
-  background: var(--accent);
 }
 
 /* ═══════════════════════════════════════ 6 · alive. Nobody can remember how it works. */
@@ -1559,7 +1175,7 @@
   padding: 0;
 }
 
-.pc[data-boxes='6'] .page > :not(.nav, .consent, .chat) {
+.pc[data-boxes='6'] .page > :not(.nav) {
   position: relative;
 }
 
@@ -1568,22 +1184,11 @@
   color: var(--black);
 }
 
-.pc[data-strips='6'] .ticker {
-  --strip: var(--ink);
-
-  color: var(--paper);
-  font-size: 0.875rem;
-}
-
-.pc[data-strips='6'] .sponsor {
-  padding-left: 24px;
-}
-
 .pc[data-hero='6'] .hero {
   display: grid;
   grid-template:
-    'name count count' auto 'name say go' auto 'name rate go' auto 'sign mission share' auto /
-    clamp(120px, 17vw, 270px) minmax(0, 1fr) minmax(230px, 36%);
+    'name count count' auto 'me me go' auto 'rate rate go' auto 'mission mission share' auto /
+    auto minmax(0, 1fr) minmax(230px, 36%);
   align-items: start;
   gap: 0 24px;
   padding-block: 16px 18px;
@@ -1600,23 +1205,29 @@
 .pc[data-hero='6'] .name {
   grid-area: name;
   align-self: center;
-  font-size: clamp(130px, 19vw, 300px);
+  padding-bottom: 0.08em;
+  font-size: clamp(90px, 12vw, 190px);
   letter-spacing: -0.06em;
   line-height: 0.8;
+  white-space: nowrap;
 }
 
-.pc[data-hero='6'] .sign {
-  grid-area: sign;
-  justify-self: start;
-  margin-top: 10px;
-  border: 0;
-  background: var(--ink);
-  color: var(--paper);
+.pc[data-hero='6'] .pic {
+  width: clamp(120px, 14vw, 200px);
 }
 
-.pc[data-hero='6'] .award {
-  grid-area: count;
-  justify-self: end;
+.pc[data-hero='6'] .langs {
+  grid-area: mission;
+  justify-content: flex-start;
+  align-self: end;
+  max-height: 1.5em;
+  margin-top: 12px;
+  overflow: hidden;
+  color: inherit;
+}
+
+.pc[data-hero='6'][data-has~='mission'] .langs {
+  display: none;
 }
 
 .pc[data-hero='6'] .count {
@@ -1636,9 +1247,7 @@
 }
 
 .pc[data-hero='6'] .say {
-  grid-area: say;
-  min-height: 6.5em;
-  margin-top: 16px;
+  min-height: 6.6em;
   font-size: clamp(1.125rem, 1.6vw, 1.375rem);
   font-weight: 500;
   line-height: 1.3;
@@ -1762,23 +1371,19 @@
   --fill: color-mix(in srgb, var(--ink) 16%, transparent);
 }
 
-.pc[data-boxes='6'] .mods > :is([data-alert], .video) {
-  --paper: var(--black);
-  --ink: var(--tone);
+.pc[data-boxes='6'] .mods > .video {
+  padding: 0;
 }
 
-.pc[data-boxes='6'] .mod header {
-  display: block;
+.pc[data-boxes='6'] .mods > [data-alert] {
+  --paper: var(--black);
+  --ink: var(--tone);
 }
 
 .pc[data-boxes='6'] .mod h2 {
   font-size: 2.375rem;
   letter-spacing: -0.045em;
   line-height: 1.05;
-}
-
-.pc[data-boxes='6'] .mod-tag {
-  display: block;
 }
 
 .pc[data-boxes='6'] .mod .btn.yes {
@@ -1805,17 +1410,30 @@
   padding: 26px 24px 0;
 }
 
-.pc[data-strips='6'] .tags {
-  color: var(--ink);
-  font-weight: 600;
-}
-
 .weight {
+  position: relative;
   display: grid;
   gap: 2px;
+  overflow: hidden;
   margin-top: 18px;
   padding: 10px 14px;
+  min-height: 300px;
+  align-content: end;
   border: 3px solid var(--line);
+  color: #fff;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.8);
+}
+
+/* So big that all there's room for is some of the smile. */
+.weight .photo {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-position: 50% 45%;
+}
+
+.weight :is(b, span) {
+  position: relative;
 }
 
 .weight b {
@@ -1836,20 +1454,17 @@
 /* ═══════════════════════════════════════ all of it, on a phone */
 
 @media (max-width: 1080px) {
-  .ticker {
-    overflow-x: clip;
-  }
-
   .pc[data-hero='4'] .hero {
     grid-template-columns: minmax(0, 1fr) minmax(250px, auto);
   }
 
   .pc:is([data-hero='3'], [data-hero='4']) .pic {
-    display: none;
+    width: 96px;
   }
 
-  .pc[data-hero='3'] .say {
-    grid-column: span 7 !important;
+  .pc[data-hero='3'] .me {
+    grid-column: span 7;
+    gap: 14px;
   }
 
   .pc[data-hero='3'] .act {
@@ -1894,12 +1509,12 @@
   }
 
   .pc[data-hero='5'] .hero {
-    grid-template: 'mast' 'count' 'rate' 'go' 'say' 'mission' / minmax(0, 1fr);
+    grid-template: 'mast' 'count' 'rate' 'go' 'me' 'mission' / minmax(0, 1fr);
     padding: 12px 0;
   }
 
   .pc[data-hero='6'] .hero {
-    grid-template: 'name count' auto 'name rate' 1fr 'go go' auto 'say say' auto 'mission mission' auto / 27vw minmax(
+    grid-template: 'name count' auto 'name rate' 1fr 'go go' auto 'me me' auto 'mission mission' auto / auto minmax(
         0,
         1fr
       );
@@ -1908,7 +1523,7 @@
   }
 
   .pc[data-hero='6'] .name {
-    font-size: 34vw;
+    font-size: 24vw;
   }
 
   .pc[data-hero='6'] .count .label {
@@ -1925,12 +1540,21 @@
     font-size: 2.5rem !important;
   }
 
-  .pc[data-hero='6'] .sign {
-    display: none;
-  }
-
   .pc[data-hero='2'] .say {
     min-height: 6em;
+  }
+
+  .pc:not([data-hero='1']) .pic {
+    width: 88px;
+  }
+
+  .pc:not([data-hero='1']) .me {
+    gap: 14px;
+  }
+
+  .pc .search,
+  .pc .masthead .langs {
+    display: none;
   }
 
   .nav {
@@ -1948,9 +1572,7 @@
     padding-bottom: 40px !important;
   }
 
-  .pc .award,
-  .pc .share,
-  .pc .sponsor {
+  .pc .share {
     display: none;
   }
 }

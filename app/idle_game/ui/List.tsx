@@ -7,6 +7,19 @@ import { sound } from '../fx/sound'
 import { Counter, Refresh } from './Site'
 import { useGame, useGameEvent, useRunner } from './runner'
 
+/** What buying it would do this minute, so that it can be weighed against the others. */
+const useGain = (id: string) =>
+  useGame((game) => {
+    const todo = TODO[id]
+    // It says so itself.
+    if (todo.does.startsWith('+')) return ''
+    const { perSecond, perClick, takes } = game.gain(todo)
+    if (perSecond > 0) return `+${short(perSecond)} a second`
+    if (id === 'shop' || todo.pays?.shop) return `+${money(takes)} a second`
+    if (perClick > 0.5) return `+${short(perClick)} a click`
+    return ''
+  })
+
 /** How long something stays on the list once it is done, to be crossed off. */
 const LEAVING = 900
 
@@ -20,6 +33,7 @@ const Task = ({ id, leaving, order }: { id: string; leaving?: boolean; order: nu
         Math.min(1, (todo.cash ? game.state.money : game.state.visits) / game.cost(todo)) * 100
       ) / 100
   )
+  const gain = useGain(id)
   const left = useGame((game) =>
     todo.cash || game.canAfford(todo) || !game.rates.perSecond
       ? ''
@@ -30,6 +44,7 @@ const Task = ({ id, leaving, order }: { id: string; leaving?: boolean; order: nu
       className="task"
       data-ready={(paid >= 1 && !leaving) || undefined}
       data-leaving={leaving || undefined}
+      data-job={todo.job || undefined}
       style={{ order } as CSSProperties}
     >
       <button
@@ -45,7 +60,10 @@ const Task = ({ id, leaving, order }: { id: string; leaving?: boolean; order: nu
         <i className="tick" aria-hidden />
         <span className="what">
           <b>{todo.title}</b>
-          <small>{todo.does}</small>
+          <small>
+            {todo.does}
+            {gain && <em className="gain"> {gain}</em>}
+          </small>
         </span>
         <span className="cost" data-cash={todo.cash || undefined}>
           {todo.cash ? money(cost) : short(cost)}
@@ -68,7 +86,8 @@ const Again = ({ id }: { id: string }) => {
       ) / 100
   )
   const mark = todo.limit ? undefined : nextMilestone(owned)
-  const last = [0, 10, 25, 50, 75, 100, 125, 150][milestones(owned)]
+  const last = [0, 10, 25, 50, 75, 100, 125, 150, 175, 200][milestones(owned)]
+  const gain = useGain(id)
   const held = useRef({ wait: 0, repeat: 0, did: false })
   const stop = () => {
     clearTimeout(held.current.wait)
@@ -100,7 +119,7 @@ const Again = ({ id }: { id: string }) => {
         <i className="owned">{owned}</i>
         <span className="what">
           <b>{todo.title}</b>
-          <small>{mark && owned ? `Doubles at ${mark}` : todo.does}</small>
+          <small>{owned && gain ? gain : todo.does}</small>
           {mark && owned > 0 && (
             <i
               className="mark"
@@ -110,6 +129,7 @@ const Again = ({ id }: { id: string }) => {
         </span>
         <span className="cost" data-cash={todo.cash || undefined}>
           {todo.cash ? money(cost) : short(cost)}
+          {mark && owned > 0 && <small>doubles at {mark}</small>}
         </span>
       </button>
     </li>
@@ -167,6 +187,60 @@ const Paint = ({ id, order }: { id: string; order: number }) => {
   )
 }
 
+/** It's been on the list from the start, and he always has a reason. */
+const NOT_YET = ['later', 'not today', 'in a bit', 'soon', 'next', 'nearly', 'later on']
+const MyName = () => {
+  const { act } = useRunner()
+  const excuses = useGame((game) => game.state.excuses)
+  return (
+    <li className="task my-name" style={{ order: 99 }}>
+      <button onClick={() => act((game) => game.excuse())}>
+        <i className="tick" aria-hidden />
+        <span className="what">
+          <b>Add my name</b>
+        </span>
+        <span className="cost">{NOT_YET[excuses % NOT_YET.length]}</span>
+      </button>
+    </li>
+  )
+}
+
+/** The last thing on the list, and the only one that needs somebody else to do it. */
+const NameHim = () => {
+  const { change } = useRunner()
+  const [name, setName] = useState('')
+  const given = name.trim()
+  return (
+    <form
+      className="name-him"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!given) return
+        change('finish', (game) => {
+          game.christen(given)
+          game.goodbye()
+        })
+      }}
+    >
+      <label>
+        <b>Add my name</b>
+        <small>Anything you like. I’ll be happy with it.</small>
+        <input
+          value={name}
+          maxLength={24}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Man, Smiling"
+          onChange={({ target }) => setName(target.value)}
+        />
+      </label>
+      <button className="btn yes" disabled={!given}>
+        That’s me
+      </button>
+    </form>
+  )
+}
+
 const Goodbye = () => {
   const { act, change } = useRunner()
   const step = useGame((game) => game.nextGoodbye())
@@ -180,16 +254,18 @@ const Goodbye = () => {
   }, [step])
   if (!step) return null
   const waiting = ready !== step.title
+  if (!step.before)
+    return (
+      <li className="task big goodbye" key={step.title} data-ready>
+        <NameHim />
+      </li>
+    )
   return (
     <li className="task big goodbye" key={step.title} data-ready={!waiting || undefined}>
       <button
         disabled={waiting}
         onClick={() =>
-          out
-            ? change('release', (game) => game.goodbye())
-            : step.before
-              ? act((game) => game.goodbye())
-              : change('finish', (game) => game.goodbye())
+          out ? change('release', (game) => game.goodbye()) : act((game) => game.goodbye())
         }
       >
         <i className="tick" aria-hidden />
@@ -265,7 +341,7 @@ export const Switches = () => {
   )
 }
 
-/** Lorem's list. A panel beside the site, or on a phone, a sheet under it. */
+/** His list. A panel beside the site, or on a phone, a sheet under it. */
 export const List = () => {
   const { act } = useRunner()
   const once = useGame((game) =>
@@ -294,6 +370,7 @@ export const List = () => {
     game.shows('ads') && game.state.era < 8 ? money(game.state.money) : ''
   )
   const big = useGame((game) => !!game.nextGoodbye())
+  const named = useGame((game) => game.has('picture'))
   const [leaving, setLeaving] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   useGameEvent((event) => {
@@ -348,7 +425,7 @@ export const List = () => {
             )
           )}
           {era < 7 && !tasks.length && <li className="nothing">Nothing. That’s everything.</li>}
-          {era === 8 && !big && <li className="nothing">Nothing left to add.</li>}
+          {named && !big && <MyName />}
         </ul>
         {again && era < 8 && (
           <>

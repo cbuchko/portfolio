@@ -3,28 +3,28 @@ export type Look = { name: string; does: string }
 /** Three sets of colours for each time it is painted, and what each is good for. */
 export const LOOKS: Record<number, [Look, Look, Look]> = {
   2: [
-    { name: 'Sunshine', does: 'Badges bring twice as much' },
+    { name: 'Sunshine', does: 'Photos bring in twice as much' },
     { name: 'Bubblegum', does: 'Clicks ×3' },
-    { name: 'Swimming pool', does: 'The guestbook pays three times as much' },
+    { name: 'Swimming pool', does: 'Blog posts pay double' },
   ],
   3: [
-    { name: 'Sensible blue', does: 'Keywords bring twice as much' },
-    { name: 'Garden', does: 'Posts work 50% better' },
+    { name: 'Sensible blue', does: 'Pages bring in twice as much' },
+    { name: 'Garden', does: 'The shop takes twice as much' },
     { name: 'Marmalade', does: 'Clicks ×3' },
   ],
   4: [
-    { name: 'Loud', does: 'Ads pay twice as much' },
-    { name: 'Peach', does: 'Winning buttons last twice as long' },
-    { name: 'Louder', does: 'Backlinks bring twice as much' },
+    { name: 'Loud', does: 'Pop-ups pay double' },
+    { name: 'Peach', does: 'Sponsors offer half as much again' },
+    { name: 'Louder', does: 'Languages bring in twice as much' },
   ],
   5: [
-    { name: 'Cobalt', does: 'Interns bring twice as much' },
-    { name: 'Tomato', does: 'Trends last longer' },
-    { name: 'Moss', does: 'Servers fill up slower' },
+    { name: 'Cobalt', does: 'The team brings in twice as much' },
+    { name: 'Tomato', does: 'The Feed pays double' },
+    { name: 'Moss', does: 'Answering questions pays double' },
   ],
   6: [
-    { name: 'Parrot', does: 'Libraries bring twice as much' },
-    { name: 'Tree frog', does: 'Passing the human check lasts twice as long' },
-    { name: 'Octopus', does: 'Crowds stay twice as long' },
+    { name: 'Parrot', does: 'Enormous photos bring in twice as much' },
+    { name: 'Tree frog', does: 'Lucky mistakes last twice as long' },
+    { name: 'Octopus', does: 'Everything you do by hand pays half as much again' },
   ],
 }

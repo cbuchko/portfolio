@@ -1,4 +1,5 @@
-import { STICKERS, WEBSITES } from '../game/words'
+import { WEBSITES } from '../game/words'
+import { drawPhoto } from './photos'
 
 const VERTEX = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`
 
@@ -7,7 +8,7 @@ precision highp float;
 uniform vec2 size;
 uniform float time, turn, air, night, ring, hole, bump;
 uniform vec3 tint;
-uniform sampler2D page, stickers;
+uniform sampler2D page, photos;
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
@@ -95,9 +96,9 @@ void main(){
       float across = (rr - 1.32) / .4;
       float rows = 3.;
       float row = floor(across * rows);
-      vec4 sticker = texture2D(stickers, vec2(fract(along * 1.5 + row * .37), fract(across * rows)));
-      ringColour = sticker.rgb * (.5 + .5 * smoothstep(-.6, .5, dot(normalize(e), sun.xy)));
-      ringSolid = sticker.a * ring * smoothstep(1.32, 1.34, rr) * smoothstep(1.72, 1.7, rr);
+      vec4 shot = texture2D(photos, vec2(fract(along * 1.5 + row * .37), fract(across * rows)));
+      ringColour = shot.rgb * (.5 + .5 * smoothstep(-.6, .5, dot(normalize(e), sun.xy)));
+      ringSolid = shot.a * ring * smoothstep(1.32, 1.34, rr) * smoothstep(1.72, 1.7, rr);
       front = e.y < 0.;
     }
   }
@@ -162,16 +163,15 @@ const drawPage = (cities: number, { ground, dark: night, boxes }: Paints) => {
     if (random() < 0.6) {
       const wide = w * 0.4
       const tall = Math.min(h * 0.4, 60)
-      pen.fillStyle = dark ? '#3a3b48' : 'rgba(0,0,0,.16)'
-      pen.fillRect(x + 8, line, wide, tall)
-      pen.strokeStyle = dark ? '#5b5d6e' : 'rgba(0,0,0,.3)'
-      pen.lineWidth = 2
+      // It's his website, so it's him.
+      pen.save()
       pen.beginPath()
-      pen.moveTo(x + 8, line)
-      pen.lineTo(x + 8 + wide, line + tall)
-      pen.moveTo(x + 8 + wide, line)
-      pen.lineTo(x + 8, line + tall)
-      pen.stroke()
+      pen.rect(x + 8, line, wide, tall)
+      pen.clip()
+      pen.translate(x + 8, line - wide * 0.12)
+      pen.scale(wide / 100, wide / 100)
+      drawPhoto(pen, `shot/${Math.floor(random() * 16)}`)
+      pen.restore()
       line += tall + 9
     }
     pen.fillStyle = dark ? '#9a9490' : 'rgba(0,0,0,.62)'
@@ -217,32 +217,23 @@ const drawPage = (cities: number, { ground, dark: night, boxes }: Paints) => {
   return canvas
 }
 
-const drawStickers = () => {
+/** Every photo he ever did, side by side. */
+const drawPhotos = () => {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = 64
   const pen = canvas.getContext('2d')!
-  const paints = [
-    '#1f4fe0',
-    '#e23b2e',
-    '#12a05c',
-    '#ffcf26',
-    '#ff8ab4',
-    '#17171d',
-    '#0a7f8f',
-    '#e85d04',
-  ]
-  pen.textAlign = 'center'
-  pen.font = '700 19px Arial, sans-serif'
-  for (let at = 0; at < 8; at++) {
-    const [top, bottom] = STICKERS[at % STICKERS.length].split('|')
-    pen.fillStyle = paints[at]
+  pen.fillStyle = '#fff'
+  pen.fillRect(0, 0, 1024, 64)
+  for (let at = 0; at < 16; at++) {
+    pen.save()
     pen.beginPath()
-    pen.roundRect(at * 128 + 5, 6, 118, 52, at % 2 ? 26 : 9)
-    pen.fill()
-    pen.fillStyle = at === 3 ? '#111' : '#fff'
-    pen.fillText(top, at * 128 + 64, 29, 108)
-    pen.fillText(bottom, at * 128 + 64, 50, 108)
+    pen.rect(at * 64 + 4, 4, 56, 56)
+    pen.clip()
+    pen.translate(at * 64 + 4, 0)
+    pen.scale(0.56, 0.56)
+    drawPhoto(pen, `shot/${at}`)
+    pen.restore()
   }
   return canvas
 }
@@ -282,19 +273,9 @@ export const makePlanet = (canvas: HTMLCanvasElement, paints: Paints) => {
   gl.enableVertexAttribArray(place)
   gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0)
   const spots = Object.fromEntries(
-    [
-      'size',
-      'time',
-      'turn',
-      'air',
-      'night',
-      'ring',
-      'hole',
-      'bump',
-      'tint',
-      'page',
-      'stickers',
-    ].map((name) => [name, gl.getUniformLocation(program, name)])
+    ['size', 'time', 'turn', 'air', 'night', 'ring', 'hole', 'bump', 'tint', 'page', 'photos'].map(
+      (name) => [name, gl.getUniformLocation(program, name)]
+    )
   )
   const picture = (unit: number, source: HTMLCanvasElement, across: number) => {
     gl.activeTexture(gl.TEXTURE0 + unit)
@@ -308,9 +289,9 @@ export const makePlanet = (canvas: HTMLCanvasElement, paints: Paints) => {
   }
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
   picture(0, drawPage(0, paints), gl.REPEAT)
-  picture(1, drawStickers(), gl.REPEAT)
+  picture(1, drawPhotos(), gl.REPEAT)
   gl.uniform1i(spots.page, 0)
-  gl.uniform1i(spots.stickers, 1)
+  gl.uniform1i(spots.photos, 1)
 
   let quality = 1
   let slow = 0

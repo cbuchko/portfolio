@@ -7,7 +7,15 @@ import { Stage } from '../fx/stage'
 import { broken } from './Roamers'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
 
+const MONEY = ['#2fbf5f', '#d8f5c8', '#1c7a3a']
 const BITS = ['#ffd23e', '#ff5fa8', '#2f6fed', '#22b573', '#ffffff']
+
+/** Where on the page something comes in, if it isn't the box it's named after. */
+const FROM: Record<string, string> = {
+  button: '.refresh',
+  newsletter: '.newsletter',
+  press: '.press',
+}
 
 /** A box round whatever just changed, the way a design program would show it. */
 const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) => {
@@ -71,7 +79,6 @@ export const Effects = ({
   const side = useRef(1)
   const { game } = useRunner()
   const pointer = useRef({ x: 0, y: 0, at: 0 })
-  const trail = useRef(0)
   // The tune gets another coat whenever the bits that move do.
   const tune = useGame((now) => (now.face() < 7 ? (now.care().strips as Era) : now.face()))
   const musical = useGame((now) => now.has('music') || now.state.era === 9)
@@ -83,20 +90,7 @@ export const Effects = ({
     made.calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const fit = () => made.fit()
     const move = ({ clientX, clientY }: PointerEvent) => {
-      const last = pointer.current
-      const gone = Math.hypot(clientX - last.x, clientY - last.y)
       pointer.current = { x: clientX, y: clientY, at: performance.now() }
-      trail.current += gone
-      if (trail.current > 26 && game.shows('sparkle') && game.face() < 7) {
-        trail.current = 0
-        made.burst(clientX + 6, clientY + 8, 1, BITS, {
-          speed: 40,
-          fall: 160,
-          size: 16,
-          life: 0.7,
-          sprite: 'star',
-        })
-      }
     }
     const wake = () => sound.wake()
     const hidden = () => (document.hidden ? sound.sleep() : sound.wake())
@@ -130,7 +124,7 @@ export const Effects = ({
       made.tethers = []
     }
     // Nobody is counted one by one after a while. There are just more of them.
-    const friends = state.owned.friend ?? 0
+    const looked = state.owned.photo ?? 0
     const most = innerWidth < 860 ? 20 : 54
     const size = game.rates.perSecond
     if (state.era === 8)
@@ -139,9 +133,8 @@ export const Effects = ({
     else
       made.crowd = Math.min(
         most,
-        Math.min(friends, 5) + Math.floor(Math.log10(Math.max(1, size)) * 1.9)
+        Math.min(looked, 5) + Math.floor(Math.log10(Math.max(1, size)) * 1.9)
       )
-    made.clickers = state.era === 8 ? 0 : Math.min(friends, 4 + care.hero)
     made.frame(dt, now)
   })
 
@@ -181,37 +174,41 @@ export const Effects = ({
           side.current * (70 + Math.random() * 60)
         )
         if (event.crit) made.burst(x, y, 16, BITS, { speed: 260 })
-        else if (paint === 2) made.burst(x, y, 2, BITS, { speed: 90, size: 14, sprite: 'star' })
-        else if (paint > 2 && !space)
+        else if (paint > 1 && !space)
           made.burst(x, y, 4, [made.ink, '#ffd23e'], { speed: 140, size: 4, life: 0.5 })
         break
       }
       case 'gain': {
         if (event.money) {
-          const spot = at(`[data-ad="${event.from.slice(3)}"]`)
+          const spot = at(
+            event.from === 'sponsors' ? '.call' : `[data-ad="${event.from.slice(3)}"]`
+          )
           sound.coin()
           if (spot) {
             made.say(spot.x, spot.y, `+${money(event.amount)}`, '#1fa34a', 22)
-            made.burst(spot.x, spot.y, 9, ['#2fbf5f', '#d8f5c8', '#1c7a3a'], {
+            made.burst(spot.x, spot.y, 9, MONEY, {
               speed: 220,
               size: 7,
             })
           }
           break
         }
+        const { from } = event
         const spot =
-          event.from === 'bug'
+          from === 'bug'
             ? null
-            : event.from === 'planet'
+            : from === 'planet'
               ? made.planet
-              : at(event.from === 'button' ? '.refresh' : `.mod-${event.from}`)
+              : from.startsWith('chat-')
+                ? at(`[data-chat="${from.slice(5)}"]`)
+                : at(FROM[from] ?? `.mod-${from}`)
         if (spot && event.amount >= 1)
           made.say(
             spot.x + (Math.random() - 0.5) * 60,
             spot.y,
             `+${short(event.amount)}`,
             made.ink,
-            20
+            26
           )
         break
       }
@@ -242,7 +239,7 @@ export const Effects = ({
         const x = Math.max(box.left + 30, Math.min(box.left + box.width / 2, box.right - 30))
         const y = box.top + Math.min(box.height / 2, 60)
         if (event.feature) {
-          made.say(x, y - 10, 'Feature! ×5', '#f0a800', 30)
+          made.say(x, y - 10, 'Lucky! ×5', '#f0a800', 30)
           made.burst(x, y, 50, ['#ffd23e', '#fff2a8', '#f08a24'], {
             speed: 420,
             size: 8,
@@ -252,15 +249,30 @@ export const Effects = ({
           made.burst(x, y, 14, [made.ink, '#ffffff', '#1a8cff'], { speed: 220, size: 6, life: 0.6 })
         break
       }
+      case 'idea':
+        sound.idea()
+        break
       case 'published': {
-        sound.good()
-        const spot = at('.draft') ?? at('.mod-blog')
+        const spot = at('.mod-blog')
+        if (!event.worked) {
+          sound.wrong()
+          if (spot) made.say(spot.x, spot.y - 20, 'Nobody believed it', '#d8402f', 20)
+          break
+        }
+        if (event.nerve === 2) sound.feature()
+        else sound.good()
         if (spot)
-          made.burst(spot.x, spot.y, 14, ['#ffffff', '#cfd8ea', made.ink], {
-            speed: 240,
-            up: 160,
-            size: 9,
-          })
+          made.burst(
+            spot.x,
+            spot.y,
+            14 + event.nerve * 22,
+            event.nerve ? BITS : ['#ffffff', '#cfd8ea', made.ink],
+            {
+              speed: 240 + event.nerve * 90,
+              up: 140,
+              size: 8,
+            }
+          )
         break
       }
       case 'typed':
@@ -288,33 +300,49 @@ export const Effects = ({
         made.burst(x, y, 24, BITS, { speed: 300, up: 80, size: 7 })
         break
       }
-      case 'restart':
-        sound.restart()
+      case 'ringing':
+        sound.ring()
         break
-      case 'crash': {
-        sound.crash()
-        const spot = at(`[data-server="${event.id}"]`)
-        if (spot)
-          made.burst(spot.x, spot.y, 24, ['#e2382f', '#ff9a8f', '#5b1a16'], { speed: 300, size: 7 })
-        break
-      }
-      case 'spike': {
-        sound.crowd()
-        const spot = at('.mod-servers')
-        if (spot) made.say(spot.x, spot.y - 20, 'Here they come!', made.ink, 24)
+      case 'raised': {
+        sound.raise()
+        const spot = at('.offer')
+        if (spot) made.burst(spot.x, spot.y, 10, MONEY, { speed: 180, size: 6 })
         break
       }
-      case 'scaled':
+      case 'signed': {
         sound.milestone()
+        const spot = at('.call') ?? at('.mod-sponsors')
+        if (spot) made.burst(spot.x, spot.y, 30, MONEY, { speed: 320, up: 80, size: 7 })
+        break
+      }
+      case 'hungup': {
+        sound.hangUp()
+        const spot = at('.call')
+        if (spot) made.say(spot.x, spot.y, 'They hung up', '#d8402f', 24)
+        break
+      }
+      case 'trending':
         break
       case 'posted': {
-        const spot = at('.trend')
-        if (event.hit) sound.good()
+        const spot = at('.choices')
+        if (event.hit) sound.streak(event.streak)
         else sound.wrong()
-        if (spot && event.hit) made.burst(spot.x, spot.y, 14, BITS, { speed: 240, up: 80, size: 6 })
+        if (spot && event.hit)
+          made.burst(spot.x, spot.y, 8 + event.streak * 3, BITS, { speed: 240, up: 80, size: 6 })
         break
       }
-      case 'missed':
+      case 'viral': {
+        sound.feature()
+        made.burst(innerWidth / 2, innerHeight / 3, 120, BITS, { speed: 700, life: 1.6, size: 9 })
+        made.say(innerWidth / 2, innerHeight / 3, 'Viral!', made.ink, 54)
+        break
+      }
+      case 'asked':
+        sound.asked()
+        break
+      case 'answered':
+        if (event.right) sound.good()
+        else sound.wrong()
         break
       case 'popup':
         sound.popup()

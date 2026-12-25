@@ -62,7 +62,7 @@
   pointer-events: none;
 }
 
-.space-top .lorem {
+.space-top .words {
   font-size: 1rem;
   line-height: 1.45;
   text-shadow:
@@ -256,8 +256,7 @@
   pointer-events: auto;
 }
 
-.space-mods .mod-tag,
-.space-mods .mod-hint {
+.space-mods :is(.mod-hint, .helper) {
   display: none;
 }
 
@@ -278,16 +277,45 @@
   animation-delay: calc(var(--at) * -26s);
 }
 
-.satellites i {
-  position: absolute;
-  top: -13px;
-  left: calc(50% - 13px);
-  width: 26px;
-  height: 26px;
-  border: 5px dotted #6fb4ff;
-  border-radius: 50%;
-  background: #fff;
-  animation: orbit 1.2s linear infinite;
+.satellites .logo {
+  top: -22px;
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  /* Squashed with the orbit, so it's stretched back again. */
+  animation:
+    orbit-back 26s linear infinite,
+    behind 26s linear infinite;
+  animation-delay: inherit;
+}
+
+/* For as long as the planet is in the way. */
+@keyframes behind {
+  0%,
+  12% {
+    opacity: 0;
+  }
+
+  14%,
+  86% {
+    opacity: 1;
+  }
+
+  88%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes orbit-back {
+  from {
+    transform: rotate(0deg) scaleY(2.6);
+  }
+
+  to {
+    transform: rotate(-360deg) scaleY(2.6);
+  }
 }
 
 @keyframes orbit {
@@ -322,7 +350,7 @@
   max-width: min(560px, 70%);
 }
 
-.space[data-hole] .space-top .lorem {
+.space[data-hole] .space-top .words {
   font-size: 1.25rem;
 }
 
@@ -333,12 +361,12 @@
     max-width: none !important;
   }
 
-  .space-top .lorem {
+  .space-top .words {
     font-size: 0.9375rem;
     line-height: 1.35;
   }
 
-  .space[data-hole] .space-top .lorem {
+  .space[data-hole] .space-top .words {
     font-size: 1.0625rem;
   }
 
@@ -356,25 +384,29 @@
   }
 
   .pc[data-era] .space-mods .mod {
-    width: calc(50% - 3px);
+    width: 100%;
     padding: 6px 8px;
   }
 
-  .pc[data-era] .space-mods :is(.tally, header, .trend small, .trend > span) {
+  .pc[data-era] .space-mods :is(header, .trend > span, .streak small) {
     display: none;
   }
 
+  /* What they want beside the photos, so that the planet can be seen over the top of it. */
   .space-mods .mod-body {
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    gap: 6px;
     margin: 0;
   }
 
-  .space-mods .topics {
-    gap: 3px;
-    margin-top: 4px;
+  .space-mods .mod-body > * {
+    margin: 0;
   }
 
-  .space-mods .topic {
-    padding: 2px 0 0;
+  .space-mods .mod-body > :not(.trend, .choices) {
+    grid-column: 1 / -1;
+    min-height: 0;
   }
 
   .space-mods .trend {
@@ -386,25 +418,6 @@
     overflow: hidden;
     font-size: 1rem;
     text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .space-mods .server {
-    padding: 2px 5px;
-    font-size: 0.75rem;
-  }
-
-  .space-mods .scale {
-    padding: 4px;
-    font-size: 0.8125rem;
-  }
-
-  .space-mods :is(.posted, .hype) {
-    display: none;
-  }
-
-  .space-mods .server {
-    height: 50px !important;
   }
 }
 

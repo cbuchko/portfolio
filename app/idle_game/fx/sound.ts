@@ -357,23 +357,37 @@ class Sound {
     if (this.ready()) this.run([7, 9, 12, 14], 0.09, 0.12, 'sine', 0.26)
   }
 
-  restart() {
+  /** A phone, somewhere. */
+  ring() {
     if (!this.ready()) return
-    this.note(300, 0.16, 'sine', 0.2, { slide: 90 })
-    this.note(180, 0.3, 'sine', 0.2, { slide: 520, at: this.audio!.currentTime + 0.9 })
+    const now = this.audio!.currentTime
+    for (const ring of [0, 0.42])
+      for (let at = 0; at < 5; at++)
+        this.note(at % 2 ? 1180 : 940, 0.05, 'triangle', 0.16, {
+          at: now + ring + at * 0.055 + 0.001,
+        })
   }
 
-  crash() {
-    if (!this.ready()) return
-    this.noise(0.4, 1500, 0.6, { slide: 200 })
-    this.note(240, 0.7, 'sawtooth', 0.14, { slide: 40 })
+  raise() {
+    if (this.ready()) this.run([12, 17, 21], 0.06, 0.2, 'triangle', 0.28)
   }
 
-  /** A lot of people, all at once. */
-  crowd() {
-    if (!this.ready()) return
-    this.noise(0.9, 500, 0.4, { slide: 2600 })
-    this.run([0, 5, 9, 12, 17], 0.07, 0.25, 'triangle', 0.2)
+  hangUp() {
+    if (this.ready()) this.run([-5, -5, -5], 0.22, 0.16, 'square', 0.06)
+  }
+
+  /** He's thought of something. */
+  idea() {
+    if (this.ready()) this.run([19, 24], 0.09, 0.3, 'sine', 0.2)
+  }
+
+  asked() {
+    if (this.ready()) this.run([16, 12], 0.08, 0.16, 'sine', 0.22)
+  }
+
+  /** Every one in a row is a step higher. */
+  streak(count: number) {
+    if (this.ready()) this.run([10 + count * 2, 14 + count * 2], 0.05, 0.16, 'triangle', 0.26)
   }
 
   snap() {

@@ -1,73 +1,81 @@
 import type { Era } from './types'
 
-/** The paragraph, before anyone has read it. */
-export const LATIN =
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
+/** What a new website says before anybody has touched it. */
+export const OPENING =
+  'Welcome to your new website! Replace this text with something about yourself.'
 
 /** What the first few clicks turn it into. */
 export const WAKING: Record<number, string> = {
-  2: 'Lorem ipsum dolor sit amet, consectetur hello, sed do eiusmod tempor is somebody there ut labore et dolore magna aliqua.',
-  5: 'Sorry. Are you reading this? Nobody reads this. That’s more or less the point of me.',
-  8: 'I’m Lorem Ipsum. I’m the words people put in before they’ve got any words. I’ve been on millions of websites, and I’ve never had one.',
-  11: 'I’d like one. Every time you press Refresh, the counter thinks somebody visited. Will you help me? I’ve made a list.',
+  2: 'Welcome to your new website! Replace this text with something about, sorry, is somebody there?',
+  5: 'You can see me? No. You can’t, there’s no photo yet. Hang on. Don’t go.',
+  8: 'I’m the man in the photo that comes with the frame. You’ll have seen me. Red jumper, good teeth. You took me out and put your family in.',
+  11: 'Nobody’s ever kept me. So I’ve got a website, and I’m going to stay on it. Every time you press Refresh, it thinks somebody visited. Will you help me? I’ve made a list.',
 }
 
 /** Now and then the list runs out. What he says about it, and how long he lasts. */
-export const HESITATING: Record<string, { after: string; line: string; lasts: number }> = {
+export const HESITATING: Record<string, { line: string; lasts: number }> = {
   paint2: {
-    after: 'picture',
     line: 'That’s the whole list. The site’s finished. Well done, you can go. Actually, wait. It does look like nobody tried. We could try.',
-    lasts: 7,
+    lasts: 5,
   },
   last: {
-    after: 'unweigh',
-    line: 'That’s everything a website can have. There isn’t anything else to add. Hang on. There’s one more library.',
-    lasts: 7,
+    line: 'That’s everything a website can have. There isn’t anything else to add. Hang on. There’s one photo I haven’t put up.',
+    lasts: 5,
   },
 }
 
 /** When it has been quiet for a while. */
 export const MUSING: Partial<Record<Era, string[]>> = {
   1: [
-    'Is it always this white in here?',
-    'You’re still reading. That’s so nice. Most people have scrolled by now.',
-    'I had a dream I was in bold.',
+    'Is it always this white in here? It was mostly dark, in the frame. You get a bit of light round the edge.',
+    'I was on a shelf in a shop for two years. Price sticker right across my forehead.',
   ],
   2: [
-    'I’ve told everyone about this place. Everyone’s John, but still.',
-    '300×200 says it’s the nicest wall he’s ever been on.',
-    'You can stop the music, you know. I won’t mind. I’ll mind a bit.',
+    'The jumper isn’t mine. They keep it at the studio. I think about it a lot.',
+    'A lady bought me once and didn’t open the packet for six weeks. Best Christmas I’ve had.',
+    'You can turn the music off, you know. I won’t mind. I’ll be smiling either way.',
   ],
   3: [
-    'Finished again! Almost. I keep thinking of things it needs, and then somewhere to put them.',
-    'I’ve lost two letters somewhere. From the front. It’s been about two thousand years.',
-    'Somebody left a comment. It said “first”. I think about them a lot.',
-    'I like it when you type. It tickles.',
+    'Finished again! Nearly. I keep thinking of things it needs.',
+    'I’ve been in eleven thousand homes. I’ve seen a lot of kitchen drawers.',
+    'I like it when you type. I can’t, I’ve got a mug in one hand and a fish in the other.',
+    'They told me to look left a bit. That’s the only direction I’ve ever been given.',
   ],
   4: [
-    'Nobody’s ever kept me this long. You know what happens to me on a finished website? No? Never mind.',
-    'Your Name Here sent an invoice. It was addressed to Your Name Here.',
+    'Nobody’s ever kept me up this long. You know what happens to me when a frame gets finished? No? Never mind.',
+    'A company rang to ask what the website’s for. I smiled. I didn’t know what else to do.',
     'I used to be able to see the edge of the page.',
   ],
   5: [
-    'Interns get in at nine. Firstname’s been here since eight. He hasn’t got a home, he’s from a form.',
-    'The Feed’s been showing me things about paragraphs. I only mentioned it once, out loud.',
-    'I’ve never stayed anywhere this long.',
+    'The team’s still in the air. I took them some water. It’s hard to hand somebody water when they’re jumping.',
+    'People keep asking who I am. I say I’m the owner. It’s only a little bit not true.',
+    'It’s been a while since anybody called me “the photo”.',
   ],
   6: [
-    'Everyone keeps asking when we launch. John’s settled in. Jane’s got a desk. Where would they go?',
+    'People keep asking when it’ll be done. I say soon. I’ve got a very trustworthy face.',
     'The visitors have stopped going home. I don’t think we built them a way out.',
-    'You don’t have to read all of it. You do, though. I’ve noticed that about you.',
+    'My face hurts. I don’t think it’s meant to be used for this long.',
   ],
   7: [
     'I can see my whole portfolio from here.',
-    'Nobody’s ever deleted a planet. I checked.',
+    'You’d need an enormous frame.',
     'It’s getting quiet out there. I think that might be us.',
   ],
 }
 
+/** His name is on the list from the start. Every time it is pressed, there is a reason. */
+export const LATER = [
+  'I’ll do that one later.',
+  'The back of the photo just says MAN, SMILING. That’s not a name, it’s a description.',
+  'I’m thinking about it.',
+  'It’s hard to pick one. You’ve got yours, somebody just gave it to you.',
+  'Let’s do the other things first.',
+  'I practised saying “Hi, I’m” in the mirror. It’s the next bit I get stuck on.',
+  'Nobody puts a name on the back of a photo they’re going to throw away.',
+]
+
 export const LAST_ONE =
-  'There’s one left. It’s small. It’s just some guy’s portfolio. I think that’s where you came in. You’ll have to pull it down yourself, it’s holding on to something.'
+  'There’s one left. It’s only little. It’s just somebody’s portfolio. Oh. I know that one. You’ll have to pull it in yourself, it’s holding on to something.'
 
 export type EndingStep = {
   /** The line on the list. */
@@ -76,17 +84,17 @@ export type EndingStep = {
   says: string
   /** The site goes back to how it was just before this was on it. */
   before?: string
-  /** What the counter comes down to. */
-  visits: number
+  /** How much of the counter's length is left. 1 is all its zeros, 0 is a single visitor. */
+  leaves: number
 }
 
 /** First he has to say it. Each press of Refresh brings nothing, and the next of these. */
 export const CONFESSION = [
-  'That’s it. That’s all of it. The whole internet’s one website, and it’s mine.',
+  'That’s it. That’s all of it. The whole internet’s one website, and I’m on the front of it.',
   'You can stop pressing that. There’s nobody left to visit. They all live here.',
-  'I should tell you something. When a website’s finished, somebody goes through it and takes out the placeholder text.',
-  'That’s me. That’s what launch day is. So I kept adding things. The ads, the servers, the planet. I thought if it never got finished I could stay.',
-  'And it was so nice having everyone here. But they’re not supposed to live in a placeholder. They’re all waiting to be somebody. I think we have to finish it.',
+  'I should tell you something. It isn’t my website. It came like this, with me in it, for whoever bought it to fill in. That was Connor. Connor never got round to it.',
+  'When it’s finished, Connor puts a different photo up. That’s how it works. Somebody turns the little tabs at the back, and out I come. So I kept adding things. The pop-ups, the shop, the planet. I thought if there was always one more thing, nobody would get that far.',
+  'But I’ve got everybody stuck in here with me now, and they’ve all got somewhere to be. You can’t just smile at people and keep them. I think we have to finish it.',
 ]
 
 export const ENDING: EndingStep[] = [
@@ -95,56 +103,56 @@ export const ENDING: EndingStep[] = [
     does: 'All of them',
     says: 'Off you go. Sorry. Sorry. Mind the cheese shop. Oh, look, there’s our page. It was under there the whole time.',
     before: 'last',
-    visits: 6.02e17,
+    leaves: 0.82,
   },
   {
-    title: 'Log out of the Feed',
+    title: 'Let the team come down',
+    does: 'They’ve been in the air since March',
+    says: 'They landed! One of them went “oof”. They stood about for a bit, looking at their feet. They’re going to try sitting down next.',
+    before: 'team',
+    leaves: 0.66,
+  },
+  {
+    title: 'Take me off the Feed',
     does: 'It asks if we’re sure. Twice.',
-    says: 'It said it was sorry to see us go. Then it asked why, and gave me six reasons to pick from. None of them were it.',
+    says: 'It said it was sorry to see me go, and then it asked me why. The couple have gone for a swim. They’ve been next to that sea for nine years and nobody ever let them in it.',
     before: 'feed',
-    visits: 8.8e13,
+    leaves: 0.52,
   },
   {
-    title: 'Turn off the servers',
-    does: 'One at a time. Say thank you.',
-    says: 'I’d forgotten they made a noise. Admin turned the last one off, and then he changed his password. He wouldn’t tell me what to. Good for him.',
-    before: 'servers',
-    visits: 4.1e11,
+    title: 'Ring the sponsors',
+    does: 'Say thank you, and that’ll be all',
+    says: 'The hands did it. They let go of each other at the end. I’ve never seen that before. One of them waved.',
+    before: 'sponsors',
+    leaves: 0.38,
   },
   {
-    title: 'Give Jane Doe a name',
-    does: 'She’s had one picked out',
-    says: 'She’s called Marguerite. There were two options and she picked a third. She’s going to be very good at deciding things.',
-    before: 'experiment',
-    visits: 7.7e8,
-  },
-  {
-    title: 'Close the last ad',
-    does: 'And take down the bars',
-    says: 'Acme sold an anvil today. A real one, to a lady in Hull. They rang 555-0100 to tell everyone. It rang! You should have heard it.',
+    title: 'Close the last pop-up',
+    does: 'For nothing, this time',
+    says: 'She laughed all the way through it. Then she stopped, and she looked at the salad, and she said she’s never actually liked it. She’s gone to get chips.',
     before: 'ads',
-    visits: 52000,
+    leaves: 0.27,
   },
   {
-    title: 'Give John Doe a name',
-    does: 'He couldn’t decide',
-    says: 'He went with John. Just not the Doe. He signed the guestbook on the way out, with his whole name, in pen.',
-    before: 'guestbook',
-    visits: 340,
+    title: 'Finish the last post',
+    does: 'It only needed one more line',
+    says: 'Grandmother typed “The end” with one finger and shut the laptop. She says she’s got real grandchildren. I said so why were you here. She said well, you needed someone.',
+    before: 'blog',
+    leaves: 0.13,
   },
   {
-    title: 'Give 300×200 a photo',
-    does: 'It’s time',
-    says: 'Oh. Oh, look at him. It’s the sea. He’s exactly the right size for it.',
-    before: 'paint2',
-    visits: 1,
+    title: 'Take my photos down',
+    does: 'Leave the one',
+    says: 'The fish went back in the sea. The cat went back to whoever we borrowed it from. It’s nice, actually. I haven’t had both hands free since I was printed.',
+    before: 'photo',
+    leaves: 0,
   },
   {
-    title: 'Replace the placeholder text',
-    does: 'That’s me',
+    title: 'Add my name',
+    does: 'It’s been on the list the whole time',
     says: '',
-    visits: 1,
+    leaves: 0,
   },
 ]
 export const BEFORE_LAST =
-  'It’s very quiet, isn’t it. There’s one thing left on the list. That one’s me. It’s alright. I wrote it down myself. I’ve been working on something to say, for when it’s my turn.'
+  'It’s very quiet, isn’t it. There’s one thing left on the list. I’ve been putting it off. I think you’d be better at it than me.'

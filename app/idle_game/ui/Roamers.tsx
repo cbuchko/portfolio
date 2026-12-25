@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { adRipeness } from '../game/engine'
+import { AD_RIPE, adRipeness } from '../game/engine'
 import { money } from '../game/numbers'
 import { ADS, PUZZLES } from '../game/words'
-import { Sprite } from './parts'
+import { Photo } from './parts'
 import { useFrame, useGame, useRunner } from './runner'
 
 /** The part of the window the site is in, without the list. */
@@ -19,10 +19,10 @@ export const siteBox = () => {
 // ————————————————————————————————————————————————— bugs
 
 /** What can go wrong, with what. Words can be the wrong words, and anything can come loose. */
-const WORDY = '.name, .nav a, .mod h2, .works b, .count .label, .mission, .praise cite'
-const LOOSE = '.pic, .mod, .say, .rule, .stickers, .tags, .sponsor, .sign, .award'
-const WORD_KINDS = ['undefined', 'object', 'mirror', 'huge', 'nan']
-const LOOSE_KINDS = ['hang', 'mirror', 'slip']
+const WORDY = '.name, .nav a, .mod h2, .shots span, .count .label, .mission, .praise cite, .takes'
+const LOOSE = '.pic, .mod, .say, .video, .newsletter, .press, .shares'
+const WORD_KINDS = ['mirror', 'huge', 'gone', 'spin', 'tiny']
+const LOOSE_KINDS = ['hang', 'mirror', 'slip', 'upside']
 
 /** Which part of the page each bug is in. The stage asks when one is put right. */
 export const broken = new Map<number, HTMLElement>()
@@ -106,7 +106,9 @@ const PopUp = ({ id, ad }: { id: number; ad: number }) => {
     const age = now.state.ads.list.find((one) => one.id === id)?.age ?? 0
     return money(now.adPays(age))
   })
-  const ripe = useGame((now) => (now.state.ads.list.find((one) => one.id === id)?.age ?? 0) >= 8)
+  const ripe = useGame(
+    (now) => (now.state.ads.list.find((one) => one.id === id)?.age ?? 0) >= AD_RIPE
+  )
   useFrame(() => {
     const age = game.state.ads.list.find((one) => one.id === id)?.age ?? 0
     box.current?.style.setProperty('--ripe', adRipeness(age).toFixed(3))
@@ -122,7 +124,7 @@ const PopUp = ({ id, ad }: { id: number; ad: number }) => {
       style={{ '--x': place(id, 1), '--y': place(id, 2) } as CSSProperties}
     >
       <div className="ad-bar">
-        <span>{ripe ? 'Ready to close' : 'Loading more ad'}</span>
+        <span>{ripe ? 'Close it now' : 'Wait for it'}</span>
         <button onClick={close} aria-label={`Close the ad for ${worth}`}>
           ×
         </button>
@@ -151,20 +153,6 @@ export const PopUps = () => {
 
 // ————————————————————————————————————————————————— the form
 
-const CELL = {
-  square: 'square',
-  circle: 'circle',
-  john: 'john',
-  cursor: 'cursor',
-  server: 'server',
-  bug: 'bug0',
-  feature: 'feature',
-  chart: 'chart',
-  message: 'message',
-  post: 'post',
-  ad: 'ad',
-} as const
-
 const Grid = ({ puzzle }: { puzzle: number }) => {
   const { act } = useRunner()
   const [picked, setPicked] = useState<number[]>([])
@@ -177,23 +165,19 @@ const Grid = ({ puzzle }: { puzzle: number }) => {
           <button
             key={index}
             aria-pressed={picked.includes(index)}
-            aria-label={cell === 'blank' ? 'nothing' : cell}
+            aria-label={`Photo ${index + 1}`}
             onClick={() =>
               setPicked((now) =>
                 now.includes(index) ? now.filter((one) => one !== index) : [...now, index]
               )
             }
           >
-            {cell !== 'blank' && <Sprite name={CELL[cell]} size={44} />}
+            <Photo name={cell} sharp={120} />
           </button>
         ))}
       </div>
-      <button
-        className="btn yes"
-        disabled={!picked.length}
-        onClick={() => act((game) => game.answerCaptcha(picked))}
-      >
-        Verify
+      <button className="btn yes" onClick={() => act((game) => game.answerCaptcha(picked))}>
+        {picked.length ? 'That’s all of them' : 'There aren’t any'}
       </button>
     </>
   )
@@ -202,20 +186,19 @@ const Grid = ({ puzzle }: { puzzle: number }) => {
 export const Captcha = () => {
   const open = useGame((game) => game.state.captcha.open)
   const puzzle = useGame((game) => game.state.captcha.puzzle)
-  const late = useGame((game) => game.state.captcha.waiting > 25)
   const round = useGame((game) => game.state.captcha.solved)
   const [started, setStarted] = useState(-1)
   if (!open) return null
   return (
-    <div className="captcha" role="group" aria-label="Human check">
+    <div className="captcha" role="group" aria-label="Are you a person?">
       {started === round ? (
         <Grid key={puzzle} puzzle={puzzle} />
       ) : (
         <button className="robot" onClick={() => setStarted(round)}>
           <i aria-hidden />
           <span>
-            I’m not a robot
-            <small>{late ? 'The robots are getting in. Visits ×0.8.' : 'Pass for visits ×3'}</small>
+            Are you a person?
+            <small>Pass the test for visits ×3</small>
           </span>
         </button>
       )}

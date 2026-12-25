@@ -1,5 +1,4 @@
 import type { Era } from '../game/types'
-import { spriteCanvas, type SpriteName } from './sprites'
 
 type Mote = {
   x: number
@@ -11,7 +10,6 @@ type Mote = {
   life: number
   size: number
   colour: string
-  sprite?: SpriteName
   turn: number
   spin: number
   round?: boolean
@@ -57,18 +55,16 @@ const COATS: Record<Era, string[]> = {
   9: ['#ffffff'],
 }
 const NAMES = [
-  'John',
-  'Jane',
-  'Test',
-  'Foo',
-  'Bar',
-  'Asdf',
-  'Admin',
-  'Guest',
-  'First',
-  'A. N.',
-  'TK',
-  'Untitled',
+  'Keith',
+  'Somebody’s mother',
+  'A dentist',
+  'Belgium',
+  'Just looking',
+  'Here for the egg',
+  'Lost',
+  'Frame owner',
+  'Bored at work',
+  'The cat',
 ]
 
 const FONTS: Record<Era, string> = {
@@ -159,7 +155,6 @@ export class Stage {
       fall = 500,
       size = 5,
       life = 0.8,
-      sprite,
       up = 0,
       round,
     }: {
@@ -167,7 +162,6 @@ export class Stage {
       fall?: number
       size?: number
       life?: number
-      sprite?: SpriteName
       up?: number
       round?: boolean
     } = {}
@@ -186,7 +180,6 @@ export class Stage {
         life: life * (0.6 + Math.random() * 0.6),
         size: size * (0.6 + Math.random() * 0.8),
         colour: colours[made % colours.length],
-        sprite,
         turn: Math.random() * 6,
         spin: (Math.random() - 0.5) * 10,
         round,
@@ -244,14 +237,7 @@ export class Stage {
       const left = 1 - mote.age / mote.life
       pen.globalAlpha = Math.min(1, left * 2)
       const half = mote.size / 2
-      if (mote.sprite) {
-        pen.save()
-        pen.translate(mote.x, mote.y)
-        pen.rotate(mote.turn * 0.2)
-        pen.imageSmoothingEnabled = false
-        pen.drawImage(spriteCanvas(mote.sprite), -half, -half, mote.size, mote.size)
-        pen.restore()
-      } else if (mote.round) {
+      if (mote.round) {
         pen.fillStyle = mote.colour
         pen.beginPath()
         pen.arc(mote.x, mote.y, half * (0.4 + left * 0.6), 0, 7)
@@ -335,7 +321,7 @@ export class Stage {
     this.look = now + 600
     this.button = this.root.querySelector('.refresh')?.getBoundingClientRect() ?? null
     this.places = []
-    for (const element of this.root.querySelectorAll('.mod, .pic, .say, .name, .stickers')) {
+    for (const element of this.root.querySelectorAll('.mod, .pic, .say, .name')) {
       const box = element.getBoundingClientRect()
       if (box.bottom > 40 && box.top < this.height - 40 && box.width) this.places.push(box)
     }

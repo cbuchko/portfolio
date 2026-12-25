@@ -1,77 +1,71 @@
-import {
-  ENDING,
-  CONFESSION,
-  LAST_ONE,
-  LATIN,
-  MUSING,
-  HESITATING,
-  WAKING,
-  BEFORE_LAST,
-} from './story'
+import { BRANDS } from './brands'
 import { TODO, TODOS, type Todo } from './todos'
-import type { Care, Era, GameEvent, GameState, PostKind, Server, Test, Topic } from './types'
 import {
-  ADS,
-  BUTTONS,
-  DRAFTS,
-  HEADLINES,
-  NICE_MESSAGES,
-  PUZZLES,
-  SPAM_MESSAGES,
-  WEBSITES,
-} from './words'
+  BEFORE_LAST,
+  CONFESSION,
+  ENDING,
+  HESITATING,
+  LAST_ONE,
+  LATER,
+  MUSING,
+  OPENING,
+  WAKING,
+} from './story'
+import type { Call, Care, Era, GameEvent, GameState, Job, Nerve, Test, Trend } from './types'
+import { ADS, BUTTONS, DRAFTS, PUZZLES, QUESTIONS, WEBSITES } from './words'
+import { SHOTS } from './shots'
 
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
+/** How many of something there have to be before it doubles. */
+const MILESTONES = [10, 25, 50, 75, 100, 125, 150, 175, 200]
+export const milestones = (count: number) => MILESTONES.filter((mark) => count >= mark).length
+export const nextMilestone = (count: number) => MILESTONES.find((mark) => count < mark)
+
+/** Something is on the list once this many times what has ever been earned would pay for it. */
+const SEEN_FROM = 30
+/** The dearest things wait their turn. More than this is a wall of text. */
+const MOST_ONCE = 5
+
+const FRENZY_LASTS = 20
+export const FRENZY_TIMES = 5
+const VIRAL_LASTS = 20
+export const VIRAL_TIMES = 3
+/** Right answers in a row before it all goes off. */
+export const VIRAL_AT = 10
+const VERIFIED_TIMES = 3
+const BUG_ROOM = 6
+/** What one broken thing leaves of the visits. */
+export const BUG_COSTS = 0.93
+export const AD_RIPE = 7
+/** Left any longer than this, one brings a friend. */
+const AD_BREEDS = 24
+const TEST_SETTLES = 13
+const TEST_FIZZLES = 26
+export const RING_LASTS = 16
+/** How likely they are to stay on the phone, each time they are asked for more. */
+const STAYS = [0.88, 0.72, 0.55, 0.38, 0.22]
+/** What each nerve pays, and how often it works. */
+export const NERVE_PAYS = [1, 2.2, 5] as const
+const CHAT_LASTS = 17
+const CHAT_ROOM = 3
+export const POST_ROOM = 4
+export const LAST_PULLS = 24
+/** Powers of ten of other websites there are to pull in. */
+export const START_LEFT = 9.05
+/** Where they can come from, going round from the right. Not from under the counter. */
+const SKY = [-3.45, 0.3] as const
+
+const chance = (odds: number) => Math.random() < odds
 const between = (low: number, high: number) => low + Math.random() * (high - low)
 const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
-const chance = (odds: number) => Math.random() < odds
-
-// The numbers that make up the feel of each job.
-export const GUESTBOOK_ROOM = 6
-export const POST_ROOM = 5
-const POST_LIFE: Record<PostKind, number> = { plain: 80, evergreen: 170, take: 45, list: 70 }
-const POST_POWER: Record<PostKind, number> = { plain: 0.3, evergreen: 0.25, take: 0.75, list: 0.25 }
-export const BUG_ROOM = 6
-export const FRENZY_TIMES = 5
-const FRENZY_LASTS = 13
-/** How long before a test can't get any surer, and how long before nobody remembers it. */
-export const TEST_SETTLES = 13
-const TEST_FIZZLES = 30
-export const LIFT_TIMES = 1.6
-const LIFT_ROOM = 120
-/** Where a server starts to need somebody. */
-export const SERVER_BUSY = 0.68
-const RESTART_TAKES = 1.3
-const CRASH_TAKES = 8
-export const SPIKE_TIMES = 1.5
-const SPIKE_LASTS = 12
-export const SCALE_LASTS = 25
-const AD_RIPE = 8
-export const FEED_FULL = 12
-export const STOCK_ROOM = 9
-const VERIFIED_TIMES = 3
-/** The part of the sky other websites keep to. Straight down is where the number is. */
-const SKY: [number, number] = [-Math.PI - 0.35, 0.35]
-export const LAST_PULLS = 24
-export const START_LEFT = 9.082
-
-export const TOPICS: Topic[] = ['message', 'post', 'chart', 'bug', 'ad']
-/** What each of them comes from. */
-const MADE_BY: Record<Topic, string> = {
-  message: 'guestbook',
-  post: 'blog',
-  chart: 'experiment',
-  bug: 'js',
-  ad: 'ads',
+const shuffle = <T>(list: T[]) => {
+  for (let at = list.length - 1; at > 0; at -= 1) {
+    const other = Math.floor(Math.random() * (at + 1))
+    ;[list[at], list[other]] = [list[other], list[at]]
+  }
+  return list
 }
-/** Something turns up on the list a while before it can be paid for, but not a long while. */
-const SEEN_FROM = 14
-
-const MILESTONES = [10, 25, 50, 75, 100, 125, 150]
-export const milestones = (owned: number) => MILESTONES.filter((mark) => owned >= mark).length
-export const nextMilestone = (owned: number) => MILESTONES.find((mark) => owned < mark)
-
 export const adRipeness = (age: number) => Math.min(age / AD_RIPE, 1)
 
 const seen = new Map<string, number[]>()
@@ -94,35 +88,39 @@ export const freshState = (): GameState => ({
   visits: 0,
   lifetime: 0,
   money: 0,
+  earned: 0,
   clicks: 0,
   era: 1,
   looks: {},
   done: {},
   owned: {},
   first: {},
-  line: LATIN,
+  waits: {},
+  line: OPENING,
   lineAge: 0,
   lineQueue: [],
   said: {},
-  stock: { message: 0, post: 0, chart: 0, bug: 0, ad: 0 },
-  guestbook: { queue: [], next: 1, helper: 0, regulars: 0, binned: 0 },
-  blog: { draft: 0, text: 0, options: [], waiting: 0, posts: [], written: 0 },
-  bugs: { list: [], next: 3, nextFeature: 12, checks: 0, fixed: 0 },
-  frenzy: 0,
-  tests: { list: [], lift: 0, label: 0, right: 0, wrong: 0 },
-  ads: { list: [], next: 2, agent: 0, closed: 0, earned: 0 },
-  servers: { list: [], spike: 0, nextSpike: 40, scaled: 0, crashed: 0 },
-  feed: {
-    trend: null,
-    next: 'post',
-    patience: 0,
-    rest: 3,
-    hype: 0,
+  excuses: 0,
+  name: '',
+  blog: {
+    draft: 0,
+    text: 0,
+    choosing: false,
+    rest: 0,
+    posts: [],
+    written: 0,
+    echoes: [],
     helper: 0,
-    posted: [],
-    hits: 0,
   },
-  captcha: { next: 6, puzzle: 0, open: false, waiting: 0, verified: 0, solved: 0 },
+  bugs: { list: [], next: 3, nextFeature: 12, helper: 0, fixed: 0 },
+  frenzy: 0,
+  viral: 0,
+  tests: { now: null, next: 0.5, label: 0, right: 0, wrong: 0 },
+  ads: { list: [], next: 1.5, helper: 0, closed: 0 },
+  sponsors: { call: null, next: 2, signed: [], lost: 0 },
+  feed: { trend: null, rest: 2, streak: 0, hits: 0, best: 0 },
+  chat: { list: [], next: 1.5, helped: 0 },
+  captcha: { next: 4, puzzle: 0, open: false, waiting: 0, verified: 0, solved: 0 },
   walk: { next: 5, out: 0, caught: 0 },
   space: {
     list: [],
@@ -140,7 +138,17 @@ export const freshState = (): GameState => ({
 let ids = 1
 const newId = () => ids++
 
-export type Rates = { perSecond: number; perClick: number; parts: Record<string, number> }
+export type Rates = {
+  perSecond: number
+  perClick: number
+  /** Money a second. */
+  takes: number
+  parts: Record<string, number>
+  /** What each kind of thing brings in of it. */
+  each: Record<string, number>
+}
+/** What buying something would do, there and then. */
+export type Gain = { perSecond: number; perClick: number; takes: number }
 
 /**
  * The whole game, with nothing in it about how it looks. Lists are replaced rather than changed, so
@@ -148,7 +156,9 @@ export type Rates = { perSecond: number; perClick: number; parts: Record<string,
  */
 export class Game {
   state: GameState
-  rates: Rates = { perSecond: 0, perClick: 1, parts: {} }
+  rates: Rates = { perSecond: 0, perClick: 1, takes: 0, parts: {}, each: {} }
+  /** What each kind of thing done by hand pays, against what it did at first. */
+  private pays: Partial<Record<Job, number>> = {}
   /** An earlier moment of the site being looked at again, once it is all over. -1 is not at all. */
   visiting = -1
   private peel = 0
@@ -157,14 +167,12 @@ export class Game {
   constructor(state: GameState = freshState()) {
     this.state = state
     for (const list of [
-      state.guestbook.queue,
       state.blog.posts,
       state.bugs.list,
       state.ads.list,
-      state.servers.list,
-      state.tests.list,
-      state.feed.posted,
+      state.chat.list,
       state.space.list,
+      [state.tests.now, state.sponsors.call, state.feed.trend].filter((one) => one !== null),
     ])
       for (const { id } of list) ids = Math.max(ids, id + 1)
     this.work()
@@ -190,76 +198,116 @@ export class Game {
   // ————————————————————————————————————————————————— what everything is worth
 
   private work() {
+    const { rates, pays } = this.value(this.state.done, this.state.owned)
+    this.rates = rates
+    this.pays = pays
+  }
+
+  /** What the site brings in with these things on it. */
+  private value(done: Record<string, number>, owned: Record<string, number>) {
     const s = this.state
     let click = 1
     let clickTimes = 1
     let clickShare = 0
+    let clickAll = 1
     let times = 1
+    let base = 0
     const boosts: Record<string, number> = {}
-    for (const id in s.done) {
+    const pays: Partial<Record<Job, number>> = {}
+    const pay = (job: Job, by: number) => (pays[job] = (pays[job] ?? 1) * by)
+    for (const id in done) {
       const todo = TODO[id]
       if (!todo) continue
       click += todo.click ?? 0
-      // The first few of these are small enough that every press gets them as well.
+      // The first of these is small enough that every press gets it as well.
       clickTimes *= (todo.clickTimes ?? 1) * (todo.era === 1 ? (todo.times ?? 1) : 1)
       clickShare += todo.clickShare ?? 0
+      clickAll *= todo.clickAll ?? 1
       times *= todo.times ?? 1
+      base += todo.steady ?? 0
       for (const other in todo.boosts) boosts[other] = (boosts[other] ?? 1) * todo.boosts[other]
+      for (const job in todo.pays) pay(job as Job, todo.pays[job as Job]!)
     }
     const boost = (id: string, by: number) => (boosts[id] = (boosts[id] ?? 1) * by)
-    if (this.look(2, 0)) boost('sticker', 2)
+    if (this.look(2, 0)) boost('photo', 2)
     if (this.look(2, 1)) clickTimes *= 3
-    if (this.look(3, 0)) boost('keyword', 2)
+    if (this.look(2, 2)) pay('blog', 2)
+    if (this.look(3, 0)) boost('page', 2)
+    if (this.look(3, 1)) pay('shop', 2)
     if (this.look(3, 2)) clickTimes *= 3
-    if (this.look(4, 2)) boost('backlink', 2)
-    if (this.look(5, 0)) boost('intern', 2)
-    if (this.look(6, 0)) boost('library', 2)
+    if (this.look(4, 0)) pay('ads', 2)
+    if (this.look(4, 1)) pay('sponsors', 1.5)
+    if (this.look(4, 2)) boost('language', 2)
+    if (this.look(5, 0)) boost('team', 2)
+    if (this.look(5, 1)) pay('feed', 2)
+    if (this.look(5, 2)) pay('chat', 2)
+    if (this.look(6, 0)) boost('huge', 2)
+    const byHand = ('boxes6' in done ? 1.5 : 1) * (this.look(6, 2) ? 1.5 : 1)
+    for (const job of ['blog', 'ads', 'sponsors', 'tests', 'feed', 'chat', 'bugs'] as const)
+      pay(job, byHand)
 
-    let base = 0
-    for (const id in s.owned) {
+    const each: Record<string, number> = {}
+    for (const id in owned) {
       const { brings = 0 } = TODO[id]
-      base += s.owned[id] * brings * 2 ** milestones(s.owned[id]) * (boosts[id] ?? 1)
+      if (!brings) continue
+      each[id] = owned[id] * brings * 2 ** milestones(owned[id]) * (boosts[id] ?? 1)
+      base += each[id]
     }
-
-    const up = s.servers.list.filter(({ down }) => !down).length
     const parts: Record<string, number> = {
       list: times,
-      bars: 1.2 ** (s.owned.bar ?? 0),
-      regulars: 1 + s.guestbook.regulars * 0.01,
-      blog:
-        1 +
-        s.blog.posts.reduce(
-          (sum, { kind, fresh }) => sum + POST_POWER[kind] * (0.4 + fresh * 0.6),
-          0
-        ) *
-          (this.look(3, 1) ? 1.5 : 1),
-      bugs: 0.95 ** s.bugs.list.filter(({ feature }) => !feature).length,
-      tests: s.tests.lift > 0 ? LIFT_TIMES : 1,
-      bought: 1.15 ** (s.owned.acquire ?? 0),
-      ads: 0.97 ** s.ads.list.length,
-      servers: 1 + 0.25 * (this.has('orbit') ? s.servers.list.length : up),
-      spike: s.servers.spike > 0 ? SPIKE_TIMES : 1,
-      feed: 1 + s.feed.hype * 0.12,
+      bars: 1.2 ** (owned.bar ?? 0),
+      bought: 1.2 ** (owned.acquire ?? 0),
+      sponsors: 1 + s.sponsors.signed.length * ('wall' in done ? 0.05 : 0.01),
+      weight: 'scales' in done ? 1 + 0.03 * (owned.huge ?? 0) : 1,
+      bugs: BUG_COSTS ** s.bugs.list.filter(({ feature }) => !feature).length,
       frenzy: s.frenzy > 0 ? FRENZY_TIMES : 1,
+      viral: s.viral > 0 ? VIRAL_TIMES : 1,
       human: s.captcha.verified > 0 ? VERIFIED_TIMES : 1,
-      robots: s.captcha.waiting > 25 ? 0.8 : 1,
     }
     let all = 1
     for (const name in parts) all *= parts[name]
-    const perSecond = s.era >= 8 ? 0 : base * all
-    this.rates = {
+    const over = s.era >= 8
+    for (const id in each) each[id] = over ? 0 : each[id] * all
+    const perSecond = over ? 0 : base * all
+    const rates: Rates = {
       perSecond,
-      perClick:
-        s.era >= 8
-          ? 0
-          : click * clickTimes * (s.frenzy > 0 ? FRENZY_TIMES : 1) + clickShare * perSecond,
+      perClick: over
+        ? 0
+        : clickAll *
+          (click * clickTimes * (s.frenzy > 0 ? FRENZY_TIMES : 1) + clickShare * perSecond),
+      takes: over ? 0 : (owned.shop ?? 0) * 0.02 * this.cash(done) * (pays.shop ?? 1),
       parts,
+      each,
+    }
+    return { rates, pays }
+  }
+
+  /** What one more of something would do, so that it can be weighed against the rest. */
+  gain(todo: Todo): Gain {
+    const { done, owned } = this.state
+    const { rates } = todo.grows
+      ? this.value(done, { ...owned, [todo.id]: (owned[todo.id] ?? 0) + 1 })
+      : this.value({ ...done, [todo.id]: 0 }, owned)
+    return {
+      perSecond: rates.perSecond - this.rates.perSecond,
+      perClick: rates.perClick - this.rates.perClick,
+      takes: rates.takes - this.rates.takes,
     }
   }
 
-  /** So many seconds of visits, all at once. */
-  private burst(from: string, seconds: number, clicks = 0) {
-    this.earn(from, seconds * this.rates.perSecond + clicks * this.rates.perClick)
+  /** What all of one kind of thing brings in a second. */
+  part(id: string) {
+    return this.rates.each[id] ?? 0
+  }
+
+  /** What money there is about. The better the site, the more of it. */
+  private cash(done = this.state.done) {
+    return 4 * 1.065 ** Math.max(0, Object.keys(done).length - 18)
+  }
+
+  /** What something done by hand is worth just now: so many seconds of visits, and so many clicks. */
+  private worth(job: Job, seconds: number, clicks: number) {
+    return (seconds * this.rates.perSecond + clicks * this.rates.perClick) * (this.pays[job] ?? 1)
   }
 
   private earn(from: string, amount: number) {
@@ -269,13 +317,13 @@ export class Game {
     this.emit({ type: 'gain', from, amount })
   }
 
-  /** Keeps one for the Feed. */
-  private keep(topic: Topic) {
-    const { state } = this
-    state.stock = { ...state.stock, [topic]: Math.min(state.stock[topic] + 1, STOCK_ROOM) }
+  private bank(from: string, amount: number) {
+    this.state.money += amount
+    this.state.earned += amount
+    if (from) this.emit({ type: 'gain', from, amount, money: true })
   }
 
-  // ————————————————————————————————————————————————— what Lorem says
+  // ————————————————————————————————————————————————— what he says
 
   say(line: string, now = false) {
     const s = this.state
@@ -291,6 +339,13 @@ export class Game {
     this.state.line = line
     this.state.lineAge = 0
     this.emit({ type: 'said' })
+  }
+
+  /** Somebody has pressed the one thing on the list that he won't do. */
+  excuse() {
+    const s = this.state
+    this.say(LATER[s.excuses % LATER.length], true)
+    s.excuses += 1
   }
 
   private talk(dt: number) {
@@ -332,21 +387,29 @@ export class Game {
         if ((s.owned[todo.id] ?? 0) < (todo.limit ?? Infinity)) again.push(todo)
       } else if (!this.has(todo.id)) once.push(todo)
     }
-    once.sort((a, b) => Number(a.cash ?? 0) - Number(b.cash ?? 0) || a.cost - b.cost)
-    // Only the last two ways of bringing people in. The ones before stop being worth it.
-    const crowds = again.filter(({ brings }) => brings).slice(-2)
-    return { once, again: again.filter((todo) => !todo.brings || crowds.includes(todo)) }
+    const visits = once.filter(({ cash }) => !cash).sort((a, b) => a.cost - b.cost)
+    const cash = once.filter(({ cash }) => cash).sort((a, b) => a.cost - b.cost)
+    // Only the last three ways of bringing people in. The ones before stop being worth it.
+    const crowds = again.filter(({ brings }) => brings).slice(-3)
+    return {
+      once: [...visits.slice(0, MOST_ONCE), ...cash.slice(0, 3)],
+      again: again.filter((todo) => !todo.brings || crowds.includes(todo)),
+    }
+  }
+
+  /** Whether everything it goes on top of is there. */
+  private ready(todo: Todo) {
+    if (!(todo.needs ?? []).every((id) => this.owns(id))) return false
+    return todo.id !== 'last' || this.everythingElse()
   }
 
   /** Whether he has thought of it yet. */
   private seen(todo: Todo) {
     const s = this.state
-    if (!(todo.needs ?? []).every((id) => this.owns(id))) return false
+    if (!this.ready(todo)) return false
     if (this.owns(todo.id)) return true
-    if (todo.id === 'last' && !this.everythingElse()) return false
-    const wait = HESITATING[todo.id]
-    if (wait && s.playedFor < this.when(wait.after) + wait.lasts) return false
-    if (todo.cash) return s.ads.earned * 4 >= todo.cost
+    if (HESITATING[todo.id] && s.playedFor < (s.waits[todo.id] ?? Infinity)) return false
+    if (todo.cash) return s.earned * 6 >= todo.cost
     return s.lifetime * SEEN_FROM >= todo.cost || todo.era === 7
   }
 
@@ -369,7 +432,7 @@ export class Game {
     if (s.clicks < 11) return 0
     const done = Object.keys(s.done).length
     const left = this.open().once.length
-    return left ? Math.min(99, Math.round((100 * done) / (done + left * 1.5))) : 100
+    return left ? Math.min(99, Math.round((100 * done) / (done + left * 1.5))) : 99
   }
 
   canAfford(todo: Todo) {
@@ -391,23 +454,22 @@ export class Game {
     if (todo.grows) {
       s.owned = { ...s.owned, [id]: owned + 1 }
       if (first) s.first = { ...s.first, [id]: this.stamp() }
-      if (milestones(owned + 1) > milestones(owned)) this.emit({ type: 'milestone', id })
+      if (todo.brings && milestones(owned + 1) > milestones(owned))
+        this.emit({ type: 'milestone', id })
     } else {
       s.done = { ...s.done, [id]: this.stamp() }
     }
     if (first && todo.says) this.say(todo.says, id === 'last')
-    if (id === 'picture') this.say(HESITATING.paint2.line)
-    if (id === HESITATING.last.after) this.say(HESITATING.last.line)
     if (todo.sets?.paint) s.looks = { ...s.looks, [todo.sets.paint]: look }
-
-    if (id === 'experiment' || id === 'variant') this.addTest()
-    if (id === 'servers') {
-      this.addServer()
-      this.addServer()
+    for (const later in HESITATING) {
+      if (s.waits[later] || !this.ready(TODO[later])) continue
+      const { line, lasts } = HESITATING[later]
+      this.say(line)
+      s.waits = { ...s.waits, [later]: s.playedFor + lasts }
     }
-    if (id === 'server') this.addServer()
-    if (id === 'orbit') s.servers.list = s.servers.list.map((one) => ({ ...one, load: 0, down: 0 }))
     this.work()
+    // It always lands on a day when there was something to report.
+    if (id === 'press') this.earn('press', 120 * this.rates.perSecond)
     this.emit({ type: 'bought', id, first })
 
     if (id === 'last') this.enter(7)
@@ -428,9 +490,9 @@ export class Game {
       s.ads.list = []
       s.bugs.list = []
       s.captcha.open = false
-      s.captcha.waiting = 0
       s.walk.out = 0
-      s.guestbook.queue = []
+      s.chat.list = []
+      s.sponsors.call = null
     }
     this.work()
     this.emit({ type: 'era', era })
@@ -457,8 +519,10 @@ export class Game {
       this.emit({ type: 'click', amount: 0, crit: false })
       return
     }
-    const crit = this.has('paint2') && chance(0.03)
-    const amount = this.rates.perClick * (crit ? 10 : 1)
+    const more = this.has('hero5')
+    const crit = this.has('confetti') && chance(more ? 0.08 : 0.04)
+    const counts = this.has('glow') ? 100 : more ? 40 : 15
+    const amount = this.rates.perClick * (crit ? counts : 1)
     s.visits += amount
     s.lifetime += amount
     if (s.era === 7) this.pulse()
@@ -471,43 +535,16 @@ export class Game {
     if (walk.out <= 0) return
     walk.out = 0
     walk.caught += 1
-    this.burst('button', 8, 12)
+    this.earn('button', 10 * this.rates.perSecond + 10 * this.rates.perClick)
     this.emit({ type: 'caught' })
   }
 
-  /** Keep it or bin it. */
-  judge(id: number, keep: boolean, byHand = true) {
-    const s = this.state
-    const { queue } = s.guestbook
-    const message = queue.find((one) => one.id === id)
-    if (!message) return
-    const pays = (this.look(2, 2) ? 3 : 1) * (byHand ? 1 : 0.4)
-    s.guestbook = { ...s.guestbook, queue: queue.filter((one) => one !== message) }
-    if (keep && !message.spam) {
-      s.guestbook.regulars = Math.min(s.guestbook.regulars + 1, 100)
-      this.keep('message')
-      this.burst('guestbook', 5 * pays, 5 * pays)
-    } else if (!keep && message.spam) {
-      s.guestbook.binned += 1
-      this.burst('guestbook', 3 * pays, 3 * pays)
-    } else if (keep) {
-      // It tells its friends.
-      const more = Array.from({ length: 2 }, () => this.message(true))
-      s.guestbook.queue = [...s.guestbook.queue, ...more].slice(0, GUESTBOOK_ROOM)
-      this.emit({ type: 'wrong' })
-    } else this.emit({ type: 'wrong' })
-    this.work()
-  }
-
-  private message(spam = chance(0.38)) {
-    const size = (spam ? SPAM_MESSAGES : NICE_MESSAGES).length
-    return { id: newId(), text: deal(spam ? 'spam' : 'nice', size), spam }
-  }
+  // ————————————————————————————————————————————————— the blog
 
   /** Any key will do. */
-  type(letters = 4) {
+  type(letters = 6) {
     const { blog, era } = this.state
-    if (!this.has('blog') || blog.options.length || era > 6) return
+    if (!this.has('blog') || blog.choosing || blog.rest > 0 || era > 6) return
     blog.draft += letters
     this.emit({ type: 'typed' })
     if (blog.draft >= DRAFTS[blog.text].text.length) this.finishDraft()
@@ -516,37 +553,46 @@ export class Game {
   private finishDraft() {
     const { blog } = this.state
     if (this.has('headline')) {
-      blog.waiting = 0
-      blog.options = (['evergreen', 'take', 'list'] as const).map((kind) => ({
-        kind,
-        title: HEADLINES[kind][deal(kind, HEADLINES[kind].length)],
-      }))
-    } else this.publish(DRAFTS[blog.text].title, 'plain')
+      blog.choosing = true
+      blog.helper = 0
+    } else this.publish(0)
   }
 
-  chooseHeadline(index: number) {
-    const option = this.state.blog.options[index]
-    if (option) this.publish(option.title, option.kind)
+  /** What a post would pay with each kind of headline, and how likely it is to. */
+  headline(nerve: Nerve) {
+    const loud = this.has('type4')
+    return {
+      title: DRAFTS[this.state.blog.text].titles[nerve],
+      pays: this.worth('blog', 13, 14) * NERVE_PAYS[nerve],
+      odds: [1, loud ? 0.8 : 0.65, loud ? 0.5 : 0.32][nerve],
+    }
   }
 
-  private publish(title: string, kind: PostKind) {
+  publish(nerve: Nerve, byHand = true) {
     const s = this.state
+    const { title, pays, odds } = this.headline(nerve)
+    const worked = chance(odds)
+    const paid = worked ? pays * (byHand ? 1 : 0.5) : 0
     s.blog = {
       ...s.blog,
       draft: 0,
-      options: [],
-      waiting: 0,
+      choosing: false,
+      rest: this.has('boxes3') ? 6.5 : 13,
+      helper: 0,
       text: (s.blog.text + 1) % DRAFTS.length,
       written: s.blog.written + 1,
-      posts: [{ id: newId(), title, kind, fresh: 1 }, ...s.blog.posts].slice(0, POST_ROOM),
+      posts: [{ id: newId(), title, nerve, paid }, ...s.blog.posts].slice(0, POST_ROOM),
+      echoes:
+        paid && this.has('newsletter')
+          ? [...s.blog.echoes, { in: 9, amount: paid * 0.75 }]
+          : s.blog.echoes,
     }
-    this.keep('post')
-    this.work()
-    this.burst('blog', kind === 'list' ? 25 : 6, 10)
-    this.emit({ type: 'published' })
+    this.earn('blog', paid)
+    this.emit({ type: 'published', worked, nerve })
   }
 
-  /** Puts right something that broke. */
+  // ————————————————————————————————————————————————— things that break
+
   fix(id: number, byHand = true) {
     const s = this.state
     const bug = s.bugs.list.find((one) => one.id === id)
@@ -556,14 +602,13 @@ export class Game {
       list: s.bugs.list.filter((one) => one !== bug),
       fixed: s.bugs.fixed + (byHand ? 1 : 0),
     }
-    if (bug.feature) s.frenzy = FRENZY_LASTS
-    else {
-      this.keep('bug')
-      if (byHand) this.burst('bug', 4, 4)
-    }
+    if (bug.feature) s.frenzy = FRENZY_LASTS * (this.look(6, 1) ? 2 : 1)
+    else if (byHand) this.earn('bug', this.worth('bugs', 3, 4))
     this.work()
     this.emit({ type: 'fixed', id, feature: bug.feature, byHand })
   }
+
+  // ————————————————————————————————————————————————— two buttons
 
   private newTest(): Test {
     const { label } = this.state.tests
@@ -572,7 +617,7 @@ export class Game {
       id: newId(),
       labels: [label, other === label ? (other + 1) % BUTTONS.length : other],
       better: chance(0.5) ? 1 : 0,
-      gap: between(0.1, 0.24),
+      gap: between(0.12, 0.26),
       age: 0,
       noise: [between(-0.2, 0.2), between(-0.2, 0.2)],
       picked: -1,
@@ -580,51 +625,48 @@ export class Game {
     }
   }
 
-  private addTest() {
-    const { tests } = this.state
-    tests.list = [...tests.list, this.newTest()]
+  /** What getting it right would pay this second. */
+  testPays(test: Test) {
+    return this.worth('tests', 3 + 13 * this.early(test), 6)
   }
 
   /** Goes with one of the two. The earlier it is called, the more it is worth. */
-  call(id: number, side: 0 | 1, byHand = true) {
+  call(side: 0 | 1, byHand = true) {
     const s = this.state
-    const test = s.tests.list.find((one) => one.id === id)
+    const test = s.tests.now
     if (!test || test.picked >= 0) return
     const right = side === test.better
     const early = this.early(test)
-    test.picked = side
-    test.rest = 1.7
-    s.tests.label = test.labels[side]
-    if (right) {
-      const lasts = (byHand ? 14 + 22 * early : 14) * (this.look(4, 1) ? 2 : 1)
-      s.tests.lift = Math.min(s.tests.lift + lasts, LIFT_ROOM)
-      s.tests.right += 1
-      this.keep('chart')
-      this.burst('tests', byHand ? 5 + 15 * early : 3, 5)
-    } else s.tests.wrong += 1
-    this.work()
-    this.emit({ type: 'called', id, right, early: early > 0.5 })
+    const pays = this.testPays(test) * (byHand ? 1 : 0.5)
+    s.tests = {
+      ...s.tests,
+      now: { ...test, picked: side, rest: 1.8 },
+      label: test.labels[side],
+      right: s.tests.right + (right ? 1 : 0),
+      wrong: s.tests.wrong + (right ? 0 : 1),
+    }
+    if (right) this.earn('tests', pays)
+    this.emit({ type: 'called', right, early: early > 0.5 })
   }
 
   /** 1 when a test has just started, 0 once it is sure. */
   early({ age }: Test) {
-    return Math.max(0, 1 - age / this.settles())
+    return Math.max(0, 1 - age / TEST_SETTLES)
   }
 
-  private settles() {
-    return TEST_SETTLES * (this.has('cookies') ? 0.75 : 1)
+  /** How each side of a test looks to be doing, from 0 to 1. */
+  showing({ better, gap, noise }: Test, side: 0 | 1) {
+    const lead = side === better ? gap / 2 : -gap / 2
+    return Math.max(0.04, Math.min(0.98, 0.5 + lead + noise[side]))
   }
+
+  // ————————————————————————————————————————————————— pop-ups
 
   adPays(age: number) {
-    const s = this.state
     const ripe = adRipeness(age)
+    const slots = 1.25 ** (this.state.owned.slot ?? 0)
     return (
-      (1 + ripe * 3 + (ripe === 1 ? 2 : 0)) *
-      1.17 ** Object.keys(s.done).filter((id) => TODO[id]?.era > 4 && TODO[id].sets).length *
-      (1 + (s.owned.slot ?? 0) * 0.5) *
-      (this.has('acme') ? 3 : 1) *
-      (this.look(4, 0) ? 2 : 1) *
-      4
+      this.cash() * (0.25 + ripe * 0.45 + (ripe === 1 ? 0.3 : 0)) * slots * (this.pays.ads ?? 1)
     )
   }
 
@@ -634,103 +676,174 @@ export class Game {
     if (!ad) return
     const amount = this.adPays(ad.age) * (byHand ? 1 : 0.5)
     s.ads = { ...s.ads, list: s.ads.list.filter((one) => one !== ad), closed: s.ads.closed + 1 }
-    s.money += amount
-    s.ads.earned += amount
-    if (ad.age > AD_RIPE) this.keep('ad')
-    this.work()
-    this.emit({ type: 'gain', from: `ad-${id}`, amount, money: true })
+    this.bank(`ad-${id}`, amount)
   }
 
-  /** Off and on again. The others have to carry its people while it is gone. */
-  restart(id: number) {
+  // ————————————————————————————————————————————————— sponsors
+
+  private ring() {
     const s = this.state
-    const server = s.servers.list.find((one) => one.id === id)
-    if (!server || server.down) return
-    // Catching one just before it goes is worth something. Doing it for no reason isn't.
-    if (server.load > SERVER_BUSY) this.burst('servers', 4, 2)
-    this.setServer(id, { load: 0, down: RESTART_TAKES, restarting: true })
-    this.emit({ type: 'restart', id })
+    const left = BRANDS.map((_, index) => index).filter((one) => !s.sponsors.signed.includes(one))
+    if (!left.length) return
+    s.sponsors = {
+      ...s.sponsors,
+      call: {
+        id: newId(),
+        brand: pick(left),
+        offer: this.cash() * between(5, 9) * (this.pays.sponsors ?? 1),
+        asks: 0,
+        left: RING_LASTS * this.patience(),
+      },
+    }
+    this.emit({ type: 'ringing' })
   }
 
-  private addServer() {
-    const { servers } = this.state
-    const load = servers.list.length ? 0.1 : 0.35
-    servers.list = [...servers.list, { id: newId(), load, down: 0, restarting: false }]
-  }
-
-  private setServer(id: number, change: Partial<Server>) {
-    const { servers } = this.state
-    servers.list = servers.list.map((one) => (one.id === id ? { ...one, ...change } : one))
-    this.work()
-  }
-
-  /** What the cloud asks for. */
-  scaleCost() {
-    return this.adPays(AD_RIPE) * 1.5
-  }
-
-  scaleUp() {
+  /** Asks for more. They might give it, and they might hang up. */
+  haggle() {
     const s = this.state
-    const cost = this.scaleCost()
-    if (!this.has('cloud') || s.servers.scaled > 0 || s.money < cost) return
-    s.money -= cost
-    s.servers.scaled = SCALE_LASTS
-    s.servers.list = s.servers.list.map((one) => ({ ...one, load: one.load * 0.3, down: 0 }))
-    this.work()
-    this.emit({ type: 'scaled' })
+    const { call } = s.sponsors
+    if (!call) return
+    if (!chance(STAYS[Math.min(call.asks, STAYS.length - 1)])) {
+      this.hangUp(true)
+      return
+    }
+    const next: Call = {
+      ...call,
+      asks: call.asks + 1,
+      offer: call.offer * 1.55,
+      // They're listening. There is time to think about it.
+      left: Math.max(call.left, 9 * this.patience()),
+    }
+    s.sponsors = { ...s.sponsors, call: next }
+    this.emit({ type: 'raised' })
   }
 
-  /** A crowd, all at once. */
-  private spike() {
-    const { servers } = this.state
-    servers.spike = SPIKE_LASTS * (this.look(6, 2) ? 2 : 1)
-    this.work()
-    this.emit({ type: 'spike' })
-  }
-
-  post(topic: Topic, byHand = true) {
+  private hangUp(theirs: boolean) {
     const s = this.state
-    if (!s.stock[topic] || !s.feed.trend) return
-    s.stock = { ...s.stock, [topic]: s.stock[topic] - 1 }
-    const hit = topic === s.feed.trend
+    s.sponsors = {
+      ...s.sponsors,
+      call: null,
+      next: between(11, 18),
+      lost: s.sponsors.lost + 1,
+    }
+    if (theirs) this.emit({ type: 'hungup' })
+  }
+
+  sign(byHand = true) {
+    const s = this.state
+    const { call } = s.sponsors
+    if (!call) return
+    s.sponsors = {
+      ...s.sponsors,
+      call: null,
+      next: between(14, 24),
+      signed: [...s.sponsors.signed, call.brand],
+    }
+    this.bank('sponsors', call.offer * (byHand ? 1 : 0.6))
+    this.work()
+    this.emit({ type: 'signed' })
+  }
+
+  // ————————————————————————————————————————————————— the Feed
+
+  private patience() {
+    return this.has('boxes5') ? 1.5 : 1
+  }
+
+  /** How long a trend lasts. The longer the streak, the quicker everybody is. */
+  trendLasts() {
+    return Math.max(4.5, 8 - this.state.feed.streak * 0.3) * this.patience()
+  }
+
+  feedPays() {
+    return this.worth('feed', 3 * (1 + 0.25 * this.state.feed.streak), 3)
+  }
+
+  private newTrend() {
+    const s = this.state
+    const shot = deal('trend', SHOTS.length)
+    // One of each thing, or there would be two right answers.
+    const others = shuffle(SHOTS.map((_, index) => index)).filter(
+      (one, at, all) =>
+        SHOTS[one].thing !== SHOTS[shot].thing &&
+        all.findIndex((two) => SHOTS[two].thing === SHOTS[one].thing) === at
+    )
+    const trend: Trend = {
+      id: newId(),
+      shot,
+      choices: shuffle([shot, ...others.slice(0, 3)]),
+      left: this.trendLasts(),
+      picked: -1,
+    }
+    s.feed = { ...s.feed, trend }
+    this.emit({ type: 'trending' })
+  }
+
+  post(shot: number, byHand = true) {
+    const s = this.state
+    const { trend } = s.feed
+    if (!trend || trend.picked >= 0) return
+    const hit = shot === trend.shot
+    const pays = this.feedPays() * (byHand ? 1 : 0.5)
+    const streak = hit ? s.feed.streak + (byHand ? 1 : 0) : 0
+    const viral = streak >= VIRAL_AT
     s.feed = {
       ...s.feed,
-      trend: null,
-      rest: hit ? between(3, 6) : 2,
-      helper: 0,
+      trend: { ...trend, picked: shot, left: hit ? 0.7 : 1.4 },
+      streak: viral ? 0 : streak,
       hits: s.feed.hits + (hit ? 1 : 0),
-      hype: Math.max(0, Math.min(FEED_FULL, s.feed.hype + (hit ? 1 : -1))),
-      posted: [{ id: newId(), topic, hit, at: s.playedFor }, ...s.feed.posted].slice(0, 3),
+      best: Math.max(s.feed.best, streak),
     }
-    this.work()
-    if (hit) {
-      this.burst('feed', byHand ? 10 : 4, 5)
-      // Everybody comes round to have a look.
-      if (byHand && this.state.servers.list.length) this.spike()
+    if (hit) this.earn('feed', pays)
+    if (viral) {
+      s.viral = VIRAL_LASTS
+      this.work()
+      this.emit({ type: 'viral' })
     }
-    this.emit({ type: 'posted', hit })
+    this.emit({ type: 'posted', hit, streak })
   }
+
+  // ————————————————————————————————————————————————— questions
+
+  chatPays() {
+    return this.worth('chat', 8, 6)
+  }
+
+  /** `which` is the answer as it was written, so 0 is the kind one. */
+  answer(id: number, which: number, byHand = true) {
+    const s = this.state
+    const one = s.chat.list.find((chat) => chat.id === id)
+    if (!one || one.said >= 0) return
+    const right = which === 0
+    s.chat = {
+      ...s.chat,
+      list: s.chat.list.map((chat) => (chat === one ? { ...chat, said: which, left: 1.7 } : chat)),
+      helped: s.chat.helped + (right ? 1 : 0),
+    }
+    if (right) this.earn(`chat-${id}`, this.chatPays() * (byHand ? 1 : 0.5))
+    this.emit({ type: 'answered', right, id })
+  }
+
+  // ————————————————————————————————————————————————— the form
 
   answerCaptcha(picked: number[]) {
     const s = this.state
     const { cells, right } = PUZZLES[s.captcha.puzzle]
-    const passed = cells.every((cell, index) => right.includes(cell) === picked.includes(index))
-    if (!passed) {
+    if (!cells.every((_, index) => right.includes(index) === picked.includes(index))) {
       this.nextPuzzle()
       this.emit({ type: 'wrong' })
-      return false
+      return
     }
     s.captcha = {
       ...s.captcha,
       open: false,
       waiting: 0,
-      next: between(45, 70),
-      verified: this.look(6, 1) ? 50 : 25,
+      next: between(40, 60),
+      verified: 25,
       solved: s.captcha.solved + 1,
     }
     this.work()
     this.emit({ type: 'verified' })
-    return true
   }
 
   private nextPuzzle() {
@@ -785,7 +898,8 @@ export class Game {
       space.last += 1
       return
     }
-    for (const { id, linked, broken } of space.list) if (linked && !broken) this.tug(id, 0.025)
+    const pull = this.has('orbit') ? 0.05 : 0.025
+    for (const { id, linked, broken } of space.list) if (linked && !broken) this.tug(id, pull)
   }
 
   private swallow(id: number) {
@@ -796,8 +910,7 @@ export class Game {
     s.space.swallowed += 1
     const worth = (this.has('ring') ? 2 : 1) * (this.has('gravity') ? 3 : 1)
     s.space.left = Math.max(0, s.space.left - 0.021 * site.weight * worth)
-    this.keep(pick(TOPICS))
-    this.burst('planet', 6 * site.weight, 10)
+    this.earn('planet', 6 * site.weight * this.rates.perSecond + 10 * this.rates.perClick)
     this.emit({ type: 'swallowed', id, weight: site.weight })
     if (s.space.left <= 0) {
       s.space.list = []
@@ -890,7 +1003,7 @@ export class Game {
     const step = this.nextGoodbye()
     if (!step) return
     s.ending += 1
-    s.visits = step.visits
+    s.visits = Math.round(10 ** (Math.log10(Math.max(1, s.lifetime)) * step.leaves))
     if (!step.before) {
       s.finishedIn = s.playedFor
       s.era = 9
@@ -907,6 +1020,11 @@ export class Game {
   /** The very last thing on the list. */
   launch() {
     this.state.done = { ...this.state.done, publish: Math.round(this.state.finishedIn) }
+  }
+
+  /** It was always somebody else's to give. */
+  christen(name: string) {
+    this.state.name = name.trim().slice(0, 24)
   }
 
   /** The moment of the site that is on the screen. */
@@ -942,7 +1060,7 @@ export class Game {
 
   /** How well each part of the page is looked after. */
   care(): Care {
-    const care: Care = { paint: 1, type: 1, hero: 1, button: 1, boxes: 1, strips: 1 }
+    const care: Care = { paint: 1, type: 1, hero: 1, button: 1, boxes: 1, strips: 1, photo: 1 }
     const view = this.view()
     for (const id in this.state.done) {
       const sets = TODO[id]?.sets
@@ -976,10 +1094,10 @@ export class Game {
 
   /** How far the page has started to bend under its own weight. */
   bend() {
-    if (!this.shows('library')) return 0
-    const libraries = Math.min(this.count('library') / 50, 1)
+    if (!this.shows('huge')) return 0
+    const photos = Math.min(this.count('huge') / 50, 1)
     return (
-      0.12 * libraries +
+      0.12 * photos +
       (this.shows('scroll') ? 0.08 : 0) +
       (this.shows('scales') ? 0.3 : 0) +
       (this.shows('unweigh') ? 0.5 : 0)
@@ -1007,19 +1125,21 @@ export class Game {
     const earned = this.rates.perSecond * dt
     s.visits += earned
     s.lifetime += earned
+    if (this.rates.takes) this.bank('', this.rates.takes * dt)
     if (s.frenzy) s.frenzy = Math.max(0, s.frenzy - dt)
+    if (s.viral) s.viral = Math.max(0, s.viral - dt)
 
     if (s.era === 7) this.drift(dt)
     else {
-      if (this.has('guestbook')) this.tickGuestbook(dt)
       if (this.has('blog')) this.tickBlog(dt)
       if (this.has('js')) this.tickBugs(dt)
       if (this.has('ads')) this.tickAds(dt)
+      if (this.has('sponsors')) this.tickSponsors(dt)
+      if (this.has('tests')) this.tickTests(dt)
+      if (this.has('chat')) this.tickChat(dt)
       if (this.has('captcha')) this.tickCaptcha(dt)
       if (this.has('drift')) this.tickWalk(dt)
-      if (s.tests.list.length) this.tickTests(dt)
     }
-    if (s.servers.list.length && !this.has('orbit')) this.tickServers(dt)
     if (this.has('feed')) this.tickFeed(dt)
     this.work()
   }
@@ -1039,36 +1159,27 @@ export class Game {
     this.emit({ type: 'peeled' })
   }
 
-  private tickGuestbook(dt: number) {
-    const { guestbook } = this.state
-    guestbook.next -= dt
-    if (guestbook.next <= 0) {
-      guestbook.next = between(4, 8)
-      if (guestbook.queue.length < GUESTBOOK_ROOM)
-        guestbook.queue = [...guestbook.queue, this.message()]
-    }
-    if (this.has('john') && guestbook.queue.length) {
-      guestbook.helper += dt
-      if (guestbook.helper > 9) {
-        guestbook.helper = 0
-        const [first] = guestbook.queue
-        this.judge(first.id, !first.spam, false)
-      }
-    }
-  }
-
   private tickBlog(dt: number) {
     const { blog } = this.state
-    const slower = this.has('follow') ? 2 : 1
-    for (const post of blog.posts) post.fresh -= dt / (POST_LIFE[post.kind] * slower)
-    if (blog.posts.some(({ fresh }) => fresh <= 0))
-      blog.posts = blog.posts.filter(({ fresh }) => fresh > 0)
-    if (!this.has('tk')) return
-    if (blog.options.length) {
-      blog.waiting += dt
-      if (blog.waiting > 7) this.chooseHeadline(Math.floor(Math.random() * 3))
+    if (blog.echoes.length) {
+      for (const echo of blog.echoes) echo.in -= dt
+      for (const { amount } of blog.echoes.filter((echo) => echo.in <= 0))
+        this.earn('newsletter', amount)
+      if (blog.echoes.some((echo) => echo.in <= 0))
+        blog.echoes = blog.echoes.filter((echo) => echo.in > 0)
+    }
+    if (blog.rest > 0) {
+      blog.rest = Math.max(0, blog.rest - dt)
+      if (!blog.rest) this.emit({ type: 'idea' })
+      return
+    }
+    if (!this.has('grandmother')) return
+    if (blog.choosing) {
+      // She waits to see whether anybody has a view. She doesn't hold with lying.
+      blog.helper += dt
+      if (blog.helper > 8) this.publish(1, false)
     } else {
-      blog.draft += dt * 5
+      blog.draft += dt * 8
       if (blog.draft >= DRAFTS[blog.text].text.length) this.finishDraft()
     }
   }
@@ -1076,38 +1187,39 @@ export class Game {
   private tickBugs(dt: number) {
     const { bugs } = this.state
     const add = (feature: boolean) => {
+      const id = newId()
       bugs.list = [
         ...bugs.list,
         {
-          id: newId(),
+          id,
           feature,
           left: feature ? 15 : Infinity,
           spot: Math.random(),
           kind: Math.floor(Math.random() * 100),
         },
       ]
-      this.emit({ type: 'broke', id: bugs.list[bugs.list.length - 1].id })
+      this.emit({ type: 'broke', id })
     }
     bugs.next -= dt
     if (bugs.next <= 0) {
-      bugs.next = between(7, 12)
+      bugs.next = between(9, 15)
       if (bugs.list.length < BUG_ROOM) add(false)
     }
     if (this.has('feature')) {
       bugs.nextFeature -= dt
       if (bugs.nextFeature <= 0) {
-        bugs.nextFeature = between(55, 85)
+        bugs.nextFeature = between(50, 80)
         add(true)
       }
       for (const bug of bugs.list) if (bug.feature) bug.left -= dt
       if (bugs.list.some(({ left }) => left <= 0))
         bugs.list = bugs.list.filter(({ left }) => left > 0)
     }
-    if (this.has('checks')) {
-      bugs.checks += dt
+    if (this.has('hardhat')) {
+      bugs.helper += dt
       const oldest = bugs.list.find(({ feature }) => !feature)
-      if (bugs.checks > 11 && oldest) {
-        bugs.checks = 0
+      if (bugs.helper > 12 && oldest) {
+        bugs.helper = 0
         this.fix(oldest.id, false)
       }
     }
@@ -1115,138 +1227,125 @@ export class Game {
 
   private tickTests(dt: number) {
     const { tests } = this.state
-    if (tests.lift > 0) tests.lift = Math.max(0, tests.lift - dt)
-    for (const test of tests.list) {
-      if (test.picked >= 0) {
-        test.rest -= dt
-        if (test.rest <= 0)
-          tests.list = tests.list.map((one) => (one === test ? this.newTest() : one))
-        continue
-      }
-      test.age += dt
-      // All over the place to begin with. It wanders less the more people have seen it.
-      const wild = 0.34 * this.early(test) + 0.012
-      for (const side of [0, 1] as const)
-        test.noise[side] +=
-          (Math.random() - 0.5) * wild * 9 * Math.sqrt(dt) * 0.55 - test.noise[side] * dt * 1.6
-      if (this.has('jane') && test.age > this.settles() * 1.25)
-        this.call(test.id, test.better, false)
-      else if (test.age > TEST_FIZZLES)
-        tests.list = tests.list.map((one) => (one === test ? this.newTest() : one))
+    const test = tests.now
+    if (!test) {
+      tests.next -= dt
+      if (tests.next <= 0) tests.now = this.newTest()
+      return
     }
-  }
-
-  /** How each side of a test looks to be doing, from 0 to 1. */
-  showing({ better, gap, noise }: Test, side: 0 | 1) {
-    const lead = side === better ? gap / 2 : -gap / 2
-    return Math.max(0.04, Math.min(0.98, 0.5 + lead + noise[side]))
+    if (test.picked >= 0) {
+      test.rest -= dt
+      if (test.rest <= 0) {
+        tests.now = null
+        tests.next = between(4, 8)
+      }
+      return
+    }
+    test.age += dt
+    // All over the place to begin with. It wanders less the more people have seen it.
+    const wild = 0.34 * this.early(test) + 0.012
+    for (const side of [0, 1] as const)
+      test.noise[side] +=
+        (Math.random() - 0.5) * wild * 9 * Math.sqrt(dt) * 0.55 - test.noise[side] * dt * 1.6
+    if (this.has('pointing') && test.age > TEST_SETTLES * 1.2) this.call(test.better, false)
+    else if (test.age > TEST_FIZZLES) {
+      tests.now = null
+      tests.next = between(4, 8)
+    }
   }
 
   private tickAds(dt: number) {
     const s = this.state
     const { ads } = s
-    const room = 2 + (s.owned.slot ?? 0)
+    const room = (this.has('boxes4') ? 3 : 2) + (s.owned.slot ?? 0)
     ads.next -= dt
-    const open = (parent?: number) => {
+    const open = () => {
       ads.list = [...ads.list, { id: newId(), ad: deal('ad', ADS.length), age: 0 }]
-      if (parent === undefined) ads.next = between(4, 8)
       this.emit({ type: 'popup' })
     }
-    if (ads.next <= 0 && ads.list.length < room) open()
+    if (ads.next <= 0) {
+      ads.next = between(4, 7)
+      if (ads.list.length < room) open()
+    }
     for (const ad of ads.list) {
       ad.age += dt
-      // Left alone too long, they have children.
-      if (ad.age > 40 && ads.list.length < room + 3) {
-        ad.age = AD_RIPE + 1
-        open(ad.id)
-      }
+      if (ad.age < AD_BREEDS || ads.list.length > room) continue
+      ad.age = AD_RIPE + 1
+      open()
     }
-    if (this.has('agents')) {
-      ads.agent += dt
-      const ripe = ads.list.find(({ age }) => age > AD_RIPE)
-      if (ads.agent > 4 && ripe) {
-        ads.agent = 0
-        this.closeAd(ripe.id, false)
-      }
+    if (!this.has('salad')) return
+    ads.helper += dt
+    const late = ads.list.find(({ age }) => age > AD_RIPE + 4)
+    if (ads.helper > 3 && late) {
+      ads.helper = 0
+      this.closeAd(late.id, false)
     }
   }
 
-  /** How long a server lasts by itself. */
-  serverLasts() {
-    return (
-      26 *
-      (this.has('admin') ? 1.5 : 1) *
-      (this.has('motors') ? 2 : 1) *
-      (this.look(5, 2) ? 1.4 : 1) *
-      (this.state.servers.scaled > 0 ? 3 : 1)
-    )
-  }
-
-  private tickServers(dt: number) {
-    const { servers } = this.state
-    if (servers.spike > 0) servers.spike = Math.max(0, servers.spike - dt)
-    if (servers.scaled > 0) servers.scaled = Math.max(0, servers.scaled - dt)
-    servers.nextSpike -= dt
-    if (servers.nextSpike <= 0) {
-      servers.nextSpike = between(50, 80)
-      this.spike()
+  private tickSponsors(dt: number) {
+    const { sponsors } = this.state
+    const { call } = sponsors
+    if (!call) {
+      sponsors.next -= dt
+      if (sponsors.next <= 0) this.ring()
+      return
     }
-    const up = servers.list.filter(({ down }) => !down).length
-    // Everybody who was on the ones that are down has gone to the ones that aren't.
-    const share = up ? Math.min(2.5, servers.list.length / up) : 1
-    const rush = servers.spike > 0 ? 2 : 1
-    for (const [index, server] of servers.list.entries()) {
-      if (server.down) {
-        server.down = Math.max(0, server.down - dt)
-        if (!server.down) {
-          server.restarting = false
-          server.load = 0.08
-        }
-        continue
-      }
-      // Never quite the same pace, or they would all go at once.
-      const pace = 0.8 + 0.4 * Math.abs(Math.sin(server.id * 2.3 + index))
-      server.load += (dt / this.serverLasts()) * share * rush * pace
-      if (server.load < 1) continue
-      servers.crashed += 1
-      server.load = 0
-      server.down = CRASH_TAKES
-      server.restarting = false
-      this.emit({ type: 'crash', id: server.id })
-    }
-  }
-
-  private nextTrend() {
-    const s = this.state
-    const possible = TOPICS.filter((topic) => s.era === 7 || this.has(MADE_BY[topic]))
-    // Mostly things there are some of, so that it is a choice more often than a wait.
-    const ready = possible.filter((topic) => s.stock[topic])
-    return pick(ready.length && chance(0.65) ? ready : possible)
+    call.left -= dt
+    if (call.left > 0) return
+    if (this.has('hands')) this.sign(false)
+    else this.hangUp(true)
   }
 
   private tickFeed(dt: number) {
     const s = this.state
     const { feed } = s
-    if (!feed.trend) {
+    const { trend } = feed
+    if (!trend) {
       feed.rest -= dt
-      if (feed.rest > 0) return
-      feed.trend = feed.next
-      feed.next = this.nextTrend()
-      feed.patience = 1
+      if (feed.rest <= 0) this.newTrend()
       return
     }
-    const lasts = 22 * (this.has('study') ? 1.6 : 1) * (this.look(5, 1) ? 1.4 : 1)
-    feed.patience -= dt / lasts
-    if (this.has('phone')) {
-      feed.helper += dt
-      if (feed.helper > 11 && s.stock[feed.trend]) {
-        this.post(feed.trend, false)
-        return
+    trend.left -= dt
+    if (trend.left > 0) return
+    if (trend.picked < 0 && this.has('couple')) {
+      // They know what they're doing, but it isn't his streak.
+      this.post(trend.shot, false)
+      return
+    }
+    const hit = trend.picked === trend.shot
+    s.feed = {
+      ...feed,
+      trend: null,
+      streak: trend.picked < 0 ? 0 : feed.streak,
+      rest: hit ? between(1.4, 3) : between(5, 8),
+    }
+  }
+
+  private tickChat(dt: number) {
+    const s = this.state
+    const { chat } = s
+    chat.next -= dt
+    if (chat.next <= 0) {
+      chat.next = between(9, 16)
+      if (chat.list.length < CHAT_ROOM) {
+        chat.list = [
+          ...chat.list,
+          {
+            id: newId(),
+            question: deal('question', QUESTIONS.length),
+            order: shuffle([0, 1, 2]),
+            left: CHAT_LASTS * this.patience(),
+            said: -1,
+          },
+        ]
+        this.emit({ type: 'asked' })
       }
     }
-    if (feed.patience > 0) return
-    s.feed = { ...feed, trend: null, rest: 3, helper: 0, hype: Math.max(0, feed.hype - 1) }
-    this.emit({ type: 'missed' })
+    for (const one of chat.list) one.left -= dt
+    const late = chat.list.find(({ left, said }) => left <= 0 && said < 0)
+    if (late && this.has('headset')) this.answer(late.id, 0, false)
+    if (s.chat.list.some(({ left }) => left <= 0))
+      s.chat = { ...s.chat, list: s.chat.list.filter(({ left }) => left > 0) }
   }
 
   private tickCaptcha(dt: number) {
@@ -1284,6 +1383,7 @@ export class Game {
     const amount = this.rates.perSecond * counted * 0.5
     s.visits += amount
     s.lifetime += amount
+    this.bank('', this.rates.takes * counted * 0.5)
     return amount
   }
 }
