@@ -378,6 +378,39 @@
   width: 112px;
 }
 
+/* In a raccoon's eyes, in the dark, there's only ever the shine. */
+.shine {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  display: flex;
+  gap: 58px;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: arrive 1400ms 3200ms both;
+}
+
+.shine i {
+  width: 34px;
+  height: 21px;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  background: radial-gradient(circle, #1a1208 0 5px, #ffe27a 6px 60%, #c98f1e);
+  box-shadow: 0 0 26px rgb(255 205 90 / 0.55);
+  animation: shut 5200ms 5s infinite;
+}
+
+@keyframes shut {
+  0%,
+  95%,
+  100% {
+    scale: 1;
+  }
+
+  97% {
+    scale: 1 0.06;
+  }
+}
+
 @media (max-width: 860px) {
   .space-top {
     right: 14px;

@@ -257,6 +257,12 @@
   white-space: nowrap;
 }
 
+/* In whatever the heading's in, which is always something it can be read against. */
+.mod header .takes {
+  color: inherit;
+  opacity: 0.8;
+}
+
 .takes {
   color: var(--soft);
   font-size: 0.875rem;
@@ -321,8 +327,19 @@
 
 .shots {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
+}
+
+/* One row of them, right across. On a phone it's two. */
+.shots[data-wide] {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+@media (max-width: 860px) {
+  .shots[data-wide] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .shots li {
@@ -365,6 +382,63 @@
   color: var(--soft);
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+
+/* Everything there isn't room for at full size. It's all still here. */
+.rest {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.rest[data-many] {
+  grid-template-columns: repeat(auto-fill, minmax(27px, 1fr));
+  gap: 3px;
+}
+
+:is(.rest, .leaves) li {
+  min-width: 0;
+  animation: slide-in 260ms var(--out);
+}
+
+/* A page each: a photo of me, and some writing nobody can read from here. */
+.leaves {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 17px);
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.leaves li {
+  height: 23px;
+  padding: 2px;
+  outline: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  outline-offset: -1px;
+  background:
+    repeating-linear-gradient(rgb(0 0 0 / 0.45) 0 1px, transparent 1px 3px) 2px 14px / 13px 7px
+      no-repeat,
+    #fff;
+}
+
+.leaves .photo {
+  width: 13px;
+  height: 10px;
+  object-fit: cover;
+  object-position: 50% 25%;
+}
+
+.every-language {
+  margin-top: 18px;
+  color: var(--soft);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.every-language ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
 }
 
 /* ——— blog */
@@ -513,12 +587,46 @@
   font-weight: 400;
 }
 
+.archive {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.archive summary {
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.archive ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  overflow: hidden auto;
+  max-height: 9.5em;
+}
+
+.archive li[data-flop] {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
 /* ——— the shop */
 
 .goods-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 10px;
+}
+
+.goods-list[data-small] {
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.goods-list[data-small] li {
+  font-size: 0.6875rem;
 }
 
 .goods-list li {
@@ -976,19 +1084,19 @@
 }
 
 /* It comes off if you pay. */
-.pic[data-trial]::after {
+.pic[data-sample]::after {
   position: absolute;
   inset: 62% 0 0;
   display: grid;
   place-items: center;
   color: rgb(255 255 255 / 0.9);
   font:
-    700 1.7rem/1 Arial,
+    700 1.15rem/1 Arial,
     Helvetica,
     sans-serif;
   letter-spacing: 0.08em;
   text-shadow: 0 0 3px rgb(0 0 0 / 0.55);
-  content: 'TRIAL';
+  content: 'SAMPLE';
   rotate: -14deg;
 }
 
@@ -1074,6 +1182,11 @@
   margin-top: 12px;
 }
 
+.jumping[data-many] {
+  grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+  gap: 3px;
+}
+
 /* They went up. That was it. */
 .jumping .photo {
   aspect-ratio: 3 / 2;
@@ -1082,6 +1195,15 @@
 
 .jumping .photo:nth-child(even) {
   animation-delay: -0.9s;
+}
+
+/* With this many, they go up in one go. */
+.jumping[data-many] {
+  animation: hover 1.6s infinite alternate ease-in-out;
+}
+
+.jumping[data-many] .photo {
+  animation: none;
 }
 
 @keyframes hover {
@@ -1294,7 +1416,7 @@
 .ad {
   position: fixed;
   z-index: 45;
-  /* Never on top of the big button, or of what the counter's saying. That would only be rude. */
+  /* Never on top of the big button, or of what the raccoon's saying. That would only be rude. */
   top: calc(46% + var(--y) * (54% - 220px));
   left: calc(10px + var(--x) * 0.62 * (100vw - 344px - 270px));
   width: 236px;
@@ -1847,42 +1969,52 @@
   content: 'New job';
 }
 
-.my-name > button {
+/* In pencil, a bit skew, and not by whoever wrote the rest of it. */
+.old-note > button {
   border-style: dashed;
 }
 
-.my-name .cost {
+.old-note .what b,
+.goodbye .what b {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.old-note .what {
+  color: var(--list-soft);
+}
+
+.old-note .what b {
+  position: relative;
+  width: fit-content;
+  rotate: -1.2deg;
+}
+
+.old-note .cost {
   font-style: italic;
 }
 
-.name-me {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 2px solid var(--accent);
+/* The raccoon has had a go at it. */
+.old-note[data-scribbled] .what b::after {
+  position: absolute;
+  inset: -1px -7px;
+  background: currentcolor;
+  opacity: 0.6;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 24' preserveAspectRatio='none'%3E%3Cpath d='M2 14 14 6 12 19 28 5 25 20 42 6 39 18 56 5 53 20 70 6 67 19 84 5 81 19 98 6 95 18 112 7 108 17 118 11' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  content: '';
 }
 
-.name-me :is(b, small) {
-  display: block;
-}
-
-.name-me b {
-  font-size: 1.1875rem;
-}
-
-.name-me small {
-  color: var(--list-soft);
-  font-size: 0.875rem;
-}
-
-.name-me input {
-  width: 100%;
-  margin-top: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--list-line);
-  background: #fff;
-  color: #000;
-  font-size: 1.125rem;
+/* Where a word used to be. */
+.worn {
+  display: inline-block;
+  width: 5.3em;
+  height: 0.72em;
+  vertical-align: -0.02em;
+  background: currentcolor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 106 14' preserveAspectRatio='none'%3E%3Cg%3E%3Crect x='1.0' y='3.9' width='2.8' height='3.9' rx='.7' opacity='0.15'/%3E%3Crect x='5.4' y='3.3' width='2.4' height='4.2' rx='.7' opacity='0.14'/%3E%3Crect x='9.2' y='3.7' width='2.2' height='2.4' rx='.7' opacity='0.48'/%3E%3Crect x='12.2' y='7.2' width='3.5' height='3.3' rx='.7' opacity='0.37'/%3E%3Crect x='17.0' y='3.1' width='3.3' height='7.9' rx='.7' opacity='0.24'/%3E%3Crect x='21.1' y='5.2' width='3.2' height='2.7' rx='.7' opacity='0.2'/%3E%3Crect x='25.9' y='4.6' width='2.5' height='5.8' rx='.7' opacity='0.15'/%3E%3Crect x='29.1' y='7.6' width='2.2' height='3.2' rx='.7' opacity='0.26'/%3E%3Crect x='33.0' y='4.6' width='3.1' height='4.7' rx='.7' opacity='0.42'/%3E%3Crect x='37.2' y='5.4' width='3.3' height='5.4' rx='.7' opacity='0.43'/%3E%3Crect x='41.6' y='3.3' width='2.2' height='7.9' rx='.7' opacity='0.45'/%3E%3Crect x='44.6' y='3.2' width='2.8' height='4.9' rx='.7' opacity='0.45'/%3E%3Crect x='49.1' y='3.9' width='2.9' height='7.3' rx='.7' opacity='0.38'/%3E%3Crect x='53.7' y='7.4' width='3.5' height='4.7' rx='.7' opacity='0.32'/%3E%3Crect x='59.0' y='8.4' width='2.8' height='2.4' rx='.7' opacity='0.55'/%3E%3Crect x='64.0' y='5.4' width='2.8' height='3.7' rx='.7' opacity='0.13'/%3E%3Crect x='68.3' y='3.8' width='1.3' height='3.0' rx='.7' opacity='0.45'/%3E%3Crect x='70.4' y='5.5' width='3.3' height='3.5' rx='.7' opacity='0.15'/%3E%3Crect x='75.1' y='7.2' width='3.2' height='5.3' rx='.7' opacity='0.49'/%3E%3Crect x='79.4' y='5.0' width='3.3' height='4.5' rx='.7' opacity='0.53'/%3E%3Crect x='83.5' y='4.6' width='1.8' height='3.1' rx='.7' opacity='0.33'/%3E%3Crect x='87.0' y='3.0' width='2.2' height='3.6' rx='.7' opacity='0.28'/%3E%3Crect x='90.9' y='4.6' width='2.4' height='7.7' rx='.7' opacity='0.39'/%3E%3Crect x='95.3' y='9.9' width='3.1' height='2.3' rx='.7' opacity='0.5'/%3E%3Crect x='100.5' y='5.3' width='1.4' height='4.4' rx='.7' opacity='0.39'/%3E%3Crect x='102.6' y='4.6' width='1.6' height='2.4' rx='.7' opacity='0.27'/%3E%3C/g%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
 }
 
 .task .cost {

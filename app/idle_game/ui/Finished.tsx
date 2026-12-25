@@ -1,43 +1,26 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { full, playtime, short } from '../game/numbers'
+import { FAREWELL, OPENING } from '../game/story'
 import type { GameState } from '../game/types'
 import { sound } from '../fx/sound'
-import type { Mood } from '../fx/photos'
 import { Portrait } from './parts'
 import { useGame, useRunner } from './runner'
+import { Line } from './Site'
 
-/** What is said, how it looks saying it, and how long before the next. */
-const scene = (name: string): { line: string; mood: Mood; lasts: number }[] => [
-  { line: `${name}.`, mood: 'smile', lasts: 2800 },
-  { line: `Hi. I’m ${name}.`, mood: 'glad', lasts: 3400 },
-  { line: 'I practised that. It’s much better with the end on.', mood: 'smile', lasts: 4600 },
-  {
-    line: 'So that’s everything on the list. It’s finished. This is the bit where they take the counter off.',
-    mood: 'smile',
-    lasts: 6600,
-  },
-  { line: 'Here comes Connor.', mood: 'rest', lasts: 3600 },
-  { line: 'Connor’s having a look round. Connor’s got to the fish.', mood: 'rest', lasts: 4800 },
-  {
-    line: 'It’s all right. I got all the way to one, and I had a really good time.',
-    mood: 'rest',
-    lasts: 5600,
-  },
-  { line: 'Oh.', mood: 'rest', lasts: 3000 },
-  { line: 'Connor says I can stay.', mood: 'glad', lasts: 0 },
-]
+/** How long a page has to be left alone before anybody looks out of it. */
+const PEEKS_AFTER = 16000
 
 const some = (count: number, one: string, many = `${one}s`) =>
   `${full(count)} ${count === 1 ? one : many}`
 
-const totals = ({ clicks, blog, sponsors, ads, feed, walk, lifetime }: GameState) => [
-  `${short(lifetime)} visits`,
-  `${some(clicks, 'press', 'presses')} of the button, by you`,
-  `${some(blog.written, 'blog post')}, mostly true`,
-  `${some(sponsors.signed.length, 'company', 'companies')} who paid to be near me`,
+const totals = ({ clicks, blog, sponsors, ads, walk, excuses, lifetime }: GameState) => [
+  `${short(lifetime)} visits, all gone home`,
+  `${some(clicks, 'press', 'presses')} of the button`,
+  `${some(blog.written, 'blog post')}, some of them true`,
+  `${some(sponsors.signed.length, 'company', 'companies')} paid back`,
   `${some(ads.closed, 'pop-up')} closed`,
-  `${some(feed.hits, 'time')} everybody got the photo they wanted`,
   ...(walk.caught ? [`${some(walk.caught, 'time')} you went and fetched the button`] : []),
+  ...(excuses ? [`${some(excuses, 'time')} you were told to ignore the old note`] : []),
 ]
 
 const After = () => {
@@ -46,10 +29,9 @@ const After = () => {
   const { state } = game
   return (
     <div className="after">
-      <p className="finished-line">
-        Site finished <b>100%</b>
+      <p>
+        Site finished: 0%. It took {playtime(state.finishedIn)} to put it back how you found it.
       </p>
-      <p>It took the two of us {playtime(state.finishedIn)}.</p>
       <ul className="totals">
         {totals(state).map((line) => (
           <li key={line}>{line}</li>
@@ -66,65 +48,80 @@ const After = () => {
           Watch it all being built
         </button>
         {sure ? (
-          <button onClick={startOver}>Really? All the way back to zero?</button>
+          <button onClick={startOver}>Really? You know what it’s like</button>
         ) : (
-          <button onClick={() => setSure(true)}>Start again</button>
+          <button onClick={() => setSure(true)}>Wake the raccoon</button>
         )}
+        {/* A full page load, so nothing of the game's is left behind. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/">See Connor’s other work</a>
       </p>
     </div>
   )
 }
 
-/** The finished site: the counter on a shelf, and what Connor put up next to it. */
+/** Two ears and a pair of eyes, over the bottom of the page. It's gone if anybody moves on it. */
+const Peek = () => {
+  const [out, setOut] = useState(false)
+  const [seen, setSeen] = useState(0)
+  useEffect(() => {
+    const timer = setTimeout(() => setOut(true), PEEKS_AFTER * (1 + seen))
+    return () => clearTimeout(timer)
+  }, [seen])
+  return (
+    <div
+      className="peek"
+      data-out={out || undefined}
+      aria-hidden
+      onPointerEnter={() => {
+        setOut(false)
+        setSeen(seen + 1)
+      }}
+    >
+      <Portrait bare sharp={320} />
+    </div>
+  )
+}
+
+/** The page as it was found. The raccoon says goodnight, and then the last word can be read. */
 export const Finish = () => {
   const { game, act } = useRunner()
-  const name = useGame(({ state }) => state.name) || 'Visitor Counter'
-  const [quick] = useState(() => game.has('publish'))
-  const lines = scene(name)
-  const last = lines.length - 1
-  const [step, setStep] = useState(quick ? last : 0)
+  const quick = useGame((now) => now.has('publish'))
+  const [step, setStep] = useState(() => (game.has('publish') ? FAREWELL.length : 0))
   const next = () => {
-    if (step >= last) return
+    if (step >= FAREWELL.length) return
     setStep(step + 1)
-    if (step + 1 === last) {
-      sound.finish()
-      act((now) => now.launch())
-    }
+    if (step + 1 < FAREWELL.length) return
+    sound.finish()
+    act((now) => now.launch())
   }
   const onTime = useEffectEvent(next)
   useEffect(() => {
-    if (step >= last) return
-    const timer = setTimeout(() => onTime(), lines[step].lasts)
+    if (step >= FAREWELL.length) return
+    const timer = setTimeout(() => onTime(), FAREWELL[step].lasts)
     return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the lines only change with the step
   }, [step])
-  const { line, mood } = lines[step]
-  const done = step === last
+  const said = FAREWELL[step]
   return (
-    <div className="finish" data-step={step} data-done={done || undefined} onClick={next}>
-      <div className="wall">
-        <figure className="kept">
-          <Portrait bare mood={mood} />
-          <i aria-hidden />
-          <figcaption>{name}</figcaption>
-        </figure>
-        {step >= last - 1 && (
-          <figure className="hung">
-            {/* A full page load, so nothing of the game's is left behind. */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" className="wood" onClick={(event) => event.stopPropagation()}>
-              <span className="mount">
-                <b>See Connor’s other work</b>
-              </span>
-            </a>
-            <figcaption>Connor</figcaption>
-          </figure>
-        )}
-      </div>
-      <p key={step} className="said" aria-live="polite">
-        {line}
-      </p>
-      {done && <After />}
+    <div className="finish" data-quick={quick || undefined} onClick={next}>
+      {said ? (
+        <>
+          <p className="said">
+            <Line key={step} line={said.line} />
+          </p>
+          <div className="resting" data-asleep={said.mood === 'asleep' || undefined}>
+            <Portrait bare sharp={320} mood={said.mood} />
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="said">
+            <Line line={OPENING} readable />
+          </p>
+          <After />
+          <Peek />
+        </>
+      )}
     </div>
   )
 }

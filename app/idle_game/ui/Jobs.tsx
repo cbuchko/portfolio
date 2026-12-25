@@ -1,8 +1,8 @@
 import { useRef } from 'react'
-import { BUG_COSTS, POST_ROOM, RING_LASTS, VIRAL_AT, VIRAL_TIMES } from '../game/engine'
+import { BUG_COSTS, RING_LASTS, VIRAL_AT, VIRAL_TIMES } from '../game/engine'
 import { BRANDS } from '../game/brands'
 import { money, short } from '../game/numbers'
-import { SHOTS, WANTED } from '../game/shots'
+import { shot, SHOTS, WANTED } from '../game/shots'
 import type { Nerve } from '../game/types'
 import {
   BUTTONS,
@@ -13,6 +13,7 @@ import {
   MOODS,
   NERVE,
   PAGES,
+  PLACES_TOO,
   QUESTIONS,
   THANKS,
 } from '../game/words'
@@ -21,71 +22,119 @@ import { useFrame, useGame, useRunner } from './runner'
 
 // ————————————————————————————————————————————————— the photos
 
-/** Newest first, so that buying one puts it where it can be seen. */
+const upTo = (count: number) => Array.from({ length: count }, (_, at) => count - 1 - at)
+
+/**
+ * Newest first, so that buying one puts it where it can be seen. The last few are big. Every other
+ * one there's ever been is under those, however small it has to be.
+ */
 export const Photos = () => {
   const count = useGame((game) => game.count('photo'))
   const captions = useGame((game) => game.shows('captions'))
   const boxes = useGame((game) => game.care().boxes)
   const each = useGame((game) => short(game.state.owned.photo ? game.part('photo') : 0))
   const sharp = useSharp()
-  const room = boxes < 3 ? 6 : 16
-  const shown = Math.min(count, room, SHOTS.length)
+  const all = upTo(count)
+  const big = boxes < 2 ? 5 : 8
   return (
     <Mod
       id="photos"
       title="My photos"
       worth={each !== '0' && <span className="takes">{each} a second</span>}
     >
-      <ul className="shots">
-        {Array.from({ length: shown }, (_, at) => {
-          const index = (count - 1 - at) % SHOTS.length
-          return (
-            <li key={index}>
-              <Shot index={index} sharp={Math.min(sharp, 160)} />
-              {captions && <span>{SHOTS[index].title}</span>}
-            </li>
-          )
-        })}
+      <ul className="shots" data-wide={big > 5 || undefined}>
+        {all.slice(0, big).map((index) => (
+          <li key={index}>
+            <Shot index={index} sharp={Math.min(sharp, 160)} />
+            {captions && <span>{shot(index).title}</span>}
+          </li>
+        ))}
       </ul>
-      {count > shown && <p className="more">and {short(count - shown)} more of me</p>}
-    </Mod>
-  )
-}
-
-export const Pages = () => {
-  const count = useGame((game) => game.count('page'))
-  const each = useGame((game) => short(game.part('page')))
-  return (
-    <Mod id="pages" title="Popular pages" worth={<span className="takes">{each} a second</span>}>
-      <ul className="pages">
-        {PAGES.slice(0, Math.min(count, 8)).map((_, at) => {
-          const index = (count - 1 - at) % PAGES.length
-          return (
-            <li key={index}>
-              <Photo name="me" sharp={40} />
-              <u>{PAGES[index]}</u>
+      {count > big && (
+        <ul className="rest" data-many={count > 60 || undefined}>
+          {all.slice(big).map((index) => (
+            <li key={index} title={shot(index).title}>
+              <Shot index={index} sharp={Math.min(sharp, 64)} />
             </li>
-          )
-        })}
-      </ul>
-      {count > 8 && (
-        <p className="more">and {short(count - 8)} more, with me next to all of them</p>
+          ))}
+        </ul>
       )}
     </Mod>
   )
 }
 
+const pageTitle = (index: number) => {
+  const part = Math.floor(index / PAGES.length)
+  return PAGES[index % PAGES.length] + (part ? `, part ${part + 1}` : '')
+}
+
+export const Pages = () => {
+  const count = useGame((game) => game.count('page'))
+  const each = useGame((game) => short(game.part('page')))
+  const all = upTo(count)
+  return (
+    <Mod id="pages" title="Popular pages" worth={<span className="takes">{each} a second</span>}>
+      <ul className="pages">
+        {all.slice(0, 6).map((index) => (
+          <li key={index}>
+            <Photo name="me" sharp={40} />
+            <u>{pageTitle(index)}</u>
+          </li>
+        ))}
+      </ul>
+      {count > 6 && (
+        <ul className="leaves">
+          {all.slice(6).map((index) => (
+            <li key={index} title={pageTitle(index)}>
+              <Photo name="me" sharp={32} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Mod>
+  )
+}
+
+const greeting = (index: number) => LANGUAGES[index] ?? [PLACES_TOO[index - LANGUAGES.length], '']
+
+/** The newest ones, up where people come in. */
 export const Languages = () => {
   const count = useGame((game) => game.count('language'))
+  const words = Math.min(count, LANGUAGES.length)
   return (
     <ul className="langs">
-      {LANGUAGES.slice(0, Math.min(count, LANGUAGES.length)).map(([code, name]) => (
-        <li key={code} lang={code}>
-          {name}
-        </li>
-      ))}
-      {count > LANGUAGES.length && <li>+{count - LANGUAGES.length}</li>}
+      {upTo(words)
+        .slice(0, 3)
+        .map((index) => (
+          <li key={index} lang={LANGUAGES[index][0]}>
+            {LANGUAGES[index][1]}
+          </li>
+        ))}
     </ul>
+  )
+}
+
+/** All of them, down where websites keep that sort of thing. */
+export const EveryLanguage = () => {
+  const count = useGame((game) => game.count('language'))
+  return (
+    <div className="every-language">
+      <b>
+        {count} {count === 1 ? 'language' : 'languages'}
+      </b>
+      <ul>
+        {upTo(count)
+          .reverse()
+          .map((index) => {
+            const [code, word] = greeting(index)
+            return (
+              <li key={code} lang={code}>
+                {word || code}
+              </li>
+            )
+          })}
+      </ul>
+    </div>
   )
 }
 
@@ -121,13 +170,13 @@ export const Blog = () => {
   const typed = useGame((game) => Math.floor(game.state.blog.draft))
   const rest = useGame((game) => Math.ceil(game.state.blog.rest))
   const pays = useGame((game) => short(game.headline(0).pays))
-  const helped = useGame((game) => game.shows('keyboard'))
+  const helped = useGame((game) => game.shows('pigeon'))
   const ready = !rest && !choosing
   return (
     <Mod
       id="blog"
       title="Blog"
-      helper={helped && { who: 'keyboard', does: 'The keyboard writes when you don’t' }}
+      helper={helped && { who: 'pigeon', does: 'The pigeon writes when you don’t' }}
       worth={ready && <Worth>+{pays}</Worth>}
       alert={!rest}
     >
@@ -155,49 +204,71 @@ export const Blog = () => {
               {typed
                 ? 'Keep mashing'
                 : written
-                  ? 'I’ve had an idea. Mash the keyboard'
+                  ? 'I’ve had an idea. Mash the keys'
                   : 'Mash the keyboard, or press here, to write it'}
             </em>
           )}
         </button>
       )}
       <ol className="posts">
-        {posts.slice(0, POST_ROOM).map(({ id, title, paid }) => (
+        {posts.slice(0, 4).map(({ id, title, paid }) => (
           <li key={id} data-flop={!paid || undefined}>
             <span>{title}</span>
             <b>{paid ? `+${short(paid)}` : 'Nobody believed it'}</b>
           </li>
         ))}
       </ol>
+      {posts.length > 4 && (
+        <details className="archive" open>
+          <summary>{posts.length - 4} older</summary>
+          <ol>
+            {posts.slice(4).map(({ id, title, paid }) => (
+              <li key={id} data-flop={!paid || undefined}>
+                {title}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </Mod>
   )
 }
 
 // ————————————————————————————————————————————————— the shop
 
+const Tag = ({ price, sale }: { price: number; sale?: boolean }) => (
+  <b>
+    {sale && <s>${(price * 3).toLocaleString('en-US')}</s>} ${price.toLocaleString('en-US')}
+  </b>
+)
+
 export const Shop = () => {
   const count = useGame((game) => game.count('shop'))
   const takes = useGame((game) => money(game.rates.takes))
   const sale = useGame((game) => game.shows('sale'))
+  const all = upTo(Math.min(count, GOODS_NAMES.length))
   const sharp = useSharp()
   return (
     <Mod id="shop" title="Shop" worth={<span className="takes cash">{takes} a second</span>}>
       <ul className="goods-list" data-soft={sharp < 100 || undefined}>
-        {GOODS_NAMES.slice(0, count)
-          .map(([name, price], index) => (
-            <li key={name}>
-              <Goods index={index} name={name} />
-              <span>{name}</span>
-              <b>
-                {sale && <s>${(price * 3).toLocaleString('en-US')}</s>} $
-                {price.toLocaleString('en-US')}
-              </b>
-            </li>
-          ))
-          .reverse()
-          .slice(0, 6)}
+        {all.slice(0, 2).map((index) => (
+          <li key={index}>
+            <Goods index={index} name={GOODS_NAMES[index][0]} />
+            <span>{GOODS_NAMES[index][0]}</span>
+            <Tag price={GOODS_NAMES[index][1]} sale={sale} />
+          </li>
+        ))}
       </ul>
-      {count > 6 && <p className="more">and {count - 6} more things with my face on</p>}
+      {count > 2 && (
+        <ul className="goods-list" data-small data-soft={sharp < 100 || undefined}>
+          {all.slice(2).map((index) => (
+            <li key={index} title={GOODS_NAMES[index][0]}>
+              <Goods index={index} name={GOODS_NAMES[index][0]} />
+              <Tag price={GOODS_NAMES[index][1]} />
+            </li>
+          ))}
+        </ul>
+      )}
     </Mod>
   )
 }
@@ -207,13 +278,12 @@ export const Shop = () => {
 export const Sponsors = () => {
   const signed = useGame((game) => game.state.sponsors.signed)
   const wall = useGame((game) => game.shows('wall'))
-  const helped = useGame((game) => game.shows('telephone'))
-  const shown = signed.slice(-40)
+  const helped = useGame((game) => game.shows('parrot'))
   return (
     <Mod
       id="sponsors"
       title={wall ? 'Thank you to our sponsors!' : 'Our sponsors'}
-      helper={helped && { who: 'telephone', does: 'The telephone signs whoever you miss' }}
+      helper={helped && { who: 'parrot', does: 'The parrot signs whoever you miss' }}
       worth={
         signed.length > 0 && (
           <span className="takes">+{signed.length * (wall ? 5 : 1)}% visits</span>
@@ -221,8 +291,8 @@ export const Sponsors = () => {
       }
     >
       {signed.length ? (
-        <div className="logos">
-          {shown.map((brand) => (
+        <div className="logos" data-many={signed.length > 16 || undefined}>
+          {signed.map((brand) => (
             <Logo key={brand} brand={brand} />
           ))}
         </div>
@@ -317,7 +387,7 @@ export const Tests = () => {
   const on = useGame(({ state }) => !!state.tests.now)
   const asking = useGame(({ state }) => !!state.tests.now && state.tests.now.picked < 0)
   const called = useGame(({ state }) => state.tests.right + state.tests.wrong)
-  const helped = useGame((game) => game.shows('chart'))
+  const helped = useGame((game) => game.shows('goose'))
   const label = useGame(({ state }) => BUTTONS[state.tests.label])
   const pays = useGame((game) => {
     const { now } = game.state.tests
@@ -327,7 +397,7 @@ export const Tests = () => {
     <Mod
       id="tests"
       title="Which button?"
-      helper={helped && { who: 'chart', does: 'The chart picks if you don’t' }}
+      helper={helped && { who: 'goose', does: 'The goose picks if you don’t' }}
       hint={called < 2 && 'Click the one more people press. Guess early and it pays more.'}
       worth={asking && <Worth>+{pays}</Worth>}
       alert={asking}
@@ -357,7 +427,7 @@ export const Feed = () => {
   const hits = useGame(({ state }) => state.feed.hits)
   const viral = useGame(({ state }) => Math.ceil(state.viral))
   const pays = useGame((now) => short(now.feedPays()))
-  const helped = useGame((now) => now.shows('camera'))
+  const helped = useGame((now) => now.shows('cat'))
   const sharp = useSharp()
   useFrame(() => {
     const { trend } = game.state.feed
@@ -369,7 +439,7 @@ export const Feed = () => {
     <Mod
       id="feed"
       title="The Feed"
-      helper={helped && { who: 'camera', does: 'The camera posts when you’re busy' }}
+      helper={helped && { who: 'cat', does: 'The cat posts when you’re busy' }}
       hint={hits < 2 && 'Post the photo everybody wants. Ten right in a row and you go viral.'}
       worth={waiting && <Worth>+{pays}</Worth>}
       alert={waiting}

@@ -62,7 +62,7 @@ const NAMES = [
   'Just looking',
   'Here for the egg',
   'Lost',
-  'Number 4,009',
+  'A neighbour',
   'Bored at work',
   'The cat',
 ]

@@ -81,7 +81,7 @@ export const Effects = ({
   const pointer = useRef({ x: 0, y: 0, at: 0 })
   // The tune gets another coat whenever the bits that move do.
   const tune = useGame((now) => (now.face() < 7 ? (now.care().strips as Era) : now.face()))
-  const musical = useGame((now) => now.has('music') || now.state.era === 9)
+  const musical = useGame((now) => now.shows('music') && now.state.era < 9)
 
   useEffect(() => {
     if (!canvas.current || !root.current) return

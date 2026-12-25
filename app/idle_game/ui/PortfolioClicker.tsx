@@ -29,7 +29,7 @@ const Welcome = () => {
         You came back! <b>{short(amount)}</b> people visited while you were out.
       </p>
       <button className="btn yes" onClick={close}>
-        Good counting
+        Hello again
       </button>
     </div>
   )
@@ -71,7 +71,7 @@ const Rewind = () => {
           })
         }
       >
-        Back to the finished site
+        Back to the blank page
       </button>
     </div>
   )

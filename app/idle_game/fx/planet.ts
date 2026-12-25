@@ -1,6 +1,9 @@
 import { WEBSITES } from '../game/words'
 import { drawPhoto } from './photos'
 
+/** By now they've all been lit from underneath. */
+const LATE = { level: 4, sly: 0.75 }
+
 const VERTEX = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`
 
 const FRAGMENT = `
@@ -163,14 +166,14 @@ const drawPage = (cities: number, { ground, dark: night, boxes }: Paints) => {
     if (random() < 0.6) {
       const wide = w * 0.4
       const tall = Math.min(h * 0.4, 60)
-      // It's the counter's website, so it's the counter.
+      // It's the raccoon's website, so it's the raccoon.
       pen.save()
       pen.beginPath()
       pen.rect(x + 8, line, wide, tall)
       pen.clip()
       pen.translate(x + 8, line - wide * 0.12)
       pen.scale(wide / 100, wide / 100)
-      drawPhoto(pen, `shot/${Math.floor(random() * 16)}`)
+      drawPhoto(pen, `shot/${Math.floor(random() * 16)}`, LATE)
       pen.restore()
       line += tall + 9
     }
@@ -217,7 +220,7 @@ const drawPage = (cities: number, { ground, dark: night, boxes }: Paints) => {
   return canvas
 }
 
-/** Every photo of the counter, side by side. */
+/** Every photo of the raccoon, side by side. */
 const drawPhotos = () => {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
@@ -232,7 +235,7 @@ const drawPhotos = () => {
     pen.clip()
     pen.translate(at * 64 + 4, 0)
     pen.scale(0.56, 0.56)
-    drawPhoto(pen, `shot/${at}`)
+    drawPhoto(pen, `shot/${at}`, LATE)
     pen.restore()
   }
   return canvas

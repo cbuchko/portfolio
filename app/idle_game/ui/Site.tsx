@@ -1,24 +1,53 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { FRENZY_TIMES, VIRAL_TIMES } from '../game/engine'
 import { full, long, short } from '../game/numbers'
-import { OPENING } from '../game/story'
+import { OPENING, WORN, WORN_WORD } from '../game/story'
 import { BARS, BUTTONS, MISSION, PAPERS, PRAISE, WEBSITES } from '../game/words'
-import { Blog, Damage, Feed, Languages, Pages, Photos, Shop, Sponsors, Tests } from './Jobs'
+import {
+  Blog,
+  Damage,
+  EveryLanguage,
+  Feed,
+  Languages,
+  Pages,
+  Photos,
+  Shop,
+  Sponsors,
+  Tests,
+} from './Jobs'
 import { Photo, Portrait, useSharp } from './parts'
 import { siteBox } from './Roamers'
 import { useFrame, useGame, useRunner } from './runner'
 
-/** The more work goes into the name, the less of it there is. None of them is a name. */
+/** The more work goes into the name, the less there is in it about whose page it was. */
 const NAMES: Record<number, string> = {
-  1: 'Visitor Counter',
-  2: 'VISITOR COUNTER!',
-  3: 'Visitor Counter',
-  4: 'Visitor Counter & Friends',
-  5: 'Counter',
-  6: '+1',
+  1: 'Rummage’s Page',
+  2: 'RUMMAGE’S PAGE!',
+  3: 'Rummage’s Page',
+  4: 'Rummage & Co.',
+  5: 'Rummage',
+  6: 'Mine',
 }
 
-/** Whatever the counter has to say. It is the only paragraph on the site. */
+/** A line, a word at a time. One of the words has worn away, until it's `readable`. */
+export const Line = ({ line, readable }: { line: string; readable?: boolean }) => (
+  <span className="words">
+    {line.split(' ').map((word, index) => (
+      <span key={index} style={{ animationDelay: `${Math.min(index * 22, 900)}ms` }}>
+        {word !== WORN ? (
+          word
+        ) : readable ? (
+          <b className="read">{WORN_WORD}</b>
+        ) : (
+          // Only as long as the word is. What it said isn't in here to be found.
+          <i className="worn" role="img" aria-label="(a word that has worn away)" />
+        )}{' '}
+      </span>
+    ))}
+  </span>
+)
+
+/** Whatever the raccoon has to say. It is the only paragraph on the site. */
 export const Says = () => {
   // Looking back, it says whatever it said at the time.
   const line = useGame((game) =>
@@ -26,12 +55,8 @@ export const Says = () => {
   )
   return (
     <div className="say">
-      <p key={line} className="words" aria-live="polite">
-        {line.split(' ').map((word, index) => (
-          <span key={index} style={{ animationDelay: `${Math.min(index * 22, 900)}ms` }}>
-            {word}{' '}
-          </span>
-        ))}
+      <p key={line} aria-live="polite">
+        <Line line={line} />
       </p>
     </div>
   )
@@ -183,21 +208,21 @@ export const Rate = () => {
   )
 }
 
-/** It has a button on its head. Of course it works. */
+/** Patting it counts as a visit. */
 const Picture = () => {
   const { act } = useRunner()
   const sharp = useSharp()
-  // The page goes back to how it was at the end, but the counter doesn't.
+  // The page goes back to how it was at the end, but the raccoon has to sit and watch.
   const kept = useGame((game) => game.state.era === 8 && game.visiting < 0)
   const paid = useGame((game) => game.shows('paid')) || kept
   return (
     <button
       className="pic"
-      data-trial={!paid || undefined}
-      aria-label="The visitor counter. There’s a button on its head"
+      data-sample={!paid || undefined}
+      aria-label="Rummage, a raccoon. Give it a pat"
       onClick={() => act((game) => game.refresh())}
     >
-      <Portrait sharp={kept ? undefined : sharp} />
+      <Portrait sharp={kept ? undefined : sharp} mood={kept ? 'rest' : 'smile'} />
     </button>
   )
 }
@@ -216,8 +241,8 @@ const SECTIONS = [
 const SEARCHES = [
   'how to boil an egg',
   'is it tuesday',
-  'how many is a lot',
-  'can dogs eat grapes',
+  'is it still good',
+  'what day do the bins go out',
   'egg',
 ]
 const Search = () => {
@@ -245,13 +270,15 @@ const Nav = () => {
       .join()
   )
   const needy = useGame(({ state }) =>
-    [
-      state.blog.rest <= 0 && 'blog',
-      state.tests.now && state.tests.now.picked < 0 && 'tests',
-      state.feed.trend && state.feed.trend.picked < 0 && 'feed',
-    ]
-      .filter(Boolean)
-      .join()
+    state.era > 7
+      ? ''
+      : [
+          state.blog.rest <= 0 && 'blog',
+          state.tests.now && state.tests.now.picked < 0 && 'tests',
+          state.feed.trend && state.feed.trend.picked < 0 && 'feed',
+        ]
+          .filter(Boolean)
+          .join()
   )
   const search = useGame((game) => game.shows('search'))
   return (
@@ -288,21 +315,26 @@ const Bars = ({ stacked }: { stacked: boolean }) => {
         <div key={text} className="notice" data-paint={(from + index) % 5}>
           <span>{text}</span>
           <u>{button}</u>
+          {!stacked && count > 1 && (
+            <small>
+              {from + 1} of {count}
+            </small>
+          )}
         </div>
       ))}
     </div>
   )
 }
 
-/** Everybody who works here. They all came off other people's websites. */
+/** Everybody who works here. None of them has asked about wages twice. */
 const STAFF = [
-  ['keyboard', 'Keyboard (no Q)', 'Writing'],
-  ['sign', 'Under Construction', 'Repairs'],
-  ['cross', 'Close Button', 'Pop-ups'],
-  ['chart', 'Chart', 'Buttons'],
-  ['telephone', 'Telephone', 'Sponsors'],
-  ['camera', 'Camera', 'The Feed'],
-  ['help', 'Help Button', 'Questions'],
+  ['pigeon', 'Pigeon', 'Writing'],
+  ['mole', 'Mole', 'Repairs'],
+  ['frog', 'Frog', 'Pop-ups'],
+  ['goose', 'Goose', 'Buttons'],
+  ['parrot', 'Parrot', 'Sponsors'],
+  ['cat', 'Cat', 'The Feed'],
+  ['dog', 'Dog', 'Questions'],
 ] as const
 
 const Team = () => {
@@ -317,7 +349,7 @@ const Team = () => {
     <section id="team" className="mod mod-team team">
       <header>
         <h2>The team</h2>
-        {jumping > 0 && <span className="takes">{full(jumping * 3)} counters in the air</span>}
+        {jumping > 0 && <span className="takes">{full(jumping * 3)} cousins in the air</span>}
       </header>
       <div className="mod-body">
         <ul className="staff">
@@ -330,13 +362,13 @@ const Team = () => {
           ))}
         </ul>
         {jumping > 0 && (
-          <div className="jumping">
-            {Array.from({ length: Math.min(jumping, 6) }, (_, index) => (
+          <div className="jumping" data-many={jumping > 24 || undefined}>
+            {Array.from({ length: jumping }, (_, index) => (
               <Photo
                 key={index}
                 name="team"
-                sharp={Math.min(sharp, 160)}
-                alt="Three counters, jumping"
+                sharp={Math.min(sharp, jumping > 24 ? 100 : 160)}
+                alt="Three raccoons, jumping"
               />
             ))}
           </div>
@@ -360,16 +392,16 @@ const Praise = () => {
   )
 }
 
-/** Eleven minutes and four seconds of counting. */
+/** Eleven minutes and four seconds, and one grape. */
 const Video = () => {
   const at = useGame((game) => Math.floor(game.state.playedFor) % 664)
   const sharp = useSharp()
   const clock = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`
   return (
     <div className="video" style={{ '--part': at / 664 } as CSSProperties}>
-      <Portrait sharp={sharp} count={at} />
+      <Portrait sharp={sharp} />
       <span>
-        <b>Me, counting (full film)</b>
+        <b>Me, washing a grape (full film)</b>
         <small>{clock} / 11:04</small>
       </span>
       <i />
@@ -425,7 +457,7 @@ const Shares = () => {
   const up = last >= (log.at(-2) ?? last)
   return (
     <div className="shares">
-      <b>CLIK</b>
+      <b>RMGE</b>
       <svg viewBox={`0 0 160 ${TALL}`} width="160" height={TALL} aria-hidden>
         <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" />
       </svg>
@@ -435,6 +467,17 @@ const Shares = () => {
     </div>
   )
 }
+
+/** Which bit: an eye, the other eye, the nose, an ear. Mostly eyes. */
+const SLICES = [
+  [50, 42],
+  [24, 40],
+  [78, 40],
+  [50, 50],
+  [28, 41],
+  [16, 12],
+  [74, 41],
+]
 
 const Weight = () => {
   const count = useGame((game) => game.count('huge'))
@@ -449,12 +492,27 @@ const Weight = () => {
       : `Page weight: ${heavy ? `${short(weight / 1000)} GB` : `${Math.round(weight)} MB`}`
   return (
     <div className="weight">
-      {/* The enormous photo itself. There's only room for some of it. */}
-      <Photo name="me" />
+      {/* Every one of them. There's only room for a bit of each. */}
+      <div className="slices" style={{ '--many': Math.ceil(Math.sqrt(count)) } as CSSProperties}>
+        {Array.from({ length: count }, (_, at) => (
+          <span
+            key={at}
+            style={
+              {
+                '--x': SLICES[at % SLICES.length][0],
+                '--y': SLICES[at % SLICES.length][1],
+              } as CSSProperties
+            }
+          >
+            <Photo name="me" />
+          </span>
+        ))}
+      </div>
       <b>{text}</b>
-      <span>
-        {full(count)} enormous {count === 1 ? 'photo' : 'photos'} of me. This is a bit of one.
-      </span>
+      <p>
+        {full(count)} enormous {count === 1 ? 'photo' : 'photos'} of me. This is a bit of{' '}
+        {count === 1 ? 'it' : 'each'}.
+      </p>
     </div>
   )
 }
@@ -467,7 +525,7 @@ const Bought = () => {
       {WEBSITES[0].slice(0, count).map((name) => (
         <span key={name}>
           <b>{name}</b>
-          <small>A Visitor Counter company</small>
+          <small>A Rummage company</small>
         </span>
       ))}
     </div>
@@ -594,6 +652,7 @@ export const Site = () => {
       <div className="extras">
         {on('huge') && !leaving && <Weight />}
         {on('acquire') && <Bought />}
+        {on('language') && <EveryLanguage />}
       </div>
       {on('menu') && !leaving && <Foot />}
     </div>

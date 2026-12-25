@@ -1,206 +1,112 @@
-/* A wall, with a shelf for the counter, and a nail for whatever Connor hangs up next to it. */
+/* The page, exactly as it was found. */
 
-.pc[data-era='9'] {
-  --paper: #e9e4da;
-  --ink: #221d18;
-  --soft: #6d645a;
-  --accent: #221d18;
-  --body: Georgia, 'Times New Roman', serif;
+.pc[data-over][data-era]:not(:has(.rewind)) {
+  --paper: #fff;
+  --ink: #000;
+  --soft: #6b6b6b;
+  --accent: #00e;
+  --body: 'Times New Roman', Times, serif;
+
+  background: #fff;
 }
 
 .finish {
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   overflow: hidden auto;
-  padding: clamp(40px, 9vh, 90px) 20px 50px;
-  background: radial-gradient(90% 70% at 50% 26%, #f8f4ec, #e6e0d4);
-  text-align: center;
-}
-
-.wall {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: clamp(22px, 6vw, 84px);
-}
-
-.hung {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-}
-
-/* The nail, and the wire that goes over it. */
-.hung::before,
-.hung::after {
-  position: absolute;
-  left: 50%;
-  content: '';
-}
-
-/* The wire is the top half of a square, standing on its corner. */
-.hung::before {
-  top: -9px;
-  width: 58px;
-  height: 58px;
-  border: solid #8d8375;
-  border-width: 1.5px 0 0 1.5px;
-  transform: scaleY(0.4) rotate(45deg);
-  transform-origin: 0 0;
-}
-
-.hung::after {
-  top: -14px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #4c443a;
-  transform: translateX(-50%);
-}
-
-.wood {
-  position: relative;
-  display: block;
-  width: clamp(142px, 25vh, 250px);
-  padding: clamp(11px, 1.9vh, 18px);
-  background: #8a5a2e;
-  box-shadow:
-    inset 0 0 0 2px #6e4420,
-    inset 0 0 0 5px #a5713f,
-    0 2px 3px rgb(50 35 20 / 0.35),
-    0 18px 30px -8px rgb(50 35 20 / 0.45);
-}
-
-.mount {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-  background: #fff;
-  box-shadow: 0 0 0 2px #5b3819;
-}
-
-.kept {
-  display: grid;
-  justify-items: center;
-}
-
-.kept .photo {
-  width: clamp(150px, 27vh, 270px);
-  /* Cut off at its feet, so that it stands on the shelf. */
-  aspect-ratio: 100 / 112;
-  object-position: 50% 0;
-  pointer-events: auto;
-}
-
-/* The shelf. */
-.kept i {
-  width: 118%;
-  height: 15px;
-  margin-bottom: 20px;
-  border-radius: 2px;
-  background: linear-gradient(#b98450 5px, #8a5a2e 5px);
-  box-shadow: 0 14px 20px -6px rgb(50 35 20 / 0.45);
-}
-
-:is(.kept, .hung) figcaption {
-  max-width: 240px;
-  min-width: 90px;
-  padding: 5px 16px 6px;
-  background: #c9a85c;
-  box-shadow: 0 1px 2px rgb(50 35 20 / 0.4);
-  color: #2c2210;
-  font-size: 1.0625rem;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.hung {
-  animation: hang 900ms var(--out) both;
-}
-
-@keyframes hang {
-  from {
-    opacity: 0;
-    transform: translateY(-16px) rotate(4deg);
-  }
-}
-
-.hung .wood {
-  background: #2f2d2b;
-  box-shadow:
-    inset 0 0 0 2px #1c1b19,
-    inset 0 0 0 5px #4a4744,
-    0 2px 3px rgb(50 35 20 / 0.35),
-    0 18px 30px -8px rgb(50 35 20 / 0.45);
-  transition: transform 180ms var(--out);
-}
-
-.hung .mount b {
-  padding: 0 14px;
-  font-size: clamp(1.0625rem, 2.4vh, 1.375rem);
-  font-weight: 400;
-  line-height: 1.25;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-@media (hover: hover) {
-  .hung .wood:hover {
-    transform: rotate(-1.5deg);
-  }
+  padding: 12px 14px;
 }
 
 .said {
-  max-width: 32em;
-  min-height: 3.2em;
-  margin-top: clamp(24px, 5vh, 46px);
-  font-size: clamp(1.25rem, 2.6vw, 1.625rem);
-  line-height: 1.45;
-  text-wrap: balance;
-  animation: arrive 700ms both;
+  max-width: 62ch;
+}
+
+.read {
+  font-weight: inherit;
+  animation: ink 3200ms 1500ms both;
+}
+
+.finish[data-quick] .read {
+  animation: none;
+}
+
+/* Back a letter at a time, from the left. */
+@keyframes ink {
+  from {
+    opacity: 0.15;
+    filter: blur(5px);
+    mask-position: 100% 0;
+  }
+
+  40% {
+    filter: blur(3px);
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+    mask-position: 0 0;
+  }
+}
+
+.resting {
+  width: 150px;
+  margin-top: 22px;
+}
+
+.resting[data-asleep] {
+  animation: lights-out 3400ms 1800ms both;
+}
+
+@keyframes lights-out {
+  to {
+    opacity: 0;
+  }
 }
 
 .after {
-  max-width: 660px;
-  font-size: 1.0625rem;
-  animation: arrive 1200ms 1400ms both;
+  max-width: 62ch;
+  margin-top: 40vh;
+  color: var(--soft);
+  animation: arrive 1600ms 5600ms both;
 }
 
-.finished-line {
-  font-size: 1.375rem;
+.finish[data-quick] .after {
+  animation-delay: 0ms;
 }
 
 .totals {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 22px;
-  margin: 16px 0 24px;
-  color: var(--soft);
+  margin: 10px 0 14px;
   font-variant-numeric: tabular-nums;
+}
+
+.peek {
+  position: fixed;
+  right: 8vw;
+  bottom: 0;
+  width: 130px;
+  height: 74px;
+  overflow: hidden;
+}
+
+.peek .photo {
+  transform: translateY(80px);
+  transition: transform 160ms var(--out);
+}
+
+.peek[data-out] .photo {
+  transform: none;
+  transition-duration: 1400ms;
 }
 
 .doors {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px 28px;
+  gap: 8px 24px;
 }
 
-.doors a {
+.doors :is(a, button) {
   color: var(--accent);
-  text-decoration: underline;
-}
-
-.doors button {
-  color: var(--soft);
   text-decoration: underline;
 }
 

@@ -177,7 +177,7 @@ export const Space = ({ stageRef }: { stageRef: RefObject<Stage | null> }) => {
         </div>
       )}
       <div className="space-top">
-        <Portrait bare mood={hole ? 'rest' : 'smile'} />
+        {!hole && <Portrait bare sharp={160} />}
         <Says />
       </div>
       <div className="space-count">
@@ -210,6 +210,13 @@ export const Space = ({ stageRef }: { stageRef: RefObject<Stage | null> }) => {
         </div>
       )}
       {!hole && orbit && <Satellites />}
+      {/* It's still in there. */}
+      {hole && (
+        <div className="shine" aria-hidden>
+          <i />
+          <i />
+        </div>
+      )}
     </div>
   )
 }
@@ -217,11 +224,10 @@ export const Space = ({ stageRef }: { stageRef: RefObject<Stage | null> }) => {
 /** They paid extra to go round. */
 const Satellites = () => {
   const signed = useGame(({ state }) => state.sponsors.signed)
-  const some = signed.slice(-10)
   return (
     <div className="satellites" aria-hidden>
-      {some.map((brand, index) => (
-        <span key={brand} style={{ '--at': index / some.length } as CSSProperties}>
+      {signed.map((brand, index) => (
+        <span key={brand} style={{ '--at': index / signed.length } as CSSProperties}>
           <Logo brand={brand} />
         </span>
       ))}

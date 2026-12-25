@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { milestones, nextMilestone } from '../game/engine'
 import { money, short, wait } from '../game/numbers'
 import { LOOKS } from '../game/looks'
+import { ENDING, TEMPTATION } from '../game/story'
 import { TODO } from '../game/todos'
 import { sound } from '../fx/sound'
 import { Counter, Refresh } from './Site'
@@ -236,66 +237,46 @@ const Paint = ({ id, order }: { id: string; order: number }) => {
   )
 }
 
-/** It's been on the list from the start, and there's always a reason. */
-const NOT_YET = ['later', 'not today', 'in a bit', 'soon', 'next', 'nearly', 'later on']
-const MyName = () => {
+/** Somebody else wrote this one, before any of the others, in pencil. */
+const OldNote = () => {
   const { act } = useRunner()
-  const excuses = useGame((game) => game.state.excuses)
+  const note = useGame((game) => game.note())
+  const scribbled = useGame((game) => game.state.era > 4)
   return (
-    <li className="task my-name" style={{ order: 99 }}>
+    <li className="task old-note" data-scribbled={scribbled || undefined} style={{ order: 99 }}>
       <button onClick={() => act((game) => game.excuse())}>
         <i className="tick" aria-hidden />
         <span className="what">
-          <b>Add my name</b>
+          <b>{ENDING[0].title}</b>
         </span>
-        <span className="cost">{NOT_YET[excuses % NOT_YET.length]}</span>
+        <span className="cost">{note}</span>
       </button>
     </li>
   )
 }
 
-/** The last thing on the list, and the only one that needs somebody else to do it. */
-const NameMe = () => {
-  const { change } = useRunner()
-  const [name, setName] = useState('')
-  const given = name.trim()
+/** The last thing the raccoon ever asks for. Pressing it gets nobody anywhere. */
+const Temptation = () => {
+  const { act } = useRunner()
   return (
-    <form
-      className="name-me"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!given) return
-        change('finish', (game) => {
-          game.christen(given)
-          game.goodbye()
-        })
-      }}
-    >
-      <label>
-        <b>Add my name</b>
-        <small>Anything you like. I’ll be happy with it.</small>
-        <input
-          value={name}
-          maxLength={24}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Visitor Counter"
-          onChange={({ target }) => setName(target.value)}
-        />
-      </label>
-      <button className="btn yes" disabled={!given}>
-        That’s me
+    <li className="task big">
+      <button onClick={() => act((game) => game.tempt())}>
+        <i className="tick" aria-hidden />
+        <span className="what">
+          <b>{TEMPTATION.title}</b>
+          <small>{TEMPTATION.does}</small>
+        </span>
       </button>
-    </form>
+    </li>
   )
 }
 
+/** Taking it all down, in the same pencil. Each of these gets a moment before the next. */
 const Goodbye = () => {
   const { act, change } = useRunner()
   const step = useGame((game) => game.nextGoodbye())
-  const out = useGame((game) => game.state.back < 0)
+  const tempting = useGame((game) => game.tempting())
   const [ready, setReady] = useState<string>()
-  // Each of these gets a moment before the next one can be pressed.
   useEffect(() => {
     if (!step) return
     const timer = setTimeout(() => setReady(step.title), 3800)
@@ -303,39 +284,31 @@ const Goodbye = () => {
   }, [step])
   if (!step) return null
   const waiting = ready !== step.title
-  if (!step.before)
-    return (
-      <li className="task big goodbye" key={step.title} data-ready>
-        <NameMe />
-      </li>
-    )
+  const go = () => {
+    if (tempting) change('release', (game) => game.goodbye())
+    else if (!step.before) change('finish', (game) => game.goodbye())
+    else act((game) => game.goodbye())
+  }
   return (
-    <li className="task big goodbye" key={step.title} data-ready={!waiting || undefined}>
-      <button
-        disabled={waiting}
-        onClick={() =>
-          out ? change('release', (game) => game.goodbye()) : act((game) => game.goodbye())
-        }
-      >
-        <i className="tick" aria-hidden />
-        <span className="what">
-          <b>{step.title}</b>
-          <small>{step.does}</small>
-        </span>
-      </button>
-    </li>
+    <>
+      {tempting && <Temptation />}
+      <li className="task big goodbye" key={step.title} data-ready={!waiting || undefined}>
+        <button disabled={waiting} onClick={go}>
+          <i className="tick" aria-hidden />
+          <span className="what">
+            <b>{step.title}</b>
+            <small>{step.does}</small>
+          </span>
+        </button>
+      </li>
+    </>
   )
 }
 
 export const Finished = () => {
   const percent = useGame((game) => game.finished())
-  const complete = percent === 100
   return (
-    <div
-      className="finished"
-      data-complete={complete || undefined}
-      style={{ '--percent': percent / 100 } as CSSProperties}
-    >
+    <div className="finished" style={{ '--percent': percent / 100 } as CSSProperties}>
       <span>
         Site finished <b>{percent}%</b>
       </span>
@@ -419,7 +392,6 @@ export const List = () => {
     game.shows('ads') && game.state.era < 8 ? money(game.state.money) : ''
   )
   const big = useGame((game) => !!game.nextGoodbye())
-  const named = useGame((game) => game.has('picture'))
   const [leaving, setLeaving] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   useGameEvent((event) => {
@@ -481,7 +453,7 @@ export const List = () => {
             )
           )}
           {era < 7 && !tasks.length && <li className="nothing">Nothing. That’s everything.</li>}
-          {named && !big && <MyName />}
+          {!big && <OldNote />}
         </ul>
         {again && era < 8 && (
           <>
