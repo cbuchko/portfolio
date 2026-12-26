@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { SIGN, WORN, WORN_WORD } from '../game/story'
 import { full, long, short } from '../game/numbers'
-import { answer, film } from '../game/captions'
+import { film } from '../game/captions'
 import { shot } from '../game/shots'
-import { draft, GOODS_NAMES, LANGUAGES, place } from '../game/words'
+import { draft, GOODS_NAMES, LANGUAGES } from '../game/words'
 import * as blogging from '../game/jobs/blog'
 import type { Post } from '../game/types'
 import { website } from '../game/websites'
 import { MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
-import { Courses, Episodes, Games, Links, Quizzes, Recipes, Reviews, Streams } from './Pages'
+import { Arcade, Asked, Cameras, Globe, Lenses, Pond, Records, Search, Stickers } from './Pages'
 import { useFrame, useGame, useRunner } from './runner'
 
 /** The line that was here before anybody was. One word of it's gone, until it isn't. */
@@ -171,9 +171,10 @@ const LINKS: [part: string, needs: string, name: string][] = [
   ['films', 'film', 'Films'],
   ['blog', 'blog', 'Blog'],
   ['shop', 'giftshop', 'Shop'],
-  ['games', 'game', 'Games'],
-  ['episodes', 'episode', 'Podcast'],
-  ['answers', 'answer', 'Answers'],
+  ['pond', 'duck', 'Ducks'],
+  ['games', 'game', 'Arcade'],
+  ['records', 'song', 'Records'],
+  ['answers', 'answer', 'Ask me'],
 ]
 export const goTo = (part: string) =>
   document
@@ -291,6 +292,22 @@ const Photos = () => {
 
 // ————————————————————————————————————————————————— films
 
+const FRAMES = 14
+/** A bit out of every one of them, going past the light. It gets longer with each film there is. */
+const Strip = ({ count }: { count: number }) => {
+  const many = Math.min(FRAMES, count * 2)
+  if (count < 3) return null
+  return (
+    <div className="strip" aria-hidden data-bit>
+      <div style={{ '--slow': `${many * 3.4}s` } as CSSProperties}>
+        {Array.from({ length: many * 2 }, (_, at) => (
+          <Shot key={at} index={(count - 1 - ((at % many) % count)) * 7 + (at % 3)} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 const Films = () => {
   const count = useGame((game) => game.many('film'))
   const care = useGame((game) => game.care().films)
@@ -320,14 +337,7 @@ const Films = () => {
           )
         )}
       </div>
-      {count > (care ? 7 : 5) && (
-        <p className="also">
-          <b>Also showing</b>{' '}
-          {Array.from({ length: count - (care ? 7 : 5) }, (_, index) => film(index).title).join(
-            ', '
-          )}
-        </p>
-      )}
+      <Strip count={count} />
     </Part>
   )
 }
@@ -478,68 +488,15 @@ const Shop = () => {
 
 // ————————————————————————————————————————————————— answers, places, and who paid for it
 
-const CLOCKS = 12
-/** What time it is for everybody who's looking. They're all somewhere different. */
-const Clocks = ({ many }: { many: number }) => {
-  const minutes = useGame(({ state }) =>
-    Math.floor((state.startedAt / 1000 + state.playedFor) / 60)
-  )
-  return (
-    <div className="places clocks" data-bit>
-      <h3>
-        Open in {many} {many === 1 ? 'country' : 'countries'}
-      </h3>
-      <ul>
-        {Array.from({ length: Math.min(many, CLOCKS) }, (_, at) => many - 1 - at).map((index) => {
-          const time = minutes + ((index * 7) % 24) * 60
-          return (
-            <li key={index}>
-              <svg viewBox="-20 -20 40 40" aria-hidden>
-                <circle r="18" />
-                <path d="M0-17v3M0 17v-3M17 0h-3M-17 0h3" />
-                <path d="M0 1v-9" strokeWidth="2.4" transform={`rotate(${(time / 720) * 360})`} />
-                <path d="M0 2v-14" transform={`rotate(${(time / 60) * 360})`} />
-              </svg>
-              {place(index)}
-            </li>
-          )
-        })}
-      </ul>
-      {many > CLOCKS && (
-        <p>{Array.from({ length: many - CLOCKS }, (_, index) => place(index)).join(', ')}</p>
-      )}
-    </div>
-  )
-}
-
 const Answers = () => {
   const count = useGame((game) => game.many('answer'))
-  const places = useGame((game) => game.many('place'))
   const care = useGame((game) => game.care().answers)
-  const timed = useGame((game) => game.care().places > 0)
   if (!count) return null
-  const all = Array.from({ length: count }, (_, index) => answer(count - 1 - index))
-  const near = care > 1 ? 8 : care ? 3 : 6
   return (
     <Part id="answers" care={care}>
-      <h2>{care ? 'Everything I know' : 'Questions people ask'}</h2>
-      <ul className="asked">
-        {all.slice(0, near).map((ask) => (
-          <li key={ask} data-bit>
-            <a>{ask}</a>
-          </li>
-        ))}
-      </ul>
-      {count > near && <p className="more">{all.slice(near).join('  ')}</p>}
-      {places > 0 && timed && <Clocks many={places} />}
-      {places > 0 && !timed && (
-        <p className="places" data-bit>
-          <b>
-            Open in {places} {places === 1 ? 'country' : 'countries'}
-          </b>{' '}
-          {Array.from({ length: places }, (_, index) => place(index)).join(', ')}
-        </p>
-      )}
+      <h2>{care ? 'Ask Rummage' : 'Ask me anything'}</h2>
+      <Search count={count} />
+      {care > 1 && <Asked count={count} />}
     </Part>
   )
 }
@@ -660,18 +617,17 @@ export const Site = () => {
         <Films />
         <Blog />
         <Shop />
-        <Games />
-        <Episodes />
-        <Quizzes />
-        <Streams />
-        <Reviews />
-        <Recipes />
-        <Courses />
+        <Pond />
+        <Arcade />
+        <Records />
         <Answers />
-        <Links />
+        <Globe />
+        <Cameras />
         <Family />
         <Sponsors />
         <Foot />
+        <Stickers />
+        <Lenses />
       </div>
     </div>
   )

@@ -756,14 +756,11 @@ export class Game {
       places: 0,
       family: 0,
       motion: 0,
-      links: 0,
-      recipes: 0,
-      reviews: 0,
-      quizzes: 0,
-      episodes: 0,
+      stickers: 0,
+      pond: 0,
+      records: 0,
       games: 0,
-      courses: 0,
-      streams: 0,
+      cameras: 0,
     }
     for (const { id, sets } of UPGRADES)
       if (sets && this.shows(id))

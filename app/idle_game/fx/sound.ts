@@ -353,6 +353,19 @@ class Sound {
     if (this.ready()) this.run([12, 16, 19, 24, 28, 31, 36], 0.05, 0.4, 'square', 0.09)
   }
 
+  /** The first few bars of whatever's just been put on, with the dust it comes with. */
+  record(riff: number[]) {
+    if (!this.ready()) return
+    const now = this.audio!.currentTime
+    this.noise(1.9, 5200, 0.05)
+    for (const [index, step] of riff.entries()) {
+      const at = now + 0.12 + index * 0.21
+      this.note(semitones(C4, step), 0.36, 'triangle', 0.2, { at })
+      if (index % 2 === 0)
+        this.note(semitones(C4, riff[0] - 12 - (index % 4 ? 5 : 0)), 0.3, 'sine', 0.3, { at })
+    }
+  }
+
   /** Off it goes. */
   walk() {
     if (this.ready()) this.run([7, 9, 12, 14], 0.09, 0.12, 'sine', 0.26)

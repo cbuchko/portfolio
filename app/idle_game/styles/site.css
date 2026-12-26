@@ -535,11 +535,6 @@
   font-size: 13px;
   line-height: 1.25;
 }
-.also {
-  margin-top: 20px;
-  color: var(--soft);
-  font-size: 13px;
-}
 
 /* ———————————————————————————————————————————————— the blog */
 .pc .writing {
@@ -747,20 +742,7 @@
   rotate: -2deg;
 }
 
-/* ———————————————————————————————————————————————— answers, places and sponsors */
-.answers .asked {
-  margin-top: 6px;
-}
-.answers .asked li {
-  padding: 3px 0;
-}
-.answers .more,
-.answers .places {
-  margin-top: 12px;
-  color: var(--soft);
-  font-size: 13px;
-  word-spacing: 0.02em;
-}
+/* ———————————————————————————————————————————————— sponsors */
 .sponsors[data-care='0'] p {
   line-height: 2.1;
 }

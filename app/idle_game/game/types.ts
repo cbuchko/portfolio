@@ -19,14 +19,11 @@ export type Part =
   | 'places'
   | 'family'
   | 'motion'
-  | 'links'
-  | 'recipes'
-  | 'reviews'
-  | 'quizzes'
-  | 'episodes'
+  | 'stickers'
+  | 'pond'
+  | 'records'
   | 'games'
-  | 'courses'
-  | 'streams'
+  | 'cameras'
 export type Care = Record<Part, number>
 
 export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop'

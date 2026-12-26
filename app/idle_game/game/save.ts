@@ -4,6 +4,17 @@ import type { GameState } from './types'
 
 const KEY = 'portfolio-clicker'
 
+/** What the old repeat items are now. */
+const WAS = {
+  link: 'sticker',
+  recipe: 'duck',
+  review: 'song',
+  quiz: 'song',
+  episode: 'song',
+  course: 'camera',
+  stream: 'camera',
+}
+
 export const load = (): GameState | null => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as GameState | null
@@ -11,6 +22,13 @@ export const load = (): GameState | null => {
 
     // Anything added since the save was made starts out fresh.
     const state = { ...freshState(), ...saved }
+    // The things that used to be lists turned into other things.
+    for (const kept of [state.done, state.owned] as Record<string, number>[])
+      for (const [before, now] of Object.entries(WAS))
+        if (before in kept) {
+          kept[now] ??= kept[before]
+          delete kept[before]
+        }
     state.blog = { ...freshState().blog, ...saved.blog }
     if (!saved.blog.ideas) {
       // They used to come one after another, so carry on from wherever it had got to.
