@@ -7,7 +7,7 @@ import type { Place, Thing } from './shots'
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
 
 /** The `index`th way of choosing one from each list. Neighbours come out nothing alike. */
-const choose = (index: number, ...sizes: number[]) => {
+export const choose = (index: number, ...sizes: number[]) => {
   const all = sizes.reduce((total, size) => total * size, 1)
   let step = Math.floor(all * 0.618) | 1
   while (gcd(step, all) > 1) step += 2

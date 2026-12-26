@@ -2,6 +2,7 @@ import type { Game } from '../engine'
 import type { Auction } from '../types'
 import { HINTS } from '../story'
 import * as friends from './friends'
+import { bring, front } from './queue'
 import { between, chance, newId, pick } from '../random'
 import { BUYERS, EVERY_KIND, website, WEBSITES, type Kind } from '../websites'
 
@@ -56,12 +57,6 @@ export const lift = (game: Game, doubled: boolean) => {
 export const kept = ({ state }: Game) => state.rivals.sites.filter((one) => one.kept).length
 export const shut = ({ state }: Game) => state.rivals.sites.filter((one) => !one.kept).length
 
-/** Whether there's bidding going on, which nobody ought to be called away from. */
-export const busy = ({ state }: Game) => {
-  const { auction } = state.rivals
-  return !!auction && auction.stage !== 'ready'
-}
-
 /** The first prices. After that they go by what the last one was worth. */
 export const open = (game: Game) => {
   const { rivals } = game.state
@@ -90,6 +85,7 @@ export const enter = (game: Game, site: number) => {
     next: 0,
     bids: 0,
   }
+  bring(game, 'auction')
 }
 
 const change = (game: Game, by: Partial<Auction>) => {
@@ -194,7 +190,7 @@ export const tick = (game: Game, dt: number) => {
   // Evened out, so that a good minute doesn't put the prices up.
   rivals.takings += (game.takes() - rivals.takings) * Math.min(1, dt / 60)
   const { auction } = rivals
-  if (!auction || auction.stage === 'ready') return
+  if (!auction || auction.stage === 'ready' || front(game) !== 'auction') return
   // There's no sense in hanging about once everybody else has gone home.
   const alone = auction.stage === 'live' && auction.buyers.every(({ out }) => out)
   const since = auction.since + dt * (alone ? 2 : 1)

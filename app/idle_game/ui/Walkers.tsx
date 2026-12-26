@@ -245,7 +245,7 @@ const whereIs = (
     return box ? place(box.left - size * 0.7, box.bottom - size * 0.8) : null
   }
   if (target === 'call') {
-    const box = find('.call')
+    const box = find('.phone')
     return box ? place(box.right - size * 1.2, box.top - size * 1.12) : null
   }
   if (small) return null

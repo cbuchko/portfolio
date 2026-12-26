@@ -19,6 +19,14 @@ export type Part =
   | 'places'
   | 'family'
   | 'motion'
+  | 'links'
+  | 'recipes'
+  | 'reviews'
+  | 'quizzes'
+  | 'episodes'
+  | 'games'
+  | 'courses'
+  | 'streams'
 export type Care = Record<Part, number>
 
 export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop'
@@ -32,7 +40,7 @@ export type Aside = { id: number; who: Who; text: string; age: number }
 
 /** 0 is the truth, 1 stretches it, 2 is a lie. */
 export type Nerve = 0 | 1 | 2
-export type Post = { id: number; draft: number; nerve: Nerve; worked: boolean }
+export type Post = { id: number; draft: number; nerve: Nerve; worked: boolean; hot?: boolean }
 
 /** Something on the page that has gone wrong. `part` is the section it's in. */
 export type Bug = { id: number; lucky: boolean; left: number; part: string; kind: number }
@@ -90,6 +98,9 @@ export type Auction = {
 /** One that's ours. It's either still running, or it's been closed and everybody's been sent here. */
 export type Bought = { id: number; site: number; kept: boolean; at: number }
 
+/** Everything that waits for an answer. */
+export type Wants = 'call' | 'auction' | 'speech' | 'protest'
+
 export type Speech = { id: number; crowd: number; options: number[]; left: number }
 export type Protest = { id: number; about: string; left: number }
 /** Rummage, putting something back. It takes a few presses to stop him. */
@@ -134,10 +145,24 @@ export type GameState = {
   /** How warm the button is, from 0 to 1. */
   heat: number
   frenzy: number
+  /** Who's after an answer, in the order they turned up, and a pause before the next of them. */
+  wants: { line: Wants[]; breath: number }
   blog: {
-    draft: number
+    /** What the next post could be about, and what it is about once somebody's said. */
+    ideas: number[]
+    topic: number | null
+    /** The next idea nobody's had yet. */
+    made: number
+    /** What everybody wants to read about, for as long as they do. */
+    hot: { draft: number; left: number } | null
+    nextHot: number
     typed: number
+    /** Whether it's been written without stopping, and how long since the last letter. */
+    flowing: boolean
+    pause: number
     choosing: boolean
+    /** How the last one went. */
+    last: { worked: boolean; brings: number; hot: boolean; flowing: boolean; lift: number } | null
     rest: number
     posts: Post[]
     trust: number
@@ -202,7 +227,8 @@ export type GameEvent =
   | { type: 'fixed'; id: number; lucky: boolean; byHand: boolean }
   | { type: 'idea' }
   | { type: 'typed' }
-  | { type: 'published'; worked: boolean; nerve: Nerve }
+  | { type: 'published'; worked: boolean; nerve: Nerve; hot: boolean }
+  | { type: 'hot' }
   | { type: 'popup' }
   | { type: 'missed' }
   | { type: 'ringing' }

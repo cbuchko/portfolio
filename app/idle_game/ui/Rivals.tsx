@@ -127,83 +127,82 @@ export const Bidding = () => {
           : ours
             ? 'You’re winning'
             : `${typeof leader === 'number' ? BUYERS[leader].name : 'Nobody'} is winning`
+  const paddles = [
+    {
+      name: 'You',
+      number: 1,
+      out: false,
+      leads: ours,
+      says: ours ? 'You have the last bid' : 'Your turn',
+    },
+    ...buyers.map(({ out, limit }, at) => ({
+      name: BUYERS[at].name,
+      number: at + 2,
+      out,
+      leads: leader === at,
+      says: out
+        ? BUYERS[at].out
+        : whispers && limit < price * 1.35
+          ? 'Nearly out of money'
+          : leader === at
+            ? 'Has the last bid'
+            : 'Still in',
+    })),
+  ]
   return (
     <div
-      className="auction card"
+      className="room"
       role="dialog"
       aria-label="An auction"
       data-ours={ours || undefined}
       data-over={over ? stage : undefined}
     >
       {learning && !over && (
-        <p className="lesson">
+        <p className="room-lesson">
           Your first auction! Whoever bid last when the hammer comes down gets the website.
         </p>
       )}
-      <MiniSite site={site} />
-      <div className="auction-now">
-        <p>{name}</p>
-        <p className="auction-price">
+      <div className="room-stage">
+        <div className="lot">
+          <MiniSite site={site} />
+          <p>{name}</p>
+        </div>
+        <div className="room-price">
           <b key={price}>{money(price)}</b>
           <span>{says}</span>
-        </p>
-        <span className="hammer" aria-hidden>
-          {[1, 2, 3].map((call) => (
-            <i
-              key={call}
-              style={
-                {
-                  '--part':
-                    stage === 'live'
-                      ? Math.max(0, Math.min(1, since / rivals.GOING - call + 1))
-                      : +over,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </span>
-        <p className="auction-calls">{calls}</p>
+          <em>{calls}</em>
+        </div>
+        <Gavel
+          key={calls || stage}
+          part={stage === 'live' ? Math.min(1, since / rivals.GONE) : +over}
+          falls={calls !== '' || over}
+        />
       </div>
-      <ul className="buyers">
-        {buyers.map(({ out, limit }, at) => (
-          <li key={at} data-out={out || undefined} data-leads={leader === at || undefined}>
-            <i>{at + 2}</i>
+      <ul className="paddles">
+        {paddles.map((one) => (
+          <li
+            key={one.number}
+            data-out={one.out || undefined}
+            data-leads={one.leads || undefined}
+            data-you={one.number === 1 || undefined}
+          >
+            <i>{one.number}</i>
             <span>
-              <b>{BUYERS[at].name}</b>
-              <small>
-                {out
-                  ? BUYERS[at].out
-                  : whispers && limit < price * 1.35
-                    ? 'nearly out of money'
-                    : leader === at
-                      ? 'has the last bid'
-                      : 'still in'}
-              </small>
+              <b>{one.name}</b>
+              <small>{one.says}</small>
             </span>
           </li>
         ))}
       </ul>
       {!over && (
-        <div className="call-do">
-          <button
-            className="btn go"
-            aria-disabled={!small}
-            onClick={() => act((game) => rivals.bid(game))}
-          >
+        <div className="room-do">
+          <button aria-disabled={!small} onClick={() => act((game) => rivals.bid(game))}>
             {ours ? 'Your bid’s in' : `Bid ${money(rivals.nextBid(auction))}`}
           </button>
-          <button
-            className="btn"
-            aria-disabled={!big}
-            onClick={() => act((game) => rivals.bid(game, true))}
-          >
+          <button aria-disabled={!big} onClick={() => act((game) => rivals.bid(game, true))}>
             Bid {money(rivals.nextBid(auction, true))} <small>might scare them off</small>
           </button>
-          <button
-            className="btn"
-            aria-disabled={ours}
-            onClick={() => act((game) => rivals.walkAway(game))}
-          >
+          <button aria-disabled={ours} onClick={() => act((game) => rivals.walkAway(game))}>
             Let it go
           </button>
         </div>
@@ -211,6 +210,25 @@ export const Bidding = () => {
     </div>
   )
 }
+
+/** It comes down three times, and it's on its way for as long as nobody bids. */
+const Gavel = ({ part, falls }: { part: number; falls: boolean }) => (
+  <svg className="gavel" viewBox="0 0 120 92" data-falls={falls || undefined} aria-hidden>
+    <ellipse cx="42" cy="82" rx="34" ry="8" className="gavel-block" />
+    <path d="M8 76 V82 A34 8 0 0 0 76 82 V76" className="gavel-block" />
+    <ellipse cx="42" cy="76" rx="34" ry="8" className="gavel-top" />
+    <g className="gavel-swing">
+      <path d="M52 56 L112 34 L114.500 40.500 L54.500 62.500z" className="gavel-top" />
+      <path d="M28 38 L50 30 L62 64 L40 72z" className="gavel-block" />
+      <path
+        d="M26.500 34 L49 26 L51 32 L28.500 40z M38.500 68 L61 60 L63 66 L40.500 74z"
+        className="gavel-gold"
+      />
+    </g>
+    <rect x="0" y="0" width="120" height="5" rx="2.500" className="gavel-rail" />
+    <rect x="0" y="0" width={120 * part} height="5" rx="2.500" className="gavel-gold" />
+  </svg>
+)
 
 /** It's ours. What happens to it is up to you, and he's got a favourite. */
 export const Deciding = () => {
@@ -221,19 +239,20 @@ export const Deciding = () => {
   const { name } = website(site)
   const adds = (by: number) => `+${Math.round(by * 100 * times)}%`
   return (
-    <div className="deciding card" role="dialog" aria-label={`What to do with ${name}`}>
-      <p className="card-top">
+    <div className="room" role="dialog" aria-label={`What to do with ${name}`}>
+      <p className="room-sold">
+        <i>Sold</i>
         <b>{name} is yours. What now?</b>
       </p>
-      <div className="options">
-        <button className="option" onClick={() => act((game) => rivals.decide(game, true))}>
+      <div className="room-choice">
+        <button onClick={() => act((game) => rivals.decide(game, true))}>
           <MiniSite site={site} state="kept" />
           <b>Keep it running</b>
           <span>
             <em>Visits {adds(rivals.KEEPS.lift)}</em> Slowly grows to {adds(rivals.KEEPS.most)}
           </span>
         </button>
-        <button className="option" onClick={() => act((game) => rivals.decide(game, false))}>
+        <button onClick={() => act((game) => rivals.decide(game, false))}>
           <MiniSite site={site} state="shut" />
           <b>Shut it and send them here</b>
           <span>

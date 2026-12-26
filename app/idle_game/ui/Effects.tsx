@@ -227,7 +227,7 @@ export const Effects = ({
         if (purse === 'cash') {
           const spot = from.startsWith('lot-')
             ? pointer.current
-            : at(from === 'call' ? '.call' : `[data-ad="${from.slice(3)}"]`)
+            : at(from === 'call' ? '.phone' : `[data-ad="${from.slice(3)}"]`)
           sound.coin()
           if (spot) {
             made.say(spot.x, spot.y, `+${money(amount)}`, '#1fa34a', 24)
@@ -240,7 +240,15 @@ export const Effects = ({
           made.say(x, y - 20, `+${short(amount)} votes`, '#4a7bff', 26)
           break
         }
-        const spot = at(from === 'protest' ? '.protest' : `.site .${from.replace('part-', '')}`)
+        const spot = at(
+          from === 'protest'
+            ? '.march'
+            : from === 'blog'
+              ? '.desk'
+              : from === 'speech'
+                ? '.podium'
+                : `.site .${from.replace('part-', '')}`
+        )
         if (spot && amount >= 1)
           made.say(
             spot.x,
@@ -262,7 +270,7 @@ export const Effects = ({
         sound.milestone()
         const { x, y } = pointer.current
         made.burst(x, y, 26, BITS, { speed: 320, up: 120 })
-        made.say(x, y - 30, 'Doubled!', '#ffb52e', 26)
+        made.say(x, y - 30, `${UPGRADE[event.id].title}: all worth ×2!`, '#ffb52e', 26)
         break
       }
       case 'stage':
@@ -292,7 +300,7 @@ export const Effects = ({
         sound.idea()
         break
       case 'published': {
-        const spot = at('.site .blog h2') ?? at('.dock')
+        const spot = at('.desk') ?? at('.dock')
         if (!event.worked) {
           sound.wrong()
           if (spot) made.say(spot.x, Math.max(80, spot.y - 20), 'Nobody believed it', '#e2503f', 22)
@@ -308,6 +316,9 @@ export const Effects = ({
           })
         break
       }
+      case 'hot':
+        sound.idea()
+        break
       case 'typed':
         sound.key()
         break
@@ -322,7 +333,7 @@ export const Effects = ({
       }
       case 'signed': {
         sound.milestone()
-        const spot = at('.call')
+        const spot = at('.phone')
         if (spot) made.burst(spot.x, spot.y, 30, MONEY, { speed: 320, up: 80, size: 7 })
         break
       }
@@ -337,7 +348,7 @@ export const Effects = ({
         sound.impact(5)
         break
       case 'hammer': {
-        const spot = at('.auction')
+        const spot = at('.room')
         sound.impact(1)
         if (!event.won) break
         sound.milestone()
@@ -356,7 +367,7 @@ export const Effects = ({
       }
       case 'hungup': {
         sound.hangUp()
-        const spot = at('.call')
+        const spot = at('.phone')
         if (spot) made.say(spot.x, spot.y, 'They hung up', '#e2503f', 24)
         break
       }

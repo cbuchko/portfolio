@@ -12,6 +12,17 @@ export const load = (): GameState | null => {
     // Anything added since the save was made starts out fresh.
     const state = { ...freshState(), ...saved }
     state.blog = { ...freshState().blog, ...saved.blog }
+    if (!saved.blog.ideas) {
+      // They used to come one after another, so carry on from wherever it had got to.
+      const next = Math.max(-1, ...saved.blog.posts.map((post) => post.draft)) + 1
+      state.blog = {
+        ...state.blog,
+        ideas: [next, next + 1, next + 2],
+        made: next + 3,
+        typed: 0,
+        choosing: false,
+      }
+    }
     state.rivals = { ...freshState().rivals, ...saved.rivals }
     // Unrest used to be one number that nobody could do much about. Now it's a list.
     if (!saved.world.causes) {

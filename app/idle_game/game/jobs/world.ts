@@ -1,17 +1,18 @@
 import type { Game } from '../engine'
 import { CAUSES, HINTS, MEDDLES, SPEECHES } from '../story'
 import { UNDOING } from '../upgrades'
+import { crowded, front } from './queue'
 import { between, deal, newId, pick } from '../random'
 
 const SPEECH_EVERY = 17
-const SPEECH_STAYS = 24
+export const SPEECH_STAYS = 24
 const PROMISES = [
   { votes: 1, unrest: 0 },
   { votes: 2.2, unrest: 0.03 },
   { votes: 4.5, unrest: 0.08 },
 ] as const
 const PROTEST_EVERY = 38
-const PROTEST_STAYS = 26
+export const PROTEST_STAYS = 26
 /** They don't come out for nothing. */
 export const ANGRY = 0.25
 /** Seconds until everybody's heard about something, so there's time to do something about it. */
@@ -133,10 +134,10 @@ const campaign = (game: Game, dt: number) => {
   const { world } = game.state
   if (game.has('mayor') && !game.has('election')) {
     if (world.speech) {
-      world.speech = { ...world.speech, left: world.speech.left - dt }
+      if (front(game) === 'speech') world.speech = { ...world.speech, left: world.speech.left - dt }
       // Left to himself, he always says the same sort of thing.
       if (world.speech.left <= 0) speak(game, 1, false)
-    } else {
+    } else if (!crowded(game)) {
       world.nextSpeech -= dt
       if (world.nextSpeech <= 0) {
         const crowd = deal('crowds', SPEECHES.length)
@@ -154,6 +155,7 @@ const campaign = (game: Game, dt: number) => {
   for (const [id] of WINNERS) game.state.votes += game.votes(id) * dt
   brew(game, dt)
   if (world.protest) {
+    if (front(game) !== 'protest') return
     world.protest = { ...world.protest, left: world.protest.left - dt }
     if (world.protest.left > 0) return
     world.protest = null
@@ -162,7 +164,7 @@ const campaign = (game: Game, dt: number) => {
     game.emit({ type: 'settled', listened: false })
     return
   }
-  if (world.unrest < ANGRY) return
+  if (world.unrest < ANGRY || crowded(game)) return
   world.nextProtest -= dt
   if (world.nextProtest > 0) return
   // It's about whatever's bothering people the most.

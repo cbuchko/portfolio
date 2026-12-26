@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import * as blogging from '../game/jobs/blog'
 import * as bugs from '../game/jobs/bugs'
 import { short } from '../game/numbers'
+import type { Nerve } from '../game/types'
 import type { Stage } from '../fx/stage'
 import { Dock } from './Dock'
 import { Effects } from './Effects'
@@ -68,7 +69,14 @@ const Game = () => {
         event.preventDefault()
         if (!event.repeat || runner.game.has('hold')) runner.act((game) => game.press())
       } else if (event.key.length === 1 && event.key !== ' ' && !event.repeat)
-        runner.act((game) => blogging.type(game, 5))
+        runner.act((game) => {
+          const { blog } = game.state
+          const at = '123'.indexOf(event.key)
+          // One, two and three pick things, unless there's a post in the middle of being written.
+          if (at < 0 || (blog.typed > 0 && !blog.choosing)) blogging.type(game, 5)
+          else if (blog.choosing) blogging.choose(game, at as Nerve)
+          else blogging.about(game, blog.ideas[at])
+        })
     }
     // Anything that's broken can be fixed from wherever it's drawn.
     const mend = (event: MouseEvent) => {

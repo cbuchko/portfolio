@@ -9,6 +9,7 @@ import type { Post } from '../game/types'
 import { website } from '../game/websites'
 import { MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
+import { Courses, Episodes, Games, Links, Quizzes, Recipes, Reviews, Streams } from './Pages'
 import { useFrame, useGame, useRunner } from './runner'
 
 /** The line that was here before anybody was. One word of it's gone, until it isn't. */
@@ -170,6 +171,8 @@ const LINKS: [part: string, needs: string, name: string][] = [
   ['films', 'film', 'Films'],
   ['blog', 'blog', 'Blog'],
   ['shop', 'giftshop', 'Shop'],
+  ['games', 'game', 'Games'],
+  ['episodes', 'episode', 'Podcast'],
   ['answers', 'answer', 'Answers'],
 ]
 export const goTo = (part: string) =>
@@ -341,24 +344,18 @@ const WHEN = [
 ]
 const titleOf = (post: Post) => draft(post.draft).titles[post.nerve]
 
+/** The next one, turning up on the page as it's written. */
 const Writing = () => {
   const { act } = useRunner()
-  const at = useGame(({ state }) => state.blog.draft)
+  const topic = useGame(({ state }) => state.blog.topic)
   const typed = useGame(({ state }) => Math.floor(state.blog.typed))
-  const { text } = draft(at)
+  if (topic === null || !typed) return null
   return (
     <button className="writing" onClick={() => act((game) => blogging.type(game, 9))}>
-      {typed ? (
-        <span>
-          {text.slice(0, typed)}
-          <i className="caret" />
-        </span>
-      ) : (
-        <span className="empty">
-          <i className="caret" />
-          Mash your keyboard to write the next post, or keep clicking here
-        </span>
-      )}
+      <span>
+        {draft(topic).text.slice(0, typed)}
+        <i className="caret" />
+      </span>
     </button>
   )
 }
@@ -663,7 +660,15 @@ export const Site = () => {
         <Films />
         <Blog />
         <Shop />
+        <Games />
+        <Episodes />
+        <Quizzes />
+        <Streams />
+        <Reviews />
+        <Recipes />
+        <Courses />
         <Answers />
+        <Links />
         <Family />
         <Sponsors />
         <Foot />

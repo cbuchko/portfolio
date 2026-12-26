@@ -9,9 +9,10 @@ import {
   WAKING,
 } from './story'
 import type { Aside, Care, GameEvent, GameState, Job, Mood, Stage, Tab, Who, Purse } from './types'
-import { baseCost, UNDOING, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+import { baseCost, MORE, UNDOING, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
 import * as ads from './jobs/ads'
 import * as blog from './jobs/blog'
+import * as queue from './jobs/queue'
 import * as bugs from './jobs/bugs'
 import * as friends from './jobs/friends'
 import * as rivals from './jobs/rivals'
@@ -30,6 +31,9 @@ export const milestones = (count: number) =>
   MILESTONES.filter((mark) => count >= mark).length + Math.max(0, Math.floor((count - 100) / 50))
 export const nextMilestone = (count: number) =>
   MILESTONES.find((mark) => count < mark) ?? (Math.floor(count / 50) + 1) * 50
+/** And the one before that, so that how far along it is can be drawn. */
+export const lastMilestone = (count: number) =>
+  count < 100 ? (MILESTONES.findLast((mark) => count >= mark) ?? 0) : Math.floor(count / 50) * 50
 
 /** How many things to do once are on offer at the same time. More than this is a wall of text. */
 const MOST_ONCE = 4
@@ -37,6 +41,10 @@ const MOST_ONCE = 4
 const LEAST_ONCE = 2
 /** Something is on the list once this many times what has ever come in would pay for it. */
 const SEEN_FROM = 9
+/** What's next to keep buying is a mystery until they've had this much of what it costs. */
+const KNOWN_FROM = 0.35
+/** Having this many of anything is close enough to doubling to hear about it. */
+const NEARLY = 6
 /** What the button is worth when it's as warm as it goes. */
 const HOTTEST = 3
 const WARMS = 0.05
@@ -79,7 +87,23 @@ export const freshState = (): GameState => ({
   noticed: {},
   heat: 0,
   frenzy: 0,
-  blog: { draft: 0, typed: 0, choosing: false, rest: 0, posts: [], trust: 0.8, chosen: 0 },
+  wants: { line: [], breath: 0 },
+  blog: {
+    ideas: [0, 1, 2],
+    topic: null,
+    made: 3,
+    hot: null,
+    nextHot: 12,
+    typed: 0,
+    flowing: false,
+    pause: 0,
+    choosing: false,
+    last: null,
+    rest: 0,
+    posts: [],
+    trust: 0.8,
+    chosen: 0,
+  },
   bugs: { list: [], next: 6, nextLucky: 5, fixed: 0 },
   ads: { list: [], next: 1.5, closed: 0, missed: 0 },
   sponsors: { call: null, next: 2, signed: [], retainer: 0, lost: 0 },
@@ -532,7 +556,7 @@ export class Game {
     const again: Upgrade[] = []
     if (this.state.stage === 'ending' || this.state.stage === 'blank') return { once, again }
     for (const one of UPGRADES) {
-      if (one.tab !== tab || !this.seen(one)) continue
+      if (one.tab !== tab || one.brings || !this.seen(one)) continue
       if (one.votes || this.count(one.id)) again.push(one)
       else if (!this.has(one.id)) once.push(one)
     }
@@ -540,6 +564,26 @@ export class Game {
     if (tab === 'friends') return { once: once.slice(0, MOST_ONCE), again }
     const near = once.filter((one, index) => index < LEAST_ONCE || this.near(one))
     return { once: near.slice(0, tab === 'shop' ? once.length : MOST_ONCE), again }
+  }
+
+  /**
+   * What there's always another one of, newest first, and the next one to save up for. That one's
+   * always there, but nobody knows what it is until they're nearly able to pay for it.
+   */
+  more(tab: Tab) {
+    const all = this.seenMore().filter((one) => one.tab === tab)
+    const next = all.find((one) => !this.count(one.id))
+    return { owned: all.filter((one) => this.count(one.id)).reverse(), next }
+  }
+
+  private seenMore() {
+    if (this.state.stage !== 'site' && this.state.stage !== 'world') return []
+    return MORE.filter((one) => this.count(one.id) || this.seen(one))
+  }
+
+  /** Whether they've come far enough to be told what the next one is. */
+  known(one: Upgrade) {
+    return this.count(one.id) > 0 || this.state.lifetime >= baseCost(one) * KNOWN_FROM
   }
 
   tabs(): Tab[] {
@@ -577,6 +621,7 @@ export class Game {
       s.owned = { ...s.owned, [id]: before + many }
       if ((one.brings || one.votes) && milestones(before + many) > milestones(before))
         this.emit({ type: 'milestone', id })
+      else if (before + many >= NEARLY) this.hint('double', HINTS.double)
     } else s.done = { ...s.done, [id]: s.playedFor }
     if (one.picks) s.looks = { ...s.looks, [one.picks]: look }
     if (one.says && first) this.say(one.says, undefined, true)
@@ -711,6 +756,14 @@ export class Game {
       places: 0,
       family: 0,
       motion: 0,
+      links: 0,
+      recipes: 0,
+      reviews: 0,
+      quizzes: 0,
+      episodes: 0,
+      games: 0,
+      courses: 0,
+      streams: 0,
     }
     for (const { id, sets } of UPGRADES)
       if (sets && this.shows(id))
@@ -815,6 +868,7 @@ export class Game {
     s.visits += made
     s.lifetime += made
     if (s.stage !== 'planet') this.bank('', this.steady() * dt)
+    queue.tick(this, dt)
     blog.tick(this, dt)
     ads.tick(this, dt)
     bugs.tick(this, dt)
@@ -836,7 +890,8 @@ export class Game {
     this.wait -= dt
     if (this.wait > 0) return
     this.wait = 0.4
-    const choices = UPGRADES.filter((one) => one.brings && one.purse === 'visits' && this.seen(one))
+    // The first of anything is theirs to buy.
+    const choices = MORE.filter((one) => this.count(one.id))
       .map((one) => ({ one, cost: this.cost(one) }))
       .filter(({ cost }) => cost < this.state.visits * 0.12)
       .sort((a, b) => a.cost - b.cost)

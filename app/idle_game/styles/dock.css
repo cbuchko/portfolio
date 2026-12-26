@@ -173,11 +173,21 @@
   line-height: 1;
 }
 
+/* How long they'll wait. */
 .left {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: var(--go);
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(128 128 128 / 0.3);
+}
+.left::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: currentColor;
+  transform: scaleX(var(--part));
   transform-origin: 0 0;
 }
 .pc .btn {
@@ -201,173 +211,9 @@
   background: var(--go);
   color: var(--go-ink);
 }
-.pc .btn:active,
-.pc .option:active {
+.pc .btn:active {
   transform: scale(0.98);
 }
-.call {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  padding: 13px 16px 12px;
-}
-.call-who {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: 42px auto minmax(0, 1fr) 110px;
-  gap: 12px;
-  align-items: center;
-}
-.call-who p {
-  display: grid;
-  line-height: 1.3;
-}
-.call-who p b {
-  font-size: 16px;
-}
-.call-who small {
-  color: var(--bar-soft);
-  font-size: 13px;
-}
-.patience {
-  position: relative;
-  padding-bottom: 9px;
-  text-align: right;
-}
-.patience::after,
-.patience i {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--bar-fill);
-}
-.patience i {
-  z-index: 1;
-  background: var(--cash);
-  transform-origin: 100% 0;
-  transition: transform 0.3s;
-}
-.call-says {
-  padding-left: 14px;
-  border-left: 1px solid var(--bar-line);
-  font-size: 15px;
-  line-height: 1.3;
-  text-wrap: pretty;
-}
-.offer {
-  font-variant-numeric: tabular-nums;
-}
-.offer {
-  font-size: 15px;
-}
-.offer b {
-  color: var(--cash);
-  font-size: 20px;
-}
-.offer b + b {
-  font-size: 17px;
-}
-.call-do {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  justify-content: flex-end;
-}
-.helping {
-  display: block;
-  color: var(--bar-soft);
-  font-size: 13px;
-}
-
-.headlines,
-.speech,
-.protest {
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px 15px;
-}
-.card-top {
-  display: grid;
-  gap: 2px;
-  font-size: 15px;
-  line-height: 1.35;
-}
-.card-top b {
-  font-size: 19px;
-  letter-spacing: -0.01em;
-}
-.card-top small {
-  color: var(--bar-soft);
-}
-.lesson {
-  grid-column: 1 / -1;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-.options {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.pc .option {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 4px;
-  padding: 11px 14px 12px;
-  border: 1.5px solid var(--bar-line);
-  border-radius: 10px;
-  text-align: left;
-}
-.pc .option b {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.option small {
-  font-size: 13px;
-  font-weight: 700;
-}
-.option span {
-  color: var(--bar-soft);
-  font-size: 14px;
-}
-.option em {
-  margin-right: 8px;
-  color: var(--cash);
-  font-style: normal;
-  font-weight: 700;
-}
-.option[data-nerve='1'] small {
-  color: var(--gold);
-}
-.option[data-nerve='2'] small {
-  color: var(--bad);
-}
-.pc .option:hover {
-  border-color: var(--go);
-  background: var(--go-wash);
-}
-.pc .option[aria-disabled='true'] {
-  opacity: 0.6;
-}
-.protest {
-  border-color: var(--bad);
-}
-.protest .left {
-  background: var(--bad);
-}
-.protest > p {
-  font-size: 16px;
-  text-wrap: pretty;
-}
-
-/* An auction. The price is the biggest thing on it, and the next biggest is whose it is. */
 .mini-site {
   display: block;
   width: 100%;
@@ -376,147 +222,9 @@
 .mini-site[data-state='shut'] .mini-site-page {
   filter: grayscale(1);
 }
-.auction {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 0.95fr);
-  gap: 12px 18px;
-  align-items: center;
-  padding: 14px 16px 15px;
-}
-.auction[data-ours] {
-  border-color: var(--cash);
-}
-.auction .mini-site {
-  box-shadow: 0 0 0 1px var(--bar-line);
-}
-.auction-now > p:first-child {
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.auction-price {
-  display: grid;
-}
-.auction-price b {
-  font-size: 36px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  transform-origin: 0 60%;
-  animation: raised 0.26s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-@keyframes raised {
-  from {
-    transform: scale(1.2);
-  }
-}
-.auction-price span {
-  font-size: 16px;
-  font-weight: 600;
-}
-.auction[data-ours] .auction-price {
-  color: var(--cash);
-}
-.hammer {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  margin-top: 8px;
-}
-.hammer i {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--bar-fill);
-}
-.hammer i::before {
-  content: '';
-  display: block;
-  height: 100%;
-  background: var(--gold);
-  transform: scaleX(var(--part));
-  transform-origin: 0 0;
-}
-.auction-calls {
-  min-height: 1.4em;
-  margin-top: 2px;
-  color: var(--gold);
-  font-size: 15px;
-  font-weight: 600;
-}
-.buyers {
-  display: grid;
-  gap: 7px;
-}
-.buyers li {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-  line-height: 1.25;
-  transition: opacity 0.3s;
-}
-.buyers i {
-  display: grid;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--bar-fill);
-  font-size: 15px;
-  font-style: normal;
-  font-weight: 700;
-  place-items: center;
-  transition: transform 0.2s;
-}
-.buyers li[data-leads] i {
-  background: var(--gold);
-  color: var(--bar);
-  transform: translateY(-3px) scale(1.12);
-}
-.buyers li[data-out] {
-  opacity: 0.5;
-}
-.buyers li[data-out] b {
-  text-decoration: line-through;
-}
-.buyers b {
-  display: block;
-  font-size: 15px;
-}
-.buyers small {
-  color: var(--bar-soft);
-  font-size: 13px;
-}
-.auction .call-do {
-  grid-column: 1 / -1;
-  justify-content: flex-start;
-}
 .pc .btn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
-}
-.deciding {
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px 15px;
-}
-.pc .deciding .option {
-  grid-template: auto 1fr / 128px minmax(0, 1fr);
-  gap: 2px 14px;
-  align-items: center;
-}
-.deciding .mini-site {
-  grid-row: 1 / 3;
-}
-.pc .deciding .option b {
-  align-self: end;
-}
-.deciding .option span {
-  align-self: start;
-}
-.deciding .option em {
-  display: block;
 }
 
 .broken-list {
@@ -1008,94 +716,9 @@
     gap: 6px;
     margin-bottom: 6px;
   }
-  .options {
-    grid-auto-flow: row;
-    gap: 6px;
-  }
   .history,
   .history-in {
     max-height: 32vh;
-  }
-  .card-top {
-    font-size: 14px;
-  }
-  .card-top b {
-    font-size: 17px;
-  }
-  .lesson {
-    font-size: 15px;
-  }
-  .pc .option {
-    grid-template: auto auto / auto 1fr;
-    gap: 1px 8px;
-    padding: 7px 11px 8px;
-  }
-  .pc .option b {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    font-size: 15px;
-  }
-  .option span {
-    font-size: 13px;
-  }
-  .option span:nth-child(2) {
-    grid-column: 1 / -1;
-  }
-  .call {
-    grid-template-columns: 1fr;
-  }
-  .auction {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 7px 12px;
-    padding: 10px 12px;
-  }
-  .auction > .mini-site {
-    display: none;
-  }
-  .auction-price b {
-    font-size: 26px;
-  }
-  .auction-price span,
-  .auction-calls,
-  .buyers b {
-    font-size: 13px;
-  }
-  .buyers {
-    gap: 4px;
-  }
-  .buyers li {
-    grid-template-columns: 24px minmax(0, 1fr);
-    gap: 7px;
-  }
-  .buyers i {
-    height: 24px;
-    font-size: 13px;
-  }
-  .buyers small {
-    font-size: 12px;
-  }
-  .deciding {
-    gap: 6px;
-    padding: 10px 12px;
-  }
-  .pc .deciding .option {
-    grid-template: auto auto / 74px minmax(0, 1fr);
-  }
-  .pc .deciding .option b {
-    grid-column: 2;
-  }
-  .call-who {
-    grid-template-columns: 34px minmax(0, 1fr) 84px;
-    gap: 9px;
-  }
-  .call-says {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    padding: 0;
-    border: 0;
-  }
-  .call-do {
-    justify-content: flex-start;
   }
   .aside {
     width: auto;
@@ -1103,17 +726,6 @@
     grid-template-columns: 40px 1fr;
     padding: 6px 10px 6px 6px;
     font-size: 13px;
-  }
-  .call,
-  .headlines,
-  .speech,
-  .protest {
-    gap: 6px;
-    padding: 10px 12px;
-  }
-  .call-says {
-    min-height: 0;
-    font-size: 14px;
   }
   .pc .btn {
     padding: 6px 9px;

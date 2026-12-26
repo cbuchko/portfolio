@@ -334,7 +334,7 @@ export const tick = (game: Game, dt: number) => {
         }
       } else {
         next.rest = 0
-        blog.type(game, LETTERS * pace)
+        blog.type(game, LETTERS * pace, false)
       }
       next.work = now.rest > 0 ? null : { target: 'part-blog', id: 0, done: 0.5 }
     } else if (who === 'goose' && alone) {

@@ -396,6 +396,59 @@
   letter-spacing: -0.03em;
   line-height: 1;
 }
+/* What's next to keep buying. It's only an outline until there's nearly enough for it. */
+.pc .next {
+  border-style: dashed;
+}
+.pc .next[data-can] {
+  border-style: solid;
+}
+.next:not([data-known]) .icon {
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--bar-ink);
+  stroke: var(--bar-ink);
+  fill: var(--bar-soft);
+  opacity: 0.8;
+}
+.next:not([data-known]) .what b {
+  letter-spacing: 0.08em;
+}
+/* How far it is to the next time they double. */
+.doubles {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: -5px;
+  color: var(--bar-soft);
+  line-height: 1;
+}
+.doubles i {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bar-line);
+}
+.doubles i::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--gold);
+  transform: scaleX(var(--part));
+  transform-origin: 0 0;
+  transition: transform 0.2s;
+}
+.doubles small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.doubles[data-close] small {
+  color: var(--gold);
+  font-weight: 700;
+}
 /* Solid when there's enough. Until then it's grey, and it fills up. */
 .price-tag {
   display: grid;

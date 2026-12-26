@@ -11,8 +11,41 @@ const NAMES = [
   'octillion',
   'nonillion',
   'decillion',
+  'undecillion',
+  'duodecillion',
+  'tredecillion',
+  'quattuordecillion',
+  'quindecillion',
+  'sexdecillion',
+  'septendecillion',
+  'octodecillion',
+  'novemdecillion',
+  'vigintillion',
 ]
-const SHORT = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc']
+const SHORT = [
+  '',
+  'K',
+  'M',
+  'B',
+  'T',
+  'Qa',
+  'Qi',
+  'Sx',
+  'Sp',
+  'Oc',
+  'No',
+  'Dc',
+  'Ud',
+  'Dd',
+  'Td',
+  'Qd',
+  'Qn',
+  'Sd',
+  'Sn',
+  'Od',
+  'Nd',
+  'Vg',
+]
 
 const split = (value: number): [number, number] => {
   let step = Math.min(Math.floor(Math.log10(value) / 3), NAMES.length - 1)

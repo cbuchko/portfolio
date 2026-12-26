@@ -3,7 +3,7 @@ import { BRANDS } from '../brands'
 import type { Call, Temper } from '../types'
 import { TEMPERS } from '../words'
 import * as friends from './friends'
-import * as rivals from './rivals'
+import { crowded, front } from './queue'
 import { between, chance, deal, newId, pick } from '../random'
 
 const EVERY = 55
@@ -52,13 +52,12 @@ export const tick = (game: Game, dt: number) => {
   const sal = friends.solo(game, 'parrot')
   if (sponsors.call && !sal) {
     // The first one to ring will hold for as long as it takes.
-    if (first(game)) return
+    if (first(game) || front(game) !== 'call') return
     sponsors.call = { ...sponsors.call, left: sponsors.call.left - dt }
     if (sponsors.call.left <= 0) hangUp(game)
     return
   }
-  // They can wait until the bidding's over.
-  if (rivals.busy(game) && !sal) return
+  if (crowded(game) && !sal) return
   sponsors.next -= dt
   if (sponsors.next > 0 && !(sal && sponsors.call)) return
   const temper = pick(SORTS)

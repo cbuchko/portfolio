@@ -1,6 +1,6 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { sound } from '../fx/sound'
-import { nextMilestone } from '../game/engine'
+import { lastMilestone, nextMilestone } from '../game/engine'
 import { money, short } from '../game/numbers'
 import * as ads from '../game/jobs/ads'
 import * as bugs from '../game/jobs/bugs'
@@ -172,6 +172,24 @@ const useCost = (id: string, many = 1) => {
   return { purse: one.purse, cost, part }
 }
 
+/** How far it is to the next time they're all worth double. */
+const Doubles = ({ owned }: { owned: number }) => {
+  const next = nextMilestone(owned)
+  const last = lastMilestone(owned)
+  return (
+    <span
+      className="doubles"
+      data-close={next - owned <= 3 || undefined}
+      style={{ '--part': (owned - last) / (next - last) } as CSSProperties}
+    >
+      <i />
+      <small>
+        {next - owned} more to double {owned > 1 ? 'them all' : 'it'}
+      </small>
+    </span>
+  )
+}
+
 const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
   const { act } = useRunner()
   const one = UPGRADE[id]
@@ -202,11 +220,6 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
         data-can={can || undefined}
         data-again={one.grows ? '' : undefined}
         aria-disabled={!can}
-        title={
-          owned && (one.brings || one.votes)
-            ? `Doubles when you have ${nextMilestone(owned)}`
-            : undefined
-        }
         onPointerEnter={notice}
         onClick={() => act((game) => game.buy(id, many))}
       >
@@ -222,6 +235,7 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
         </span>
         {owned > 0 && <span className="owned">{owned}</span>}
         <Price {...price} />
+        {owned > 0 && (one.brings || one.votes) && <Doubles owned={owned} />}
       </button>
     </li>
   )
@@ -281,14 +295,98 @@ const Once = ({ ids }: { ids: string[] }) =>
     </ul>
   )
 
-const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
+/** The next one along. What it is comes out once there's nearly enough for it. */
+const Next = ({ id }: { id: string }) => {
   const { act } = useRunner()
-  const worldly = useGame((game) => game.has('screen'))
-  const { once, again } = useOpen('site')
-  const ten = useGame((game) => game.has('ten'))
+  const one = UPGRADE[id]
+  const known = useGame((game) => game.known(one))
+  const can = useGame((game) => game.canAfford(one))
+  const gain = useGame((game) => short(game.gain(one).perSecond))
+  const price = useCost(id)
+  return (
+    <li>
+      <button
+        className="buy next"
+        data-again=""
+        data-can={can || undefined}
+        data-known={known || undefined}
+        aria-disabled={!can}
+        onClick={() => act((game) => game.buy(id))}
+      >
+        <Icon id={id} />
+        <span className="what">
+          <b>
+            {known ? one.title : '???'}
+            {can && <i className="new">New</i>}
+          </b>
+          <span>{known ? `+${gain} per second` : 'Something new to buy'}</span>
+        </span>
+        <Price {...price} />
+      </button>
+    </li>
+  )
+}
+
+/** Enough of them in the list that it's worth buying them by the handful. */
+const HANDFUL = 5
+
+const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
+  const { act } = useRunner()
+  const list = useGame((game) => {
+    const { owned, next } = game.more(tab)
+    return `${next?.id ?? ''}|${owned.map(({ id }) => id).join(' ')}`
+  })
+  const [next, rest] = list.split('|')
+  const owned = rest.split(' ').filter(Boolean)
+  const handfuls = useGame(({ state }) =>
+    Object.values(state.owned).some((many) => many >= HANDFUL)
+  )
   const shops = useGame((game) => game.has('autobuy'))
   const auto = useGame(({ state }) => state.auto)
   const [amount, setAmount] = useState<Amount>(1)
+  if (!next && !owned.length && !children) return null
+  return (
+    <section className="more">
+      <div className="heading amounts">
+        <h2>Buy more</h2>
+        {shops && (
+          <button
+            className="switch"
+            role="switch"
+            aria-checked={auto}
+            onClick={() =>
+              act(({ state }) => {
+                state.auto = !state.auto
+              })
+            }
+          >
+            Buy for me <i />
+          </button>
+        )}
+        {handfuls && (
+          <span className="segments">
+            {([1, 10, 'max'] as Amount[]).map((one) => (
+              <button key={one} aria-pressed={amount === one} onClick={() => setAmount(one)}>
+                {one === 'max' ? 'Max' : `×${one}`}
+              </button>
+            ))}
+          </span>
+        )}
+      </div>
+      <ul className="rows">
+        {next && <Next key={next} id={next} />}
+        {owned.map((id) => (
+          <Buy key={id} id={id} amount={amount} />
+        ))}
+      </ul>
+      {children}
+    </section>
+  )
+}
+
+const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
+  const worldly = useGame((game) => game.has('screen'))
+  const { once } = useOpen('site')
   return (
     <>
       <Once ids={once} />
@@ -297,41 +395,7 @@ const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
           The site’s finished. <b>What’s next is in World</b>
         </button>
       )}
-      {again.length > 0 && (
-        <>
-          <div className="heading amounts">
-            <h2>Buy more</h2>
-            {shops && (
-              <button
-                className="switch"
-                role="switch"
-                aria-checked={auto}
-                onClick={() =>
-                  act(({ state }) => {
-                    state.auto = !state.auto
-                  })
-                }
-              >
-                Buy for me <i />
-              </button>
-            )}
-            {ten && (
-              <span className="segments">
-                {([1, 10, 'max'] as Amount[]).map((one) => (
-                  <button key={one} aria-pressed={amount === one} onClick={() => setAmount(one)}>
-                    {one === 'max' ? 'Max' : `×${one}`}
-                  </button>
-                ))}
-              </span>
-            )}
-          </div>
-          <ul className="rows">
-            {again.map((id) => (
-              <Buy key={id} id={id} amount={ten ? amount : 1} />
-            ))}
-          </ul>
-        </>
-      )}
+      <More tab="site" />
       <Note />
     </>
   )
@@ -894,13 +958,10 @@ const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
         </>
       )}
       {!planet && <Votes />}
-      {again.length > 0 && (
-        <>
-          <div className="heading">
-            <h2>Buy more</h2>
-          </div>
+      {!planet && (
+        <More tab="world">
           <Once ids={again} />
-        </>
+        </More>
       )}
       {!planet && <Unrest />}
       {planet && <Note />}
@@ -921,7 +982,9 @@ const NAMES: Record<Tab, string> = {
 const Badge = ({ tab }: { tab: Tab }) => {
   const count = useGame((game) => {
     const { once } = game.open(tab)
+    const { next } = game.more(tab)
     let many = once.filter((one) => game.canAfford(one)).length
+    if (next && game.canAfford(next)) many += 1
     if (tab === 'shop')
       many += Object.values(game.state.shop.products).filter(({ stock }) => stock <= 0).length
     // Only once they're all waiting, or it would never go away.
