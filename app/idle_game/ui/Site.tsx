@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { SIGN, WORN, WORN_WORD } from '../game/story'
 import { full, long, short } from '../game/numbers'
 import { film } from '../game/captions'
+import { SUBTITLES } from '../game/more'
 import { shot } from '../game/shots'
 import { draft, GOODS_NAMES, LANGUAGES } from '../game/words'
 import * as blogging from '../game/jobs/blog'
@@ -294,6 +295,15 @@ const Photos = () => {
 
 const FRAMES = 14
 /** A bit out of every one of them, going past the light. It gets longer with each film there is. */
+/** What people are saying. It's one person. */
+const QUOTES = [
+  'I cried, and I was there',
+  'Better than the last one',
+  'So brave of him',
+  'Bring a coat',
+  'I’d watch it again tonight',
+  'He’s never looked softer',
+]
 const Strip = ({ count }: { count: number }) => {
   const many = Math.min(FRAMES, count * 2)
   if (count < 3) return null
@@ -311,6 +321,8 @@ const Strip = ({ count }: { count: number }) => {
 const Films = () => {
   const count = useGame((game) => game.many('film'))
   const care = useGame((game) => game.care().films)
+  const billed = useGame((game) => game.shows('playbills'))
+  const subtitled = useGame((game) => game.shows('subtitles'))
   if (!count) return null
   const now = film(count - 1)
   return (
@@ -321,22 +333,38 @@ const Films = () => {
           <Shot index={count * 7} />
           <Shot index={count * 7 + 3} />
           <Shot index={count * 7 + 5} />
+          {subtitled && (
+            <p className="subtitles" aria-hidden>
+              {[0, 1, 2].map((at) => (
+                <span key={at}>{SUBTITLES[(count * 5 + at * 4) % SUBTITLES.length]}</span>
+              ))}
+            </p>
+          )}
         </div>
         <p>
           <b>{now.title}</b>
           <small>{now.tagline}</small>
         </p>
       </div>
-      <div className="posters">
-        {Array.from({ length: Math.min(count, care ? 7 : 5) }, (_, at) => count - 1 - at).map(
-          (index) => (
-            <figure key={index} data-bit>
-              <Shot index={index * 7 + 20} />
-              <figcaption>{film(index).title}</figcaption>
-            </figure>
-          )
-        )}
-      </div>
+      {billed && (
+        <div className="posters">
+          {Array.from({ length: Math.min(count, care ? 7 : 5) }, (_, at) => count - 1 - at).map(
+            (index) => (
+              <figure
+                key={index}
+                data-bit
+                style={{ '--hue': (index * 71 + 8) % 360 } as CSSProperties}
+              >
+                <Shot index={index * 7 + 20} />
+                <figcaption>
+                  <b>{film(index).title}</b>
+                  <small>“{QUOTES[index % QUOTES.length]}” Rummage</small>
+                </figcaption>
+              </figure>
+            )
+          )}
+        </div>
+      )}
       <Strip count={count} />
     </Part>
   )

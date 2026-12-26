@@ -1,166 +1,90 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import type { Landmark } from '../fx/landmarks'
-import { makePlanet, type Ground } from '../fx/planet'
-import { makeSkyline, type Built } from '../fx/skyline'
-import { makeWorld, screenAt, type WorldLook } from '../fx/world'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { makeScene, pageAt, type Scene, type Sight } from '../fx/scene'
+import { makePlain } from '../fx/scene/plain'
+import type { Look, Owned } from '../fx/scene/town'
 import type { Game } from '../game/engine'
 import * as world from '../game/jobs/world'
 import { MEDDLES } from '../game/story'
-import { UNDOING } from '../game/upgrades'
-import { ADS } from '../game/words'
-import { Logo, Portrait } from './parts'
+import { UNDOING, UPGRADE, WORLDLY } from '../game/upgrades'
+import { Portrait } from './parts'
 import { useFrame, useGame, useRunner } from './runner'
 
 /** How big the site's drawn, for how far back the camera is. */
 export const scaleFor = (zoom: number) => (zoom ? Math.exp(-2.3 * zoom - 0.9 * zoom ** 3) : 1)
 
-const lookFor = (game: Game): WorldLook => {
+/** What gets taken down with each thing that's put right. */
+const GOES_WITH: Record<string, string[]> = {
+  'u-ads': ['compulsory', 'mast', 'morebars', 'horns', 'rally'],
+  'u-wells': ['oil', 'well', 'overseas', 'weather', 'forest'],
+  'u-sponsors': ['techco', 'envelope', 'island', 'lunch', 'satellite', 'spaceads', 'beams'],
+  'u-friends': ['drones', 'neighbours', 'holiday'],
+  'u-posts': ['papers', 'schoolbooks', 'park', 'coaster', 'nightshow'],
+  'u-sites': ['selloff', 'president'],
+  'u-election': ['mayor', 'treasury', 'tax', 'ballots', 'judges', 'election', 'rename'],
+  'u-photos': ['statue', 'goldplate', 'plinths', 'parade'],
+}
+
+const SPREAD = WORLDLY.filter((id) => !UPGRADE[id].boosts).length + 4
+
+/** Everything that's out there, going by what he's bought and hasn't had taken off him. */
+const lookFor = (game: Game): Look => {
+  const gone = new Set(UNDOING.filter((id) => game.shows(id)).flatMap((id) => GOES_WITH[id] ?? []))
+  const owned: Owned = {}
+  let had = 0
+  let extra = 0
+  for (const id of WORLDLY) {
+    if (!game.shows(id)) continue
+    const many = UPGRADE[id].grows ? game.many(id) : 1
+    if (gone.has(id)) continue
+    owned[id] = many
+    // Making something better doesn't make the town any bigger.
+    if (UPGRADE[id].boosts) continue
+    had += 1
+    extra += Math.min(12, many - 1)
+  }
+  const left = 1 - UNDOING.filter((id) => game.shows(id)).length / UNDOING.length
   const on = (id: string) => +game.shows(id)
-  const wells = game.many('well')
-  const bad = game.visiting < 0 ? game.state.world.unrest : 0.6 * on('president')
+  const { protest, speech } = game.state.world
   return {
-    scale: scaleFor(game.zoom()),
-    smog: Math.min(
-      1,
-      on('techco') * 0.08 +
-        on('oil') * 0.2 +
-        Math.min(0.3, wells * 0.025) +
-        on('compulsory') * 0.14 +
-        on('forest') * 0.14 +
-        on('neighbours') * 0.22
-    ),
-    fire: on('president') * Math.min(1, bad * 0.8 + on('neighbours') * 0.35),
-    town: Math.min(
-      1,
-      0.1 + on('techco') * 0.25 + on('oil') * 0.2 + on('president') * 0.3 + on('election') * 0.15
-    ),
-    forest: on('forest'),
-    tech: on('techco'),
-    works: Math.min(1, on('overseas') * 0.3 + on('oil') * 0.35 + on('compulsory') * 0.35),
-    army: on('neighbours'),
-    drones: on('drones'),
-    banners: on('president'),
+    owned,
+    growth: +(Math.min(1, (had + extra * 0.12) / SPREAD) * (0.25 + 0.75 * left)).toFixed(3),
+    takeover: +(
+      (on('overseas') * 0.12 +
+        on('holiday') * 0.05 +
+        on('president') * 0.13 +
+        on('satellite') * 0.1 +
+        on('judges') * 0.08 +
+        on('neighbours') * 0.24 +
+        on('election') * 0.16 +
+        on('crown') * 0.12) *
+      left
+    ).toFixed(3),
     crowd: Math.min(
       1,
-      (game.state.world.protest ? 0.7 : 0) +
-        (game.state.world.speech ? 0.35 : 0) +
-        on('compulsory') * 0.45 +
-        Math.min(0.4, (game.many('rally') + game.many('parade')) * 0.04)
+      on('mayor') * 0.12 +
+        (protest ? 0.5 : 0) +
+        (speech ? 0.3 : 0) +
+        (owned.compulsory ? 0.6 : 0) +
+        Math.min(0.3, (game.many('rally') + game.many('parade')) * 0.04)
     ),
-    wells,
-    statues: game.many('statue'),
-    name: on('rename'),
-    hall: on('mayor'),
-    bank: on('treasury'),
-    island: on('island'),
-    lunch: on('lunch'),
-    papers: on('papers'),
-    school: on('schoolbooks'),
-    loud: on('compulsory'),
-    judges: on('judges'),
-    weather: on('weather'),
-    locked: on('election'),
-    selling: on('selloff'),
-    sold: on('selloff') * game.state.town.sold,
-    taxes: game.many('tax'),
-    envelopes: game.many('envelope'),
-    ballots: game.many('ballots'),
-    balloons: game.many('parade'),
-    holidays: game.many('holiday'),
+    sold: game.state.town.sold,
   }
 }
 
-/** What he bought that's still standing. Each thing that's put right takes some of it down. */
-const builtBy = (game: Game): Built[] => {
-  const built: Built[] = []
-  const put = (what: Landmark, by: string, until: string, most = 1) => {
-    if (!game.owns(by) || game.shows(until)) return
-    const many = Math.max(1, game.count(by))
-    built.push({ what, many, times: Math.min(most, many) })
-  }
-  put('hall', 'mayor', 'u-election')
-  put('bank', 'tax', 'u-election')
-  put('tower', 'techco', 'u-sponsors', 1)
-  put('envelopes', 'envelope', 'u-sponsors', 3)
-  put('island', 'island', 'u-sponsors')
-  put('factory', 'overseas', 'u-wells', 1)
-  put('well', 'well', 'u-wells', 9)
-  put('board', 'selloff', 'u-sites')
-  put('lobster', 'lunch', 'u-sponsors')
-  put('ballots', 'ballots', 'u-election', 2)
-  put('papers', 'papers', 'u-posts')
-  put('school', 'schoolbooks', 'u-posts')
-  put('loud', 'compulsory', 'u-ads')
-  put('court', 'judges', 'u-election')
-  put('cloud', 'weather', 'u-wells')
-  put('drone', 'drones', 'u-friends')
-  put('tank', 'neighbours', 'u-friends')
-  put('locked', 'election', 'u-election')
-  put('balloon', 'parade', 'u-photos', 4)
-  put('statue', 'statue', 'u-photos', 9)
-  return built
-}
-
-const groundFor = (game: Game, paints: Ground['paints']): Ground => {
-  const left = 1 - game.undone() / UNDOING.length
-  return {
-    // The photos are what's covering most of it, and they're the last to go.
-    pages: game.shows('u-photos') ? 0 : 0.35 + left * 0.65,
-    lamps: 0.35 + left * 0.65,
-    oil: game.shows('u-wells') ? 0 : 1,
-    name: game.owns('rename') && !game.shows('u-election') ? 'RUMMAGETON' : '',
-    paints,
-  }
-}
-
-const paintsOf = (element: Element): Ground['paints'] => {
-  const style = getComputedStyle(element)
-  const get = (name: string, or: string) => style.getPropertyValue(name).trim() || or
-  return [get('--ground', '#0d0b0a'), get('--ink', '#f4efe6'), get('--pop', '#e8a33d')]
-}
-
-/** Everybody who paid to be seen with him, going round and round. */
-const Satellites = () => {
-  const ring = useRef<HTMLDivElement>(null)
-  const signed = useGame(({ state }) => state.sponsors.signed.slice(-16).join())
-  const gone = useGame((game) => game.shows('u-sponsors'))
-  const ads = useGame((game) => !game.shows('u-ads'))
-  useFrame((_, now) => {
-    const box = ring.current
-    if (!box) return
-    const r = Math.min(box.clientWidth, box.clientHeight) * 0.28
-    const all = [...box.children] as HTMLElement[]
-    all.forEach((one, at) => {
-      const angle = now / 16000 + (at / all.length) * Math.PI * 2
-      const far = gone ? 6 : 1.95 + (at % 3) * 0.14
-      const depth = Math.sin(angle)
-      const x = Math.cos(angle) * r * far
-      const y = depth * r * far * 0.42 - Math.cos(angle) * r * 0.5
-      const behind = depth < 0 && Math.hypot(x, y) < r * 1.02
-      one.style.transform = `translate(${x}px, ${y}px) scale(${0.8 + depth * 0.3})`
-      one.style.opacity = behind ? '0' : gone ? '0' : '1'
-    })
-  })
-  return (
-    <div className="satellites" ref={ring} aria-hidden>
-      {signed
-        .split(',')
-        .filter(Boolean)
-        .map((brand, at) => (
-          <span key={at}>
-            <Logo brand={+brand} />
-          </span>
-        ))}
-      {ads &&
-        [3, 11, 19, 26].map((ad) => (
-          <span key={`ad-${ad}`} className="orbit-ad">
-            <b>{ADS[ad % ADS.length].title}</b>
-            {ADS[ad % ADS.length].button}
-          </span>
-        ))}
-    </div>
-  )
-}
+/** The things that change a bit at a time, rather than being there or not. */
+const airFor = (owned: Owned) => ({
+  smog: Math.min(
+    1,
+    (owned.techco ? 0.06 : 0) +
+      (owned.overseas ? 0.1 : 0) +
+      (owned.oil ? 0.16 : 0) +
+      Math.min(0.24, (owned.well ?? 0) * 0.02) +
+      (owned.forest ? 0.14 : 0) +
+      (owned.neighbours ? 0.2 : 0)
+  ),
+  bare: owned.forest ? 1 : 0,
+  oil: owned.oil ? 1 : 0,
+})
 
 /** Him, coming in from the side to put something back. Press until he lets go. */
 const Meddling = () => {
@@ -175,7 +99,7 @@ const Meddling = () => {
         {
           '--left': meddle.pushes / world.PUSHES,
           '--time': meddle.left / world.MEDDLE_LASTS,
-        } as React.CSSProperties
+        } as CSSProperties
       }
       onClick={() => act((game) => world.push(game))}
       key={meddle.id}
@@ -192,109 +116,98 @@ const Meddling = () => {
   )
 }
 
+/** Below this the page is only a picture of the page. Nobody could tell, and it's a lot less to draw. */
+const PAGE_TO = 0.17
+const PAGE_FROM = 0.11
+
 /**
  * The website, and whatever's round it. To begin with that's nothing at all, because the website is
  * the whole view. As the camera goes back it turns out to be one screen on one hill, and it never
- * cuts: it's the same page, getting smaller, all the way up.
+ * cuts: it's the same page and the same world, getting smaller, until you can see all of it.
  */
 export const World = ({ children }: { children: ReactNode }) => {
   const { game } = useRunner()
   const land = useRef<HTMLCanvasElement>(null)
-  const space = useRef<HTMLCanvasElement>(null)
-  const tops = useRef<HTMLCanvasElement>(null)
-  const screen = useRef<HTMLDivElement>(null)
-  const painter = useRef<ReturnType<typeof makeWorld> | null>(null)
-  const planet = useRef<ReturnType<typeof makePlanet> | null>(null)
-  const skyline = useRef<ReturnType<typeof makeSkyline> | null>(null)
-  const now = useRef<WorldLook | null>(null)
-  const sky = useRef({ up: 0, near: 1, air: 0, smoke: 1, ring: 1, bump: 0, lean: 0, to: 0 })
-  const up = useGame((one) => one.shows('crown') && one.state.stage !== 'blank')
-  const undone = useGame((one) => UNDOING.map((id) => +one.shows(id)).join(''))
+  const page = useRef<HTMLDivElement>(null)
+  const scene = useRef<Scene | ReturnType<typeof makePlain> | null>(null)
+  const at = useRef({ zoom: -1, speed: 0, lean: 0, to: 0, smog: 0, bare: 0, oil: 0, checked: 0 })
+  // It's all made ready a bit before it's wanted, while there's nothing much else going on.
+  const soon = useGame((one) => one.has('screen') || one.has('sequence') || one.has('dark'))
 
   useEffect(() => {
     const move = ({ clientX }: PointerEvent) => {
-      sky.current.to = (clientX / innerWidth) * 2 - 1
+      at.current.to = (clientX / innerWidth) * 2 - 1
     }
     window.addEventListener('pointermove', move, { passive: true })
     return () => window.removeEventListener('pointermove', move)
   }, [])
 
-  // The ground's drawn again whenever something comes off it.
   useEffect(() => {
-    if (!up || !space.current || !screen.current) return
-    const ground = groundFor(game, paintsOf(screen.current))
-    if (planet.current) planet.current.settle(ground)
-    else planet.current = makePlanet(space.current, ground)
-  }, [up, undone, game])
+    if (!soon || !land.current) return
+    let waiting = 0
+    const more = () => {
+      if (!land.current) return
+      scene.current ??= makeScene(land.current) ?? makePlain(land.current)
+      if (!scene.current.ready()) waiting = window.setTimeout(more, 90)
+    }
+    waiting = window.setTimeout(more, 600)
+    return () => clearTimeout(waiting)
+  }, [soon])
+  useEffect(() => () => scene.current?.stop(), [])
 
-  useFrame((dt, time) => {
-    const to = lookFor(game)
-    now.current ??= { ...to }
-    const look = now.current
-    const fast = game.state.stage === 'ending' ? 2.6 : 0.55
-    const ease = 1 - Math.exp(-dt * fast)
-    for (const key in to) {
-      const name = key as keyof WorldLook
-      // The camera goes by how much smaller things are, not by how many pixels.
-      if (name === 'scale')
-        look.scale = Math.exp(
-          Math.log(look.scale) + (Math.log(to.scale) - Math.log(look.scale)) * ease
-        )
-      else look[name] += (to[name] - look[name]) * ease
+  useFrame((dt, now) => {
+    const { current } = at
+    const { current: canvas } = land
+    const { current: box } = page
+    if (!canvas || !box) return
+    const to = game.zoom()
+    if (current.zoom < 0) current.zoom = to
+    // It gets going slowly and it stops slowly. There's never a moment when it sets off.
+    const step = Math.min(dt, 0.05)
+    const keen = game.state.stage === 'ending' ? 2.4 : 0.95
+    current.speed += ((to - current.zoom) * keen * keen - 2 * keen * current.speed) * step
+    current.zoom = Math.max(0, Math.min(1, current.zoom + current.speed * step))
+    if (Math.abs(to - current.zoom) < 1e-4 && Math.abs(current.speed) < 1e-4) {
+      current.zoom = to
+      current.speed = 0
     }
-    if (to.scale === 1 && look.scale > 0.998) look.scale = 1
-    const air = sky.current
-    air.lean += (air.to - air.lean) * Math.min(1, dt * 2)
-    air.up += ((up ? 1 : 0) - air.up) * Math.min(1, dt * (up ? 0.8 : 3))
-    air.near += ((up ? 0 : 1) - air.near) * Math.min(1, dt * (up ? 0.45 : 2))
+    current.lean += (current.to - current.lean) * Math.min(1, dt * 1.6)
 
-    if (screen.current) {
-      const view = screen.current.parentElement!
-      const { x, y } = screenAt(look.scale, view.clientWidth, view.clientHeight)
-      screen.current.style.transform =
-        look.scale === 1 ? '' : `translate(${x}px, ${y}px) scale(${look.scale})`
-      screen.current.style.opacity = String(1 - Math.min(1, air.up * 1.6))
-      screen.current.style.visibility = air.up > 0.7 ? 'hidden' : ''
+    if (!current.zoom) {
+      if (box.style.transform) box.style.transform = box.style.visibility = box.style.opacity = ''
+      canvas.style.visibility = 'hidden'
+      return
     }
-    if (land.current && look.scale < 1 && air.up < 0.98) {
-      painter.current ??= makeWorld(land.current)
-      painter.current.draw(time, look, air.lean)
+    canvas.style.visibility = ''
+    scene.current ??= makeScene(canvas) ?? makePlain(canvas)
+    if (process.env.NODE_ENV === 'development') Object.assign(window, { scene: scene.current })
+
+    const seconds = now / 1000
+    if (seconds > current.checked) {
+      current.checked = seconds + 0.2
+      scene.current.settle(lookFor(game), seconds)
     }
-    if (space.current) {
-      space.current.style.opacity = String(Math.min(1, air.up * 1.3))
-      if (tops.current) tops.current.style.opacity = space.current.style.opacity
-      if (up || air.up > 0.02) {
-        const left = 1 - game.undone() / UNDOING.length
-        const soft = Math.min(1, dt * 0.7)
-        air.smoke += ((game.shows('u-wells') ? 0 : 1) - air.smoke) * soft
-        air.ring += ((game.shows('u-photos') ? 0 : 1) - air.ring) * soft
-        air.bump = Math.max(0, air.bump - dt * 5)
-        planet.current?.draw(time, {
-          air: 1,
-          night: 0.4 + left * 0.8,
-          ring: air.ring,
-          smoke: air.smoke,
-          bump: 0,
-          near: Math.max(0, air.near),
-          tint: [0.36 + air.smoke * 0.5, 0.62 - air.smoke * 0.2, 1 - air.smoke * 0.7],
-        })
-        if (tops.current) {
-          skyline.current ??= makeSkyline(tops.current)
-          skyline.current(time, dt, Math.max(0, air.near), up ? builtBy(game) : [])
-        }
-      }
-    }
+    const air = airFor(lookFor(game).owned)
+    const ease = 1 - Math.exp(-dt * 0.7)
+    for (const key of ['smog', 'bare', 'oil'] as const)
+      current[key] += (air[key] - current[key]) * ease
+
+    const scale = scaleFor(current.zoom)
+    const shown = Math.max(0, Math.min(1, (scale - PAGE_FROM) / (PAGE_TO - PAGE_FROM)))
+    const sight: Sight = { ...current, scale, page: shown < 1 ? 1 : 0 }
+    const camera = scene.current.draw(seconds, dt, sight)
+    if (!camera) return
+    box.style.visibility = shown ? '' : 'hidden'
+    box.style.opacity = shown < 1 ? String(shown) : ''
+    if (shown) box.style.transform = pageAt(camera, canvas.clientWidth, canvas.clientHeight)
   })
 
   return (
     <>
       <canvas className="land" ref={land} aria-hidden />
-      <div className="screen" ref={screen}>
+      <div className="screen" ref={page}>
         {children}
       </div>
-      <canvas className="space" ref={space} aria-hidden data-up={up || undefined} />
-      <canvas className="space tops" ref={tops} aria-hidden data-up={up || undefined} />
-      {up && <Satellites />}
       <Meddling />
     </>
   )

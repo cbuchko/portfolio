@@ -36,7 +36,7 @@ export const lastMilestone = (count: number) =>
   count < 100 ? (MILESTONES.findLast((mark) => count >= mark) ?? 0) : Math.floor(count / 50) * 50
 
 /** How many things to do once are on offer at the same time. More than this is a wall of text. */
-const MOST_ONCE = 4
+const MOST_ONCE = 6
 /** And never fewer than this, however far off they are, so there's something to save up for. */
 const LEAST_ONCE = 2
 /** Something is on the list once this many times what has ever come in would pay for it. */
@@ -93,7 +93,9 @@ export const freshState = (): GameState => ({
     topic: null,
     made: 3,
     hot: null,
-    nextHot: 12,
+    asked: -1,
+    out: false,
+    waits: 0,
     typed: 0,
     flowing: false,
     pause: 0,
@@ -134,6 +136,7 @@ export const freshState = (): GameState => ({
   },
   town: { lots: [], next: 0, listed: 0, sold: 0 },
   asked: {},
+  stuck: {},
   planet: { meddle: null, nextMeddle: 14, pushed: 0, since: 0 },
 })
 
@@ -536,6 +539,8 @@ export class Game {
   seen(one: Upgrade) {
     const s = this.state
     if (!(one.needs ?? []).every((id) => this.owns(id))) return false
+    // Nobody wants to be sold a better one of something they haven't got.
+    if (Object.keys(one.boosts ?? {}).some((id) => !this.count(id))) return false
     if (one.tab === 'site' && s.clicks < 13) return false
     if (one.posts && s.blog.posts.length < one.posts) return false
     if (one.sites && s.rivals.sites.length < one.sites) return false
@@ -594,6 +599,11 @@ export class Game {
     if (this.has('rivals')) tabs.push('rivals')
     if (this.has('screen')) tabs.push('world')
     return tabs
+  }
+
+  /** Somebody's moved a sticker. It's kept as how far across and down the page it is. */
+  stick(slot: number, x: number, y: number) {
+    this.state.stuck = { ...this.state.stuck, [slot]: [x, y] }
   }
 
   /** They've had a look at it, so it isn't new any more. */

@@ -151,8 +151,12 @@ export type GameState = {
     /** The next idea nobody's had yet. */
     made: number
     /** What everybody wants to read about, for as long as they do. */
-    hot: { draft: number; left: number } | null
-    nextHot: number
+    hot: { draft: number } | null
+    /** Which time round it's already been decided whether anything's popular. */
+    asked: number
+    /** Whether it's been got out to write on, and how long the last wait was. */
+    out: boolean
+    waits: number
     typed: number
     /** Whether it's been written without stopping, and how long since the last letter. */
     flowing: boolean
@@ -205,6 +209,8 @@ export type GameState = {
   town: { lots: Lot[]; next: number; listed: number; sold: number }
   /** What things were going for when they first came up, so the price never moves after that. */
   asked: Record<string, number>
+  /** Where the stickers that have been moved were put. */
+  stuck: Record<number, [x: number, y: number]>
   planet: { meddle: Meddle | null; nextMeddle: number; pushed: number; since: number }
 }
 
@@ -225,7 +231,6 @@ export type GameEvent =
   | { type: 'idea' }
   | { type: 'typed' }
   | { type: 'published'; worked: boolean; nerve: Nerve; hot: boolean }
-  | { type: 'hot' }
   | { type: 'popup' }
   | { type: 'missed' }
   | { type: 'ringing' }

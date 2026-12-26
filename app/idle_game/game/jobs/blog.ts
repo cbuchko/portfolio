@@ -3,19 +3,23 @@ import { HINTS } from '../story'
 import type { Nerve } from '../types'
 import { draft } from '../words'
 import * as friends from './friends'
-import { between, chance, newId, pick } from '../random'
+import { chance, newId, pick } from '../random'
 
 /** How long a post is worth waiting for, and what each kind adds to all visits for good. */
-const LIFTS = [0.02, 0.03, 0.05] as const
-const BURSTS = [10, 20, 45] as const
+const LIFTS = [0.07, 0.1, 0.17] as const
+const BURSTS = [60, 110, 240] as const
 /** What each does to how far people believe anything written here. */
 const BELIEVED = [0.06, -0.04, -0.12] as const
 const FOUND_OUT = [0, -0.1, -0.25] as const
-const REST = 2.5
+/** Then everybody needs a while to read it. Nobody's asked to think about the blog until it's up. */
+export const REST = 80
+/** The first couple come round quicker, while it's all new. */
+const EARLY = 25
+/** How long it says how the last one did. */
+export const TELLS = 6
 
-/** Every so often there's something everybody wants to read about, and it doesn't last. */
-export const HOT = { brings: 3, lifts: 2, stays: 40 }
-const HOT_EVERY = [35, 60] as const
+/** Sometimes one of them's something everybody wants to read about. It keeps until it's written. */
+export const HOT = { brings: 2, lifts: 1.5, odds: 0.45 }
 /** Writing it without stopping makes it better, and this is how long counts as stopping. */
 export const FLOWS = 1.5
 export const PAUSE = 1.3
@@ -53,13 +57,32 @@ export const isHot = ({ state: { blog } }: Game) => !!blog.hot && blog.hot.draft
 export const about = (game: Game, topic: number) => {
   const { blog } = game.state
   if (blog.choosing || blog.typed > 0 || blog.rest > 0 || !blog.ideas.includes(topic)) return
+  blog.out = true
   blog.topic = topic
 }
+
+/** Getting it out, and putting it away again. It's never out unless somebody's asked for it. */
+export const takeOut = (game: Game) => {
+  const { blog } = game.state
+  if (blog.rest > 0) return
+  blog.out = true
+  if (blog.hot) game.hint('hot', HINTS.hot)
+}
+export const putAway = (game: Game) => {
+  const { blog } = game.state
+  if (blog.typed > 0 || blog.choosing) return
+  blog.out = false
+  blog.topic = null
+}
+/** Seconds of visits an ordinary one's worth, for anybody deciding whether to bother. */
+export const worth = (game: Game) => game.worth('blog', BURSTS[0], 12)
 
 export const type = (game: Game, letters: number, byHand = true) => {
   const { blog, stage } = game.state
   if (!game.has('blog') || blog.choosing || blog.rest > 0) return
   if (stage !== 'site' && stage !== 'world') return
+  // The first key only gets it out, so that nothing's ever written by accident.
+  if (byHand && !blog.out) return takeOut(game)
   // If nobody's said what it's about, he goes with what people want. Gus doesn't follow the news.
   if (blog.topic === null) blog.topic = (byHand && blog.hot?.draft) || blog.ideas[0]
   const { text } = draft(blog.topic)
@@ -99,11 +122,12 @@ export const publish = (game: Game, nerve: Nerve, quiet = false) => {
   blog.topic = null
   if (hot) {
     blog.hot = null
-    blog.nextHot = between(...HOT_EVERY)
   }
   blog.typed = 0
   blog.choosing = false
-  blog.rest = REST
+  blog.out = false
+  blog.rest = blog.posts.length < 4 ? EARLY : REST
+  blog.waits = blog.rest
   game.work()
   const seconds = BURSTS[nerve] * (hot ? HOT.brings : 1) * (flowing ? FLOWS : 1)
   const brings = worked ? game.worth('blog', seconds, 12) : 0
@@ -124,18 +148,9 @@ export const tick = (game: Game, dt: number) => {
     if (blog.pause > PAUSE) blog.flowing = false
   }
   // Nobody hears about any of that until they know how the rest of it goes.
-  if (!open(game) || blog.posts.length < 2) return
-  if (blog.hot) {
-    // It keeps for as long as it's being written.
-    if (isHot(game)) return
-    const left = blog.hot.left - dt
-    blog.hot = left > 0 ? { ...blog.hot, left } : null
-    if (left <= 0) blog.nextHot = between(...HOT_EVERY)
-    return
-  }
-  blog.nextHot -= dt
-  if (blog.nextHot > 0) return
-  blog.hot = { draft: pick(blog.ideas.filter((one) => one !== blog.topic)), left: HOT.stays }
-  game.hint('hot', HINTS.hot)
-  game.emit({ type: 'hot' })
+  if (!open(game) || blog.posts.length < 2 || blog.rest > 0 || blog.asked === blog.made) return
+  // It's decided once for each time round, as it comes up.
+  blog.asked = blog.made
+  if (blog.hot || !chance(HOT.odds)) return
+  blog.hot = { draft: pick(blog.ideas.filter((one) => one !== blog.topic)) }
 }

@@ -7,13 +7,25 @@ import {
   type PointerEvent,
 } from 'react'
 import { sound } from '../fx/sound'
-import { drawFace, friendSprite } from '../fx/photos'
-import { drawArcade, drawFeed, drawPond, FEEDS, newGo, newPond, playGo } from '../fx/toys'
+import { drawHead, drawPhoto, friendSprite } from '../fx/photos'
+import {
+  drawArcade,
+  drawDance,
+  drawFeed,
+  drawPond,
+  FEEDS,
+  newGo,
+  newPond,
+  playGo,
+} from '../fx/toys'
 import { drawGlobe, whereIs } from '../fx/globe'
 import { answer } from '../game/captions'
-import { record, REPLIES } from '../game/more'
+import { ASKERS, record, REPLIES } from '../game/more'
+import { short } from '../game/numbers'
 import { place } from '../game/words'
 import { Part } from './parts'
+import { EVERYBODY } from '../game/jobs/friends'
+import type { Who } from '../game/types'
 import { useFrame, useGame, useRunner } from './runner'
 
 /**
@@ -46,9 +58,15 @@ const useDrawing = (
     watch.observe(element)
     return () => watch.disconnect()
   }, [])
+  const since = useRef(0)
   useFrame((dt, now) => {
     const element = drawn.current
     if (!element || !seen.current) return
+    // Thirty a second's plenty for a pond, and it leaves the rest of the computer for somebody else.
+    since.current += dt
+    if (since.current < 0.031) return
+    const passed = Math.min(0.1, since.current)
+    since.current = 0
     const { clientWidth, clientHeight } = element
     if (!clientWidth) return
     const dots = rough ? 200 : Math.min(1200, clientWidth * Math.min(2, devicePixelRatio || 1))
@@ -60,26 +78,32 @@ const useDrawing = (
     }
     const pen = element.getContext('2d')!
     pen.setTransform(scale, 0, 0, scale, 0, 0)
-    draw(pen, dt, now, high / scale)
+    draw(pen, passed, now, high / scale)
   })
   return { canvas, rough: rough || undefined }
 }
 
 const useMany = (id: string) => useGame((game) => game.many(id))
+const useHas = (id: string) => useGame((game) => game.shows(id))
 
 // ————————————————————————————————————————————————— stickers
 
 const DESIGNS = 9
-const Sticker = ({ kind }: { kind: number }) => {
+/** Once they're detailed there's twice as many of them, and some of them are photographs. */
+const DETAILED = 18
+const Sticker = ({ kind, detailed }: { kind: number; detailed: boolean }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
   const sly = useGame((game) => Math.round(game.greed() * 3) / 3)
   useEffect(() => {
     const pen = canvas.current?.getContext('2d')
     if (!pen) return
+    const size = pen.canvas.width
+    const how = { level: detailed ? 5 : 3, sly }
     // It's drawn once by itself, and that's stamped all the way round it to make the white edge.
     const plain = document.createElement('canvas')
-    plain.width = plain.height = 160
+    plain.width = plain.height = size
     const dots = plain.getContext('2d')!
+    dots.scale(size / 160, size / 160)
     dots.translate(22, 22)
     dots.scale(1.16, 1.16)
     const word = (text: string, colour: string, ink: string, size: number) => {
@@ -87,6 +111,13 @@ const Sticker = ({ kind }: { kind: number }) => {
       dots.beginPath()
       dots.ellipse(50, 50, 50, 34, -0.12, 0, 7)
       dots.fill()
+      if (detailed) {
+        dots.strokeStyle = ink
+        dots.lineWidth = 1.6
+        dots.beginPath()
+        dots.ellipse(50, 50, 45.5, 29.5, -0.12, 0, 7)
+        dots.stroke()
+      }
       dots.fillStyle = ink
       dots.font = `800 ${size}px Archivo, sans-serif`
       dots.textAlign = 'center'
@@ -96,65 +127,160 @@ const Sticker = ({ kind }: { kind: number }) => {
         dots.fillText(line, 0, size * (0.36 + at - (all.length - 1) / 2))
       })
     }
-    if (kind === 0) drawFace(dots, { mood: 'glad' })
+    const friend = (who: 'frog' | 'goose' | 'pigeon') =>
+      dots.drawImage(friendSprite(who, detailed ? 400 : 200, how), 8, -4, 84, 105)
+    if (kind === 0) drawHead(dots, { mood: 'glad' }, how)
     else if (kind === 1) word(sly > 0.6 ? 'OBEY|THE BIN' : 'BINS|ARE NICE', '#2f9e6b', '#fff', 19)
-    else if (kind === 2) dots.drawImage(friendSprite('frog', 200), 8, -4, 84, 105)
+    else if (kind === 2) friend('frog')
     else if (kind === 3) word(sly > 0.6 ? 'MINE' : '10/10', '#ffd21f', '#1a1a1f', 31)
-    else if (kind === 4) dots.drawImage(friendSprite('goose', 200), 8, -4, 84, 105)
+    else if (kind === 4) friend('goose')
     else if (kind === 5) word(sly > 0.3 ? 'BUY A MUG' : 'I ♥ SOUP', '#e4574a', '#fff', 19)
-    else if (kind === 6) dots.drawImage(friendSprite('pigeon', 200), 8, -4, 84, 105)
+    else if (kind === 6) friend('pigeon')
     else if (kind === 7) word('RUMMAGE|WAS HERE', '#4d62d6', '#fff', 18)
-    else drawFace(dots, { mood: 'smile' })
+    else if (kind === 8) drawHead(dots, { mood: 'smile' }, how)
+    else {
+      // A photograph of him, cut out in a circle.
+      dots.beginPath()
+      dots.arc(50, 50, 47, 0, 7)
+      dots.clip()
+      dots.translate(0, -12)
+      drawPhoto(dots, `shot/${kind * 5}`, how)
+    }
     pen.setTransform(1, 0, 0, 1, 0, 0)
-    pen.clearRect(0, 0, 160, 160)
+    pen.clearRect(0, 0, size, size)
     for (let at = 0; at < 20; at++) {
       const turn = (at / 20) * Math.PI * 2
-      pen.drawImage(plain, Math.cos(turn) * 6, Math.sin(turn) * 6)
+      pen.drawImage(plain, Math.cos(turn) * size * 0.038, Math.sin(turn) * size * 0.038)
     }
     pen.globalCompositeOperation = 'source-in'
     pen.fillStyle = '#fff'
-    pen.fillRect(0, 0, 160, 160)
+    pen.fillRect(0, 0, size, size)
     pen.globalCompositeOperation = 'source-over'
     pen.drawImage(plain, 0, 0)
     // So that the shine only goes where the sticker is.
     pen.canvas.parentElement?.style.setProperty('--shape', `url(${pen.canvas.toDataURL()})`)
-  }, [kind, sly])
-  return <canvas ref={canvas} width={160} height={160} />
+  }, [kind, sly, detailed])
+  const sharp = detailed ? 240 : 160
+  return <canvas key={sharp} ref={canvas} width={sharp} height={sharp} />
 }
 
 /** How many places there are to stick one. After that they go on over the top of the old ones. */
 const PLACES = 64
-/** All over the page, wherever there's an edge. Every one of them comes off in your hand, a bit. */
+/**
+ * All over the page, wherever there's an edge. They start out as small black and white ones, and end
+ * up big, shiny, and looking at you, wherever they've been put.
+ */
 export const Stickers = () => {
+  const { act } = useRunner()
   const count = useMany('sticker')
-  const shiny = useGame((game) => game.care().stickers > 0)
+  const has = useGame((game) =>
+    ['coloured', 'sizes', 'shiny', 'movable', 'detailed', 'googly']
+      .filter((id) => game.shows(id))
+      .join(' ')
+  )
+  const stuck = useGame(({ state }) => state.stuck)
   const [picked, setPicked] = useState(-1)
+  const box = useRef<HTMLDivElement>(null)
+  const held = useRef<{ slot: number; x: number; y: number; far: number } | null>(null)
+  const movable = has.includes('movable')
+  const googly = has.includes('googly')
+  const detailed = has.includes('detailed')
+
+  useEffect(() => {
+    if (!googly) return
+    let waiting = 0
+    const look = ({ clientX, clientY }: globalThis.PointerEvent) => {
+      if (waiting) return
+      waiting = requestAnimationFrame(() => {
+        waiting = 0
+        for (const one of box.current?.children ?? []) {
+          const { left, top, width, height } = one.getBoundingClientRect()
+          if (top < -100 || top > innerHeight + 100) continue
+          const turn = Math.atan2(clientY - top - height / 2, clientX - left - width / 2)
+          ;(one as HTMLElement).style.setProperty('--look', `${turn}rad`)
+        }
+      })
+    }
+    addEventListener('pointermove', look, { passive: true })
+    return () => {
+      cancelAnimationFrame(waiting)
+      removeEventListener('pointermove', look)
+    }
+  }, [googly])
+
+  const move = ({ clientX, clientY, currentTarget }: PointerEvent<HTMLElement>) => {
+    const { current } = held
+    if (!current || !box.current) return
+    current.far = Math.max(current.far, Math.hypot(clientX - current.x, clientY - current.y))
+    if (current.far < 5) return
+    const page = box.current.getBoundingClientRect()
+    const x = Math.max(1, Math.min(99, ((clientX - page.left) / page.width) * 100))
+    const y = Math.max(0, Math.min(100, ((clientY - page.top) / page.height) * 100))
+    currentTarget.dataset.held = ''
+    currentTarget.style.setProperty('--x', String(x))
+    currentTarget.style.setProperty('--y', String(y))
+    currentTarget.dataset.moved = ''
+  }
+  const drop = ({ currentTarget }: PointerEvent<HTMLElement>) => {
+    const { current } = held
+    if (!current) return
+    delete currentTarget.dataset.held
+    held.current = null
+    if (current.far < 5) return setPicked(picked === current.slot ? -1 : current.slot)
+    const { style } = currentTarget
+    act((game) =>
+      game.stick(
+        current.slot,
+        Number(style.getPropertyValue('--x')),
+        Number(style.getPropertyValue('--y'))
+      )
+    )
+    sound.key()
+  }
+
   if (!count) return null
   return (
-    <div className="stickers" data-shiny={shiny || undefined}>
+    <div className="stickers" data-has={has} ref={box}>
       {Array.from({ length: Math.min(count, PLACES) }, (_, slot) => {
         const latest = count - 1 - ((count - 1 - slot) % PLACES)
         const left = slot % 2 > 0
+        const put = movable ? stuck[slot] : undefined
         return (
           <button
             key={`${slot}/${latest}`}
             aria-label="A sticker"
             data-left={left || undefined}
             data-picked={picked === slot || undefined}
+            data-moved={put ? '' : undefined}
             style={
               {
                 '--down': ((0.05 + slot * 0.618) % 1) * 100,
                 '--in': roughly(slot * 3) * 2 - 1,
                 '--lean': `${(roughly(slot) - 0.5) * 50}deg`,
-                '--big': 0.8 + roughly(slot * 7) * 0.45,
+                '--big': has.includes('sizes') ? 0.75 + roughly(slot * 7) ** 2 * 1.15 : 0.62,
+                ...(put && { '--x': put[0], '--y': put[1] }),
               } as CSSProperties
             }
+            onPointerDown={({ clientX, clientY, currentTarget, pointerId }) => {
+              if (!movable) return
+              currentTarget.setPointerCapture(pointerId)
+              held.current = { slot, x: clientX, y: clientY, far: 0 }
+            }}
+            onPointerMove={move}
+            onPointerUp={drop}
+            onPointerCancel={drop}
             onClick={() => {
-              setPicked(picked === slot ? -1 : slot)
+              if (!movable) setPicked(picked === slot ? -1 : slot)
               sound.key()
             }}
           >
-            <Sticker kind={latest % DESIGNS} />
+            <Sticker kind={latest % (detailed ? DETAILED : DESIGNS)} detailed={detailed} />
+            {googly && (
+              <span className="googly" aria-hidden>
+                <i />
+                <i />
+              </span>
+            )}
           </button>
         )
       })}
@@ -169,6 +295,10 @@ export const Pond = () => {
   const care = useGame((game) => game.care().pond)
   const oil = useGame((game) => game.shows('oil') && !game.shows('u-wells'))
   const evening = useGame((game) => game.shows('dark'))
+  const hats = useHas('hats')
+  const ducklings = useHas('ducklings')
+  const fountain = useHas('fountain')
+  const boat = useHas('rowboat')
   const pond = useRef(newPond())
   const pointer = useRef<{ x: number; y: number } | null>(null)
   const { canvas, rough } = useDrawing(160, (pen, dt, now, tall) =>
@@ -179,6 +309,10 @@ export const Pond = () => {
       count,
       oil,
       evening,
+      hats,
+      ducklings,
+      fountain,
+      boat,
       pointer: care ? pointer.current : null,
     })
   )
@@ -226,14 +360,21 @@ const SHELVED = 90
 export const Records = () => {
   const count = useMany('song')
   const care = useGame((game) => game.care().records)
+  const sleeves = useHas('sleeves')
+  const scratches = useHas('scratch')
+  const dancing = useHas('discolights')
+  const held = useRef<{ turn: number; heard: number } | null>(null)
   const [picked, setPicked] = useState<number | null>(null)
   const disc = useRef<SVGGElement>(null)
   const cones = useRef<HTMLDivElement>(null)
   const spin = useRef({ at: 0, speed: 1 })
   useFrame((dt, now) => {
     const { current } = spin
-    current.speed += (1 - current.speed) * Math.min(1, dt * 2)
-    current.at = (current.at + dt * 200 * current.speed) % 360
+    // Not while there's a hand on it.
+    if (!held.current) {
+      current.speed += (1 - current.speed) * Math.min(1, dt * 2)
+      current.at = (current.at + dt * 200 * current.speed) % 360
+    }
     if (disc.current) disc.current.style.transform = `rotate(${current.at}deg)`
     if (cones.current)
       cones.current.style.setProperty('--thump', String(Math.max(0, Math.sin(now / 130)) ** 6))
@@ -241,6 +382,12 @@ export const Records = () => {
   if (!count) return null
   const on = Math.min(picked ?? count - 1, count - 1)
   const { title, hue } = record(on)
+  /** Which way round the record somebody's hand is, in degrees. */
+  const turned = ({ clientX, clientY, currentTarget }: PointerEvent<SVGSVGElement>) => {
+    const { left, top, width } = currentTarget.getBoundingClientRect()
+    const scale = width / 200
+    return (Math.atan2(clientY - top - 75 * scale, clientX - left - 82 * scale) * 180) / Math.PI
+  }
   const put = (index: number) => {
     setPicked(index)
     // It takes a moment to get going.
@@ -252,7 +399,37 @@ export const Records = () => {
       <h2>{care ? 'Rummage FM' : 'My records'}</h2>
       <div className="deck" ref={cones}>
         {care > 0 && <Speaker />}
-        <svg viewBox="0 0 200 150" className="turntable" data-bit aria-hidden>
+        {sleeves && <Sleeve index={on} />}
+        <svg
+          viewBox="0 0 200 150"
+          className="turntable"
+          data-bit
+          data-scratch={scratches || undefined}
+          aria-hidden
+          onPointerDown={(event) => {
+            if (!scratches) return
+            event.currentTarget.setPointerCapture(event.pointerId)
+            held.current = { turn: turned(event), heard: 0 }
+          }}
+          onPointerMove={(event) => {
+            if (!held.current) return
+            const turn = turned(event)
+            const by = ((turn - held.current.turn + 540) % 360) - 180
+            held.current.turn = turn
+            spin.current.at += by
+            spin.current.speed = 0
+            const now = performance.now()
+            if (Math.abs(by) < 1.5 || now - held.current.heard < 55) return
+            held.current.heard = now
+            sound.scratch(by)
+          }}
+          onPointerUp={() => {
+            held.current = null
+          }}
+          onPointerCancel={() => {
+            held.current = null
+          }}
+        >
           <rect x="4" y="6" width="192" height="138" rx="7" className="deck-wood" />
           <circle cx="82" cy="75" r="62" fill="#1b191d" />
           <g ref={disc} style={{ transformOrigin: '82px 75px' }}>
@@ -289,8 +466,9 @@ export const Records = () => {
           <circle cx="172" cy="122" r="8" fill="#4a4550" />
         </svg>
         {care > 0 && <Speaker />}
+        {dancing && <Dancing />}
         <p className="deck-says" aria-live="polite">
-          <small>Now playing</small>
+          <small>{scratches ? 'Now playing. Put your hand on it' : 'Now playing'}</small>
           <b>{title}</b>
         </p>
       </div>
@@ -321,6 +499,48 @@ export const Records = () => {
   )
 }
 
+/** What it came in. He's on most of them. */
+const Sleeve = ({ index }: { index: number }) => {
+  const { title, hue } = record(index)
+  const { canvas } = useDrawing(100, (pen, _, now) => {
+    pen.fillStyle = `hsl(${hue} 62% 46%)`
+    pen.fillRect(0, 0, 100, 100)
+    for (let ring = 9; ring > 0; ring--) {
+      pen.fillStyle = `hsl(${(hue + (ring % 2 ? 42 : 0)) % 360} 74% ${ring % 2 ? 66 : 48}%)`
+      pen.beginPath()
+      if (index % 3 === 0) pen.arc(50, 58, ring * 8, 0, 7)
+      else if (index % 3 === 1) pen.rect(0, ring * 11, 100, 5.5)
+      else {
+        const turn = (ring / 9) * Math.PI * 2 + now / 9000
+        pen.moveTo(50, 58)
+        pen.arc(50, 58, 90, turn, turn + 0.34)
+      }
+      pen.fill()
+    }
+    pen.save()
+    pen.translate(50, 60)
+    pen.rotate((roughly(index) - 0.5) * 0.4)
+    pen.scale(0.74, 0.74)
+    pen.translate(-50, -46)
+    drawHead(pen, { mood: index % 2 ? 'glad' : 'smile' }, { level: 3, sly: 0 })
+    pen.restore()
+    pen.fillStyle = '#fffaf0'
+    pen.font = '800 10px Archivo, sans-serif'
+    pen.textAlign = 'center'
+    pen.fillText(title, 50, 15, 92)
+  })
+  return <canvas ref={canvas} className="sleeve" data-bit aria-hidden />
+}
+
+/** Everybody who works for him, having a nice time. */
+const Dancing = () => {
+  const who = useGame(({ state }) => EVERYBODY.filter((one) => state.friends[one]).join(' '))
+  const { canvas } = useDrawing(200, (pen, _, now) =>
+    drawDance(pen, now, who.split(' ').filter(Boolean) as Who[])
+  )
+  return <canvas ref={canvas} className="dancing" data-bit aria-hidden />
+}
+
 const Speaker = () => (
   <svg viewBox="0 0 70 150" className="speaker" aria-hidden>
     <rect x="2" y="6" width="66" height="138" rx="5" fill="#1d1a20" />
@@ -341,12 +561,14 @@ export const Arcade = () => {
   const { act } = useRunner()
   const count = useMany('game')
   const care = useGame((game) => game.care().games)
+  const scores = useHas('scores')
+  const extra = useHas('extralids')
   const go = useRef(newGo())
   const at = useRef<number | null>(null)
   const { canvas, rough } = useDrawing(200, (pen, dt, now) => {
-    const caught = playGo(go.current, dt, at.current)
+    const caught = playGo(go.current, dt, at.current, extra)
     if (caught) act((game) => game.press())
-    drawArcade(pen, go.current, { now, count, neon: care > 0, at: at.current })
+    drawArcade(pen, go.current, { now, count, neon: care > 0, scores, at: at.current })
   })
   if (!count) return null
   return (
@@ -385,6 +607,9 @@ export const Globe = () => {
   const { game } = useRunner()
   const count = useMany('place')
   const care = useGame((now) => now.care().places)
+  const flags = useHas('flags')
+  const flights = useHas('flights')
+  const lights = useHas('citylights')
   const spin = useRef({ turn: -0.2, speed: 0.12, held: null as number | null, shown: 0 })
   const { canvas, rough } = useDrawing(200, (pen, dt, now, tall) => {
     const at = spin.current
@@ -404,6 +629,9 @@ export const Globe = () => {
       count,
       turn: at.turn,
       busy: care > 0,
+      flags,
+      flights,
+      lights,
       hours: ((game.state.startedAt / 1000 + game.state.playedFor) / 3600) % 24,
     })
   })
@@ -446,7 +674,8 @@ export const Globe = () => {
 
 // ————————————————————————————————————————————————— the cameras
 
-const Feed = ({ index, ducks }: { index: number; ducks: number }) => {
+type Sees = { ducks: number; zoom: boolean; faces: boolean }
+const Feed = ({ index, ducks, zoom, faces }: Sees & { index: number }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
   const next = useRef(0)
   useFrame((_, now) => {
@@ -454,9 +683,9 @@ const Feed = ({ index, ducks }: { index: number; ducks: number }) => {
     if (now < next.current) return
     next.current = now + 150 + index * 7
     const pen = canvas.current?.getContext('2d')
-    if (pen) drawFeed(pen, index, now, ducks)
+    if (pen) drawFeed(pen, index, now, { ducks, zoom, faces })
   })
-  return <canvas ref={canvas} width={64} height={40} />
+  return <canvas ref={canvas} width={128} height={80} />
 }
 
 const MONITORS = 23
@@ -464,6 +693,9 @@ export const Cameras = () => {
   const count = useMany('camera')
   const care = useGame((game) => game.care().cameras)
   const ducks = useMany('duck')
+  const zoom = useHas('zoomlens')
+  const faces = useHas('facefinder')
+  const visitor = useGame((game) => short(game.state.lifetime))
   const you = useRef<HTMLElement>(null)
   useEffect(() => {
     const move = ({ clientX, clientY }: globalThis.PointerEvent) => {
@@ -481,14 +713,14 @@ export const Cameras = () => {
       <div className="monitors" data-bit>
         {Array.from({ length: Math.min(count, MONITORS) }, (_, at) => (
           <span key={at} className="monitor">
-            <Feed index={at} ducks={ducks} />
+            <Feed index={at} ducks={ducks} zoom={zoom} faces={faces} />
             <small>{FEEDS[at % FEEDS.length]}</small>
           </span>
         ))}
         {/* It isn't hidden. It's only at the end. */}
         <span className="monitor you">
-          <i ref={you} />
-          <small>You</small>
+          <i ref={you} data-faces={faces || undefined} />
+          <small>{faces ? `You, visitor ${visitor}. 61% pleased` : 'You'}</small>
         </span>
       </div>
     </Part>
@@ -550,6 +782,8 @@ export const Search = ({ count }: { count: number }) => {
   const typed = useRef<HTMLSpanElement>(null)
   const reply = useRef<HTMLParagraphElement>(null)
   const at = useRef({ index: 0, age: 0, count })
+  const asker = useRef<HTMLElement>(null)
+  const signed = useHas('askers')
   useFrame((dt) => {
     const now = at.current
     // A new one gets asked straight away.
@@ -563,6 +797,10 @@ export const Search = ({ count }: { count: number }) => {
       const text = REPLIES[(count - 1 - (now.index % count)) % REPLIES.length]
       if (reply.current.textContent !== text) reply.current.textContent = text
       reply.current.style.opacity = done > 7 ? '1' : '0'
+    }
+    if (asker.current) {
+      const name = `asked by ${ASKERS[(count * 3 + now.index * 5) % ASKERS.length]}`
+      if (asker.current.textContent !== name) asker.current.textContent = name
     }
     if (done > 75) {
       now.index += 1
@@ -579,6 +817,7 @@ export const Search = ({ count }: { count: number }) => {
         <span ref={typed} />
         <i className="caret" />
       </p>
+      {signed && <small className="asker" ref={asker} />}
       <p className="search-says" ref={reply} />
     </div>
   )

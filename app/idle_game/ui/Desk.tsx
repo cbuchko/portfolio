@@ -1,15 +1,15 @@
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import * as blogging from '../game/jobs/blog'
 import * as friends from '../game/jobs/friends'
 import { short } from '../game/numbers'
 import { NERVES } from '../game/story'
 import type { Nerve } from '../game/types'
 import { draft } from '../game/words'
-import { useGame, useGameEvent, useRunner } from './runner'
+import { useGame, useRunner } from './runner'
 
 /**
- * Where the blog gets written. The blog itself is a long way down the page, so this stays out in front
- * where it can be got at: pick something, hit the keys, pick a headline, see how it did.
+ * Where the blog gets written. The blog itself is a long way down the page, so there's a small button
+ * for it out in front when it's time for another one. The rest only comes out when that's pressed.
  */
 
 const NERVE: Nerve[] = [0, 1, 2]
@@ -21,31 +21,22 @@ const Ideas = () => {
   const { act } = useRunner()
   const ideas = useGame(({ state }) => state.blog.ideas)
   const hot = useGame(({ state }) => state.blog.hot?.draft ?? -1)
-  const left = useGame(({ state }) => Math.ceil(state.blog.hot?.left ?? 0))
-  const topic = useGame(({ state }) => state.blog.topic)
-  const new_ = useGame(({ state }) => state.blog.posts.length < TAUGHT)
   return (
     <>
       <p className="desk-ask">
-        <b>{topic === null ? 'What’s the next post about?' : 'Now type! Any keys will do.'}</b>
-        {new_ && <span>Pick one, then hit any keys you like</span>}
+        <b>What’s it about?</b>
+        <button onClick={() => act((game) => blogging.putAway(game))}>Not now</button>
       </p>
       <div className="desk-ideas">
         {ideas.map((one, at) => (
           <button
             key={one}
-            aria-pressed={topic === one}
             data-hot={one === hot || undefined}
             onClick={() => act((game) => blogging.about(game, one))}
           >
             <kbd>{at + 1}</kbd>
             <span>{draft(one).titles[0]}</span>
-            {one === hot && (
-              <em>
-                Popular ×{blogging.HOT.brings}
-                <i style={{ '--part': left / blogging.HOT.stays } as CSSProperties} />
-              </em>
-            )}
+            {one === hot && <em>Popular ×{blogging.HOT.brings}</em>}
           </button>
         ))}
       </div>
@@ -53,6 +44,7 @@ const Ideas = () => {
   )
 }
 
+/** Somewhere to type, that looks like somewhere to type. */
 const Typing = () => {
   const { act } = useRunner()
   const topic = useGame(({ state }) => state.blog.topic)
@@ -63,26 +55,62 @@ const Typing = () => {
   )
   const hot = useGame((game) => blogging.isHot(game))
   if (topic === null) return null
-  const { text } = draft(topic)
+  const { text, titles } = draft(topic)
   return (
-    <button className="desk-page" onClick={() => act((game) => blogging.type(game, 9))}>
-      <span className="desk-line">
+    <div className="desk-page">
+      <p className="desk-title">
+        <b>{titles[0]}</b>
+        {hot && <em>Popular ×{blogging.HOT.brings}</em>}
+      </p>
+      <button
+        className="desk-box"
+        aria-label="Write the post"
+        onClick={() => act((game) => blogging.type(game, 9))}
+      >
         <span>
           {text.slice(0, typed)}
           <i className="caret" />
+          {!typed && (
+            <span className="desk-hint">
+              <span className="keys">Type your post here. Any keys will do</span>
+              <span className="taps">Tap here to write your post</span>
+            </span>
+          )}
         </span>
-      </span>
+      </button>
       <span className="desk-under">
         <i className="desk-done" style={{ '--part': typed / text.length } as CSSProperties} />
       </span>
       <span className="desk-flow" data-lost={!flowing || undefined}>
-        {flowing ? `Don’t stop! ×${blogging.FLOWS}` : 'Keep going'}
-        {flowing && <i style={{ '--part': Math.max(0, pause) } as CSSProperties} />}
-        {hot && <em>Popular ×{blogging.HOT.brings}</em>}
+        {!typed
+          ? `Don’t stop for ×${blogging.FLOWS}`
+          : flowing
+            ? `Don’t stop! ×${blogging.FLOWS}`
+            : 'Keep going'}
+        {typed > 0 && flowing && <i style={{ '--part': Math.max(0, pause) } as CSSProperties} />}
       </span>
+    </div>
+  )
+}
+
+/** All there is of it the rest of the time. It doesn't move, and it doesn't mind waiting. */
+const Ready = () => {
+  const { act } = useRunner()
+  const worth = useGame((game) => short(blogging.worth(game)))
+  return (
+    <button className="desk-ready" onClick={() => act((game) => blogging.takeOut(game))}>
+      <Pen />
+      Write a post <b>+{worth} visits</b>
     </button>
   )
 }
+
+const Pen = () => (
+  <svg className="desk-pen" viewBox="0 0 24 24" aria-hidden>
+    <path d="M4 20l1.200-5L16 4.200a1.700 1.700 0 0 1 2.400 0l1.400 1.400a1.700 1.700 0 0 1 0 2.400L9 18.800z" />
+    <path d="M14 6.200L17.800 10" />
+  </svg>
+)
 
 const Headlines = () => {
   const { act } = useRunner()
@@ -150,23 +178,22 @@ export const Desk = () => {
   const now = useGame(({ state: { blog } }) =>
     blog.choosing
       ? 'headlines'
-      : blog.rest > 0 && blog.last
-        ? 'result'
-        : blog.typed > 0
-          ? 'typing'
-          : 'ideas'
+      : blog.rest > 0
+        ? blog.last && blog.waits - blog.rest < blogging.TELLS
+          ? 'result'
+          : ''
+        : !blog.out
+          ? 'ready'
+          : blog.topic === null
+            ? 'ideas'
+            : 'typing'
   )
-  const [pops, setPops] = useState(0)
-  useGameEvent(({ type }) => {
-    if (type === 'hot') setPops((many) => many + 1)
-  })
-  if (!open) return null
+  // While they're all still reading the last one, there isn't anything here at all.
+  if (!open || !now) return null
+  if (now === 'ready') return <Ready />
   return (
     <section className="desk" data-now={now} aria-label="Write a post">
-      <svg className="desk-pen" key={`${now}${pops}`} viewBox="0 0 24 24" aria-hidden>
-        <path d="M4 20l1.200-5L16 4.200a1.700 1.700 0 0 1 2.400 0l1.400 1.400a1.700 1.700 0 0 1 0 2.400L9 18.800z" />
-        <path d="M14 6.200L17.800 10" />
-      </svg>
+      <Pen />
       <div className="desk-in" key={now}>
         {now === 'ideas' && <Ideas />}
         {now === 'typing' && <Typing />}

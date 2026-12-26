@@ -75,6 +75,51 @@
   width: 100%;
   height: 100%;
 }
+/* He hasn't got any felt tips yet. */
+.stickers:not([data-has~='coloured']) canvas {
+  filter: grayscale(1) contrast(1.35) brightness(1.12);
+}
+.stickers[data-has~='movable'] button {
+  cursor: grab;
+  touch-action: none;
+}
+.stickers button[data-moved] {
+  top: calc(var(--y) * 1%);
+  right: auto;
+  left: calc(var(--x) * 1%);
+  translate: -50% -50%;
+}
+.pc .stickers button[data-held] {
+  z-index: 1;
+  transform: rotate(calc(var(--lean) * 0.4)) scale(1.14);
+  filter: drop-shadow(6px 14px 9px rgb(0 0 0 / 0.38));
+  cursor: grabbing;
+}
+.googly {
+  position: absolute;
+  inset: 26% 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 3%;
+  rotate: calc(var(--lean) * -0.4);
+}
+.googly i {
+  position: relative;
+  width: 27%;
+  aspect-ratio: 1;
+  border: 1px solid #1a1a1f;
+  border-radius: 50%;
+  background: #fff;
+  rotate: calc(var(--look, 0rad) - var(--lean) * 0.6);
+  transition: rotate 0.12s;
+}
+.googly i::after {
+  position: absolute;
+  inset: 22% 6% 22% 38%;
+  border-radius: 50%;
+  background: #1a1a1f;
+  content: '';
+}
 .stickers button:hover {
   transform: rotate(calc(var(--lean) - 7deg)) scale(1.06);
 }
@@ -82,23 +127,27 @@
   transform: rotate(calc(var(--lean) + 24deg)) skewX(-13deg) translate(6px, 9px);
   filter: drop-shadow(5px 9px 5px rgb(0 0 0 / 0.4));
 }
-.stickers[data-shiny] button::after {
+.stickers[data-has~='shiny'] button::after {
   position: absolute;
   inset: 0;
   mask: var(--shape) center / 100% 100%;
   background: linear-gradient(
     115deg,
-    transparent 20%,
-    rgb(255 120 200 / 0.55),
-    rgb(120 230 255 / 0.55),
-    rgb(255 245 130 / 0.6),
-    transparent 80%
+    rgb(255 120 200 / 0.1) 12%,
+    rgb(255 120 200 / 0.6) 30%,
+    rgb(120 230 255 / 0.6) 45%,
+    rgb(255 245 130 / 0.65) 60%,
+    rgb(255 120 200 / 0.1) 82%
   );
-  background-size: 260% 100%;
+  background-position: calc(50% + var(--in) * 42%) 0;
+  background-size: 230% 100%;
   content: '';
   mix-blend-mode: screen;
-  animation: shine 7s linear infinite;
-  animation-delay: calc(var(--in) * 3s);
+  /* It only moves when somebody leans over it. All of them at once, all the time, is a lot to draw. */
+  transition: background-position 0.7s;
+}
+.stickers[data-has~='shiny'] button:is(:hover, [data-held])::after {
+  background-position: calc(50% - var(--in) * 130% - 60%) 0;
 }
 @keyframes stuck {
   from {
@@ -106,15 +155,6 @@
     transform: rotate(var(--lean)) scale(1.7);
   }
 }
-@keyframes shine {
-  from {
-    background-position: 130% 0;
-  }
-  to {
-    background-position: -130% 0;
-  }
-}
-
 /* ———————————————————————————————————————————————— records */
 .deck {
   display: flex;
@@ -129,6 +169,26 @@
 }
 .deck-wood {
   fill: #7d5433;
+}
+.turntable[data-scratch] {
+  cursor: grab;
+  touch-action: none;
+}
+.turntable[data-scratch]:active {
+  cursor: grabbing;
+}
+.sleeve {
+  width: clamp(92px, 24cqw, 236px);
+  aspect-ratio: 1;
+  align-self: center;
+  box-shadow: 0 5px 14px rgb(0 0 0 / 0.35);
+  rotate: -3deg;
+}
+.dancing {
+  order: -1;
+  flex-basis: 100%;
+  width: 100%;
+  aspect-ratio: 200 / 64;
 }
 .records[data-care='1'] .deck-wood {
   fill: #cfc8bc;
@@ -220,6 +280,12 @@
   50% {
     opacity: 0;
   }
+}
+.asker {
+  display: block;
+  margin-top: 7px;
+  color: var(--soft);
+  font-size: 14px;
 }
 .search-says {
   min-height: 1.4em;
@@ -355,6 +421,13 @@
   border: 2px solid #ff5d4d;
   border-radius: 50%;
 }
+.monitor.you i[data-faces] {
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border-color: #ffcf4a;
+  border-radius: 0;
+}
 .lenses svg {
   position: absolute;
   top: calc(var(--down) * 1%);
@@ -391,8 +464,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .going-past p,
-  .strip div,
-  .stickers button::after {
+  .strip div {
     animation: none;
   }
 }

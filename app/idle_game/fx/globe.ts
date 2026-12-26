@@ -64,13 +64,40 @@ export const whereIs = (index: number): Spot => {
 }
 
 type Pen = CanvasRenderingContext2D
+const PLANE = [
+  [2.6, 0],
+  [0.6, 0.5],
+  [-0.6, 2.5],
+  [-1.2, 2.5],
+  [-0.5, 0.45],
+  [-1.8, 0.35],
+  [-2.5, 1.1],
+  [-2.2, 0],
+  [-2.5, -1.1],
+  [-1.8, -0.35],
+  [-0.5, -0.45],
+  [-1.2, -2.5],
+  [-0.6, -2.5],
+  [0.6, -0.5],
+]
 
 /** It's 200 wide, and as tall as `tall`. */
 export const drawGlobe = (
   pen: Pen,
-  how: { now: number; tall: number; count: number; turn: number; busy: boolean; hours: number }
+  how: {
+    now: number
+    tall: number
+    count: number
+    turn: number
+    /** What time it is everywhere, and what's been bought to go on it. */
+    busy: boolean
+    flags: boolean
+    flights: boolean
+    lights: boolean
+    hours: number
+  }
 ) => {
-  const { now, tall, count, turn, busy, hours } = how
+  const { now, tall, count, turn, busy, flags, flights, lights, hours } = how
   const t = now / 1000
   const r = tall * 0.45
   const [cx, cy, lean] = [100, tall / 2, 0.38]
@@ -100,6 +127,12 @@ export const drawGlobe = (
     pen.fillStyle = busy ? (day > 0 ? '#8fd0a6' : '#3f6f86') : '#3f7f55'
     const size = r * 0.0145 * (0.45 + z * 0.55)
     pen.fillRect(x - size, y - size, size * 2, size * 2)
+    // Everybody who's still up.
+    if (!lights || day > 0.05 || Math.sin(spot[0] * 91 + spot[1] * 37) < 0.1) continue
+    pen.fillStyle = 'rgb(255 196 92 / .22)'
+    pen.fillRect(x - size * 2.2, y - size * 2.2, size * 4.4, size * 4.4)
+    pen.fillStyle = '#ffd98a'
+    pen.fillRect(x - size, y - size, size * 2, size * 2)
   }
   const home = whereIs(13)
   const lit = Math.min(count, 260)
@@ -117,15 +150,33 @@ export const drawGlobe = (
       pen.beginPath()
       pen.arc(x, y, size, 0, 7)
       pen.fill()
+      if (flags && index < 90) {
+        const up = r * (fresh ? 0.16 : 0.1)
+        const wave = Math.sin(t * 3 + index) * up * 0.08
+        pen.strokeStyle = busy ? '#fff3da' : '#5a4632'
+        pen.lineWidth = r * 0.008
+        pen.beginPath()
+        pen.moveTo(x, y)
+        pen.lineTo(x, y - up)
+        pen.stroke()
+        pen.fillStyle = `hsl(${(index * 67) % 360} 72% 56%)`
+        pen.beginPath()
+        pen.moveTo(x, y - up)
+        pen.lineTo(x + up * 0.8, y - up * 0.76 + wave)
+        pen.lineTo(x, y - up * 0.48)
+        pen.fill()
+      }
     }
     // Somebody setting off from there to have a look at him.
-    if (!busy || index > 40 || index === 13) continue
+    if (!flights || index > 40 || index === 13) continue
     const gone = (t * 0.16 + index * 0.381) % 1.5
     if (gone > 1.2) continue
-    pen.strokeStyle = 'rgb(255 213 138 / .75)'
+    pen.strokeStyle = busy ? 'rgb(255 213 138 / .75)' : 'rgb(255 255 255 / .85)'
     pen.lineWidth = r * 0.009
     pen.beginPath()
     let drawing = false
+    let last = null as { x: number; y: number } | null
+    let before = last
     for (let step = 0; step <= 14; step++) {
       const along = Math.min(1, Math.max(0, gone - 0.2 + step * 0.0143))
       const by = ((home[1] - spot[1] + 540) % 360) - 180
@@ -140,7 +191,20 @@ export const drawGlobe = (
       if (drawing) pen.lineTo(here.x, here.y)
       else pen.moveTo(here.x, here.y)
       drawing = true
+      if (!last || Math.hypot(here.x - last.x, here.y - last.y) > 0.1) before = last
+      last = here
     }
     pen.stroke()
+    if (!last || !before) continue
+    // And the plane they're on.
+    pen.save()
+    pen.translate(last.x, last.y)
+    pen.rotate(Math.atan2(last.y - before.y, last.x - before.x))
+    pen.scale(r / 62, r / 62)
+    pen.fillStyle = '#ffffff'
+    pen.beginPath()
+    for (const [px, py] of PLANE) pen.lineTo(px, py)
+    pen.fill()
+    pen.restore()
   }
 }

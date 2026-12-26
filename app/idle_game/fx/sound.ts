@@ -366,6 +366,13 @@ class Sound {
     }
   }
 
+  /** Somebody's got their hand on the record. */
+  scratch(by: number) {
+    if (!this.ready()) return
+    const pitch = Math.min(2600, 500 + Math.abs(by) * 90)
+    this.noise(0.09, pitch, 0.4, { slide: by > 0 ? pitch * 2.4 : pitch * 0.4 })
+  }
+
   /** Off it goes. */
   walk() {
     if (this.ready()) this.run([7, 9, 12, 14], 0.09, 0.12, 'sine', 0.26)

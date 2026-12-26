@@ -85,3 +85,36 @@ export const REPLIES = [
   'Put a brick on it.',
   'Yes, and I’ve got two of them.',
 ]
+
+/** And who typed them. */
+export const ASKERS = [
+  'a swan who writes in a lot',
+  'somebody called Trevor',
+  'a man on a boat',
+  'a worried hedgehog',
+  'two sisters',
+  'a person at work',
+  'a very small horse',
+  'the bakery',
+  'someone’s grandad',
+  'a moth',
+  'a lighthouse keeper',
+  'a girl with a kite',
+  'an owl who isn’t Olive',
+]
+
+/** What it says along the bottom of the films, whatever it is he's really saying. */
+export const SUBTITLES = [
+  '“I left it exactly where I found it.”',
+  '[a lid, falling]',
+  '“You’ve changed, Trevor.”',
+  '[raccoon noises]',
+  '“It was never about the bin.”',
+  '[somebody eating soup]',
+  '“Don’t open the shed.”',
+  '[the gate, again]',
+  '“I’d have shared it, if you’d asked.”',
+  '[long silence]',
+  '“My father was a skip.”',
+  '[applause, added later]',
+]

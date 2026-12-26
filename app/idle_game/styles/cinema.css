@@ -411,13 +411,11 @@
 .films[data-care='1'] .posters figure {
   max-width: none;
 }
-.films[data-care='1'] .posters .photo {
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
+.films[data-care='1'] .posters figure {
   box-shadow: 0 16px 30px rgb(0 0 0 / 0.6);
 }
-.films[data-care='1'] .posters figcaption {
-  font: italic 400 15px/1.2 var(--display);
+.films[data-care='1'] .posters figcaption b {
+  font: italic 400 clamp(16px, 1.6cqw, 23px) / 1.05 var(--display);
 }
 
 /* ———————————————————————————————————————————————— the magazine */

@@ -73,7 +73,8 @@ const Game = () => {
           const { blog } = game.state
           const at = '123'.indexOf(event.key)
           // One, two and three pick things, unless there's a post in the middle of being written.
-          if (at < 0 || (blog.typed > 0 && !blog.choosing)) blogging.type(game, 5)
+          // Once it's been picked, everything's typing. Before that, only the numbers do anything.
+          if (at < 0 || !blog.out || (blog.topic !== null && !blog.choosing)) blogging.type(game, 5)
           else if (blog.choosing) blogging.choose(game, at as Nerve)
           else blogging.about(game, blog.ideas[at])
         })

@@ -316,9 +316,6 @@ export const Effects = ({
           })
         break
       }
-      case 'hot':
-        sound.idea()
-        break
       case 'typed':
         sound.key()
         break

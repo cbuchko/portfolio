@@ -935,6 +935,10 @@ export const drawPhoto = (pen: Pen, name: string, how: Art = FLAT) =>
     draw(pen)
   })
 
+/** Only his head, for anything small. */
+export const drawHead = (pen: Pen, pose: Pose = {}, how: Art = FLAT) =>
+  drawnAs(how, () => drawFace(pen, pose))
+
 /** One of them on their own, with nothing behind them, for walking about on the page. */
 export const drawFriend = (pen: Pen, who: Who, how: Art = FLAT) =>
   drawnAs(how, () => FRIENDS[who].draw(pen))
