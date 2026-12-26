@@ -290,6 +290,11 @@ export class Stage {
     return canvas
   }
 
+  /** Everybody goes at once. */
+  empty() {
+    this.visitors = []
+  }
+
   wear(coat: number, font: number) {
     this.font = font
     if (coat === this.coat) return
@@ -349,7 +354,7 @@ export class Stage {
       if (visitor.leaving && (visitor.x < -30 || visitor.x > this.width + 30)) continue
       visitors[kept++] = visitor
       const { x, y } = visitor
-      if (x > this.bounds.right - 14) continue
+      if (x > this.bounds.right - 14 || y > this.bounds.bottom - 18) continue
       if (
         this.covers.some(
           ({ left, right, top, bottom }) => x > left - 14 && x < right && y > top - 20 && y < bottom

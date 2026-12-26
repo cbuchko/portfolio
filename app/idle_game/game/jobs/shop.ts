@@ -2,6 +2,7 @@ import type { Game } from '../engine'
 import { HINTS } from '../story'
 import { GOODS_NAMES } from '../words'
 import type { Price, Product } from '../types'
+import * as friends from './friends'
 import { between, pick } from '../random'
 
 /** Cheap, fair and cheeky: what each does to the price, and to how many people want one. */
@@ -15,7 +16,14 @@ const CRAZE = { times: 4, cheeky: 0.9 }
 const CRAZE_LASTS = 50
 const RATE = 0.22
 
-export const holds = (game: Game) => (game.has('boxes') ? 180 : 60)
+export const holds = (game: Game) =>
+  (game.has('boxes') ? 180 : 60) * (friends.perk(game, 'neck') ? 2 : 1)
+/** Something that's nearly gone, or -1. */
+export const lowest = (game: Game) => {
+  const { products } = game.state.shop
+  for (const id in products) if (products[id].stock < holds(game) * 0.25) return +id
+  return -1
+}
 const customers = (game: Game) => (game.has('shelf') ? 2 : 1) * (game.has('flagship') ? 4 : 1)
 
 /** What one of them sells for. */
@@ -48,7 +56,10 @@ export const takes = (game: Game) => {
 export const stockCost = (game: Game, index: number, product: Product) =>
   game.has('overseas')
     ? 0
-    : (holds(game) - product.stock) * price(game, index, { ...product, price: 1 }) * 0.22
+    : (holds(game) - product.stock) *
+      price(game, index, { ...product, price: 1 }) *
+      0.22 *
+      (friends.perk(game, 'bargain') ? 0.5 : 1)
 
 /** The next thing to sell, or one more grade of something that's already on sale. */
 export const levelCost = (index: number, level: number) =>
@@ -108,7 +119,8 @@ export const tick = (game: Game, dt: number) => {
   if (shop.trendLeft <= 0) {
     const others = ids.filter((id) => id !== shop.trend)
     shop.trend = shop.trend < 0 && others.length ? pick(others) : -1
-    shop.trendLeft = CRAZE_LASTS * (shop.trend < 0 ? between(0.6, 1) : 1)
+    shop.trendLeft =
+      CRAZE_LASTS * (shop.trend < 0 ? between(0.6, 1) : friends.perk(game, 'trends') ? 2 : 1)
     game.work()
   }
   let out = false

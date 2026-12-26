@@ -6,6 +6,8 @@
  * Distances are in screens: 1 is as wide as the big screen is.
  */
 
+import { stand, type Landmark } from './landmarks'
+
 export type WorldLook = {
   /** 1 is the site filling the view. It's how big the big screen is drawn. */
   scale: number
@@ -20,9 +22,28 @@ export type WorldLook = {
   drones: number
   banners: number
   crowd: number
+  /** The new name of the town, up on the hill. */
+  name: number
+  hall: number
+  bank: number
+  island: number
+  lunch: number
+  papers: number
+  school: number
+  loud: number
+  judges: number
+  weather: number
+  locked: number
   /** And these are how many. */
   wells: number
   statues: number
+  sold: number
+  selling: number
+  taxes: number
+  envelopes: number
+  ballots: number
+  balloons: number
+  holidays: number
 }
 
 /** Where the big screen is and how big, for a view of a certain size. The page goes there too. */
@@ -69,6 +90,9 @@ const roll = (x: number, seed: number) =>
   Math.sin(x * 1.3 + seed) * 0.5 +
   Math.sin(x * 2.9 + seed * 2.3) * 0.28 +
   Math.sin(x * 6.1 + seed * 4.1) * 0.12
+
+const INKLESS = { dark: '#15110f', edge: '#4a3f38' }
+const SPARKS = ['#ffd23e', '#ff7a5c', '#8fd0ff', '#ffffff', '#c69bff']
 
 /** From the back to the front. `far` is how big things are there, against the big screen's hill. */
 const LAYERS = [
@@ -224,6 +248,8 @@ export const makeWorld = (canvas: HTMLCanvasElement) => {
         pen.lineTo(width, height)
         pen.fill()
 
+        // What he's built never gets too small to make out, however far back we are.
+        const reach = Math.max(size, width * 0.235)
         const dark = css(mixed(ground, tone('near'), 0.45))
         const edge = css(mixed(ground, tone('low'), 0.32))
         /** Everything that stands on this strip of land, spaced along it. */
@@ -299,10 +325,10 @@ export const makeWorld = (canvas: HTMLCanvasElement) => {
 
         // Rumtech. All glass, and every floor with the lights on.
         if (depth === 3 && look.tech > 0) {
-          const x = middle + shift - size * 0.86
+          const x = middle + shift - reach * 0.88
           const y = top(x)
-          const h = size * 0.5 * look.tech
-          const w = size * 0.085
+          const h = reach * 0.5 * look.tech
+          const w = reach * 0.085
           const glass = pen.createLinearGradient(x - w, 0, x + w, 0)
           glass.addColorStop(0, css(mixed(tone('low'), tone('top'), 0.3)))
           glass.addColorStop(0.5, css(tone('top')))
@@ -395,35 +421,84 @@ export const makeWorld = (canvas: HTMLCanvasElement) => {
           }
         }
 
-        // Statues. He's got one hand up. It isn't clear whether he's waving.
+        const inks = { dark, edge }
+        const place = (what: Landmark, at: number, tall: number, up: number, many = 1) => {
+          const x = middle + shift + at * reach
+          const s = reach * tall
+          if (up > 0 && x > -s && x < width + s)
+            stand(pen, what, x, top(x) + 3, s, inks, { t, up, many })
+        }
+        // One of everything he's put up, further out the later it comes.
+        if (depth === 3) {
+          place('hall', 0.66, 0.24, look.hall)
+          place('envelopes', 0.42, 0.2, look.envelopes, Math.round(look.envelopes))
+          place('bank', -0.62, 0.21, look.bank, Math.round(look.taxes))
+          place('island', 0.98, 0.2, look.island)
+          place('lobster', -1.13, 0.24, look.lunch)
+          place('ballots', 1.27, 0.22, look.ballots, Math.round(look.ballots))
+          place('papers', 1.54, 0.23, look.papers)
+          place('school', -1.43, 0.24, look.school)
+          place('court', -1.76, 0.24, look.judges)
+          place('locked', 1.85, 0.25, look.locked)
+        }
+        if ((depth === 2 || depth === 3) && look.loud > 0.02)
+          for (const at of [-2.3, -1.6, -0.98, -0.46, 0.8, 1.4, 2.2])
+            place('loud', at + depth * 0.03, 0.19, look.loud)
+        if (depth > 1 && depth < 4 && look.selling > 0)
+          for (let one = 0; one < 3 + Math.min(6, look.sold / 4); one++) {
+            const side = (one + depth) % 2 ? -1 : 1
+            const at = side * (0.36 + one * 0.25 + rand(one * 7 + depth) * 0.1)
+            // Not behind the name, or you can't read either.
+            if (depth === 2 && look.name > 0 && at > 0.36 && at < 1.9) continue
+            place('board', at, 0.1, look.selling, look.sold - one * 2 - (depth - 2))
+          }
+
+        // Statues, and more of them all the time.
         if (depth > 0 && depth < 4 && look.statues > 0) {
           const mine = Math.min(24, Math.ceil((look.statues - (depth - 1)) / 3))
+          const s = size * (0.13 + Math.min(0.117, look.statues * 0.0016))
+          const gold = css(mixed([196, 160, 84], tone('near'), 0.42 + smog * 0.2))
           for (let one = 0; one < mine; one++) {
             const side = (one + depth) % 2 ? 1 : -1
             const x =
               middle + shift + side * size * (0.62 + one * 0.29 + rand(one * 3 + depth) * 0.12)
             if (x < -60 || x > width + 60) continue
-            const y = top(x)
-            const s = size * (0.1 + Math.min(0.09, look.statues * 0.0012))
-            pen.fillStyle = css(mixed([196, 160, 84], tone('near'), 0.42 + smog * 0.2))
-            pen.fillRect(x - s * 0.24, y - s * 0.3, s * 0.48, s * 0.34)
-            pen.beginPath()
-            pen.ellipse(x, y - s * 0.6, s * 0.2, s * 0.33, 0, 0, 7)
-            pen.ellipse(x, y - s * 1.02, s * 0.23, s * 0.19, 0, 0, 7)
-            pen.fill()
-            pen.beginPath()
-            for (const ear of [-1, 1]) {
-              pen.moveTo(x + ear * s * 0.2, y - s * 1.06)
-              pen.lineTo(x + ear * s * 0.18, y - s * 1.3)
-              pen.lineTo(x + ear * s * 0.03, y - s * 1.17)
-            }
-            pen.moveTo(x + s * 0.12, y - s * 0.78)
-            pen.lineTo(x + s * 0.42, y - s * 1.24)
-            pen.lineTo(x + s * 0.5, y - s * 1.2)
-            pen.lineTo(x + s * 0.2, y - s * 0.6)
-            pen.fill()
+            stand(pen, 'statue', x, top(x), s, { dark, edge: gold })
           }
         }
+
+        // The new name, in letters as big as houses.
+        if (depth === 2 && look.name > 0) {
+          const letters = 'RUMMAGETON'
+          const tall = reach * 0.17 * look.name
+          pen.font = `800 ${tall}px Archivo, sans-serif`
+          pen.textAlign = 'center'
+          for (let at = 0; at < letters.length; at++) {
+            const x = middle + shift + reach * (0.46 + at * 0.145)
+            const y = top(x)
+            pen.save()
+            pen.translate(x, y)
+            pen.rotate((rand(at * 5.1) - 0.5) * 0.1)
+            pen.fillStyle = dark
+            pen.fillRect(-tall * 0.2, -tall * 0.1, tall * 0.05, tall * 0.2)
+            pen.fillRect(tall * 0.15, -tall * 0.1, tall * 0.05, tall * 0.2)
+            pen.fillStyle = css(mixed([255, 246, 228], tone('low'), 0.2 + smog * 0.3))
+            pen.fillText(letters[at], 0, -tall * 0.06)
+            pen.restore()
+          }
+        }
+
+        // The balloons from the parades, going round over the roofs.
+        if (depth === 3 && look.balloons > 0)
+          for (let one = 0; one < Math.min(8, Math.ceil(look.balloons / 3)); one++) {
+            const x = ((one * 0.29 + t * 0.006) % 1.2) * width - width * 0.1
+            const s = reach * (0.36 + rand(one * 3) * 0.14)
+            stand(pen, 'balloon', x, top(x) - s * (0.2 + rand(one) * 0.3), s, inks, {
+              t: t + one * 2,
+              up: Math.min(1, look.balloons - one * 3),
+              lean: Math.sin(t * 0.7 + one) * 0.06,
+            })
+          }
 
         // Fires, once people have had enough.
         if (depth > 0 && look.fire > 0)
@@ -458,7 +533,7 @@ export const makeWorld = (canvas: HTMLCanvasElement) => {
             const y = top(x) + height * 0.03 + rand(one * 4.1) * height * 0.08
             const s = Math.max(4, height * (0.012 + rand(one * 2.2) * 0.008))
             const hop = Math.abs(Math.sin(t * 3 + one)) * s * 0.3
-            pen.fillStyle = css(tone('near'))
+            pen.fillStyle = css(mixed(tone('near'), tone('low'), 0.12 + rand(one * 3.9) * 0.2))
             pen.beginPath()
             pen.arc(x, y - s * 1.5 - hop, s * 0.34, 0, 7)
             pen.fill()
@@ -481,10 +556,8 @@ export const makeWorld = (canvas: HTMLCanvasElement) => {
             const x = ((tank * 0.17 + t * 0.012) % 1.2) * width - width * 0.1
             const y = top(x)
             const s = Math.max(14, size * 0.075) * look.army
-            pen.fillStyle = css(tone('near'))
-            pen.fillRect(x - s * 0.5, y - s * 0.3, s, s * 0.32)
-            pen.fillRect(x - s * 0.22, y - s * 0.5, s * 0.44, s * 0.24)
-            pen.fillRect(x + s * 0.1, y - s * 0.44, s * 0.66, s * 0.07)
+            const near = css(tone('near'))
+            stand(pen, 'tank', x, y, s, { dark: near, edge: near })
           }
 
         // The air between this and the next one.
@@ -504,6 +577,53 @@ export const makeWorld = (canvas: HTMLCanvasElement) => {
         // The big screen stands on the second hill from the front.
         if (depth === 3) this.stand(screen, top, css(tone('near')), look)
       })
+
+      // The weather, now that it's his.
+      const damp = {
+        dark: css(mixed(tone('top'), tone('haze'), 0.4)),
+        edge: css(mixed(tone('haze'), [235, 215, 205], 0.35)),
+      }
+      if (look.weather > 0)
+        for (let one = 0; one < 3; one++) {
+          const x = ((one * 0.41 + 0.1 + t * 0.004) % 1.3) * width - width * 0.15
+          const s = Math.min(width, height) * (0.17 + rand(one * 5) * 0.08)
+          stand(pen, 'cloud', x, horizon * (0.34 + rand(one * 2) * 0.24), s, damp, {
+            t,
+            up: look.weather,
+          })
+        }
+
+      // Fireworks. It's always some holiday or other.
+      if (look.holidays > 0) {
+        pen.globalCompositeOperation = 'lighter'
+        for (let one = 0; one < Math.min(6, Math.ceil(look.holidays / 2)); one++) {
+          const beat = t * 0.36 + rand(one * 3) * 5
+          const age = beat % 1
+          const go = Math.floor(beat) + one * 31
+          const x = width * (0.06 + rand(go) * 0.88)
+          const y = horizon * (0.14 + rand(go * 2) * 0.42)
+          const r = Math.min(width, height) * (0.05 + rand(go * 3) * 0.06) * (1 - (1 - age) ** 3)
+          pen.fillStyle = SPARKS[go % SPARKS.length]
+          pen.globalAlpha = (1 - age) * 0.9
+          for (let spark = 0; spark < 22; spark++) {
+            const way = (spark / 22) * Math.PI * 2
+            const out = r * (spark % 2 ? 1 : 0.62)
+            pen.beginPath()
+            pen.arc(x + Math.cos(way) * out, y + Math.sin(way) * out + age * age * 16, 1.8, 0, 7)
+            pen.fill()
+          }
+        }
+        pen.globalAlpha = 1
+        pen.globalCompositeOperation = 'source-over'
+      }
+
+      // Envelopes on their way to somebody.
+      for (let one = 0; one < Math.min(14, look.envelopes); one++) {
+        const gone = (t * (0.02 + rand(one) * 0.02) + rand(one * 4)) % 1
+        const x = width * (gone * 1.2 - 0.1)
+        const y = horizon * (0.6 + rand(one * 6) * 0.4) + Math.sin(t * 1.3 + one) * 14
+        stand(pen, 'envelopes', x, y, 90, INKLESS, { lean: Math.sin(t + one) * 0.4 })
+      }
 
       // Drones, with their lights on.
       if (look.drones > 0)

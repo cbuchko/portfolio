@@ -2,6 +2,8 @@ import type { Game } from '../engine'
 import { BRANDS } from '../brands'
 import type { Call, Temper } from '../types'
 import { TEMPERS } from '../words'
+import * as friends from './friends'
+import * as rivals from './rivals'
 import { between, chance, deal, newId, pick } from '../random'
 
 const EVERY = 55
@@ -17,7 +19,11 @@ const TAKES: Record<Temper, { ask: number; flatter: number; bluff: number; stays
   careful: { ask: 0.24, flatter: 0.04, bluff: 0.65, stays: 40 },
 }
 
-const often = (game: Game) => EVERY / 1.25 ** game.count('secondline')
+/** How long it's been ringing for. */
+export const rung = ({ temper, left }: Call) => TAKES[temper].stays - left
+
+const often = (game: Game) =>
+  EVERY / 1.25 ** game.count('secondline') / (friends.perk(game, 'louder') ? 2 : 1)
 
 /** How likely they are to hang up if you try it. */
 export const risk = (call: Call, move: Move) => {
@@ -28,9 +34,14 @@ export const risk = (call: Call, move: Move) => {
 
 /** What an offer comes to: something now, and something every second after. */
 export const upfront = (game: Game, offer: number) =>
-  offer * game.cash() * 14 * game.pays('sponsors') * Math.max(1, QUICKEST / often(game))
+  offer *
+  game.cash() *
+  14 *
+  game.pays('sponsors') *
+  Math.max(1, QUICKEST / often(game)) *
+  (friends.perk(game, 'upfront') ? 3 : 1)
 export const retainer = (game: Game, offer: number) =>
-  offer * game.cash() * 0.05 * game.pays('sponsors')
+  offer * game.cash() * 0.05 * game.pays('sponsors') * (friends.perk(game, 'contract') ? 2 : 1)
 
 /** Nobody's ever rung before, so there's nothing to go on yet. */
 export const first = ({ state: { sponsors } }: Game) => !sponsors.signed.length && !sponsors.lost
@@ -38,15 +49,18 @@ export const first = ({ state: { sponsors } }: Game) => !sponsors.signed.length 
 export const tick = (game: Game, dt: number) => {
   const { sponsors, stage } = game.state
   if (!game.has('phone') || (stage !== 'site' && stage !== 'world')) return
-  if (sponsors.call) {
+  const sal = friends.solo(game, 'parrot')
+  if (sponsors.call && !sal) {
     // The first one to ring will hold for as long as it takes.
     if (first(game)) return
     sponsors.call = { ...sponsors.call, left: sponsors.call.left - dt }
     if (sponsors.call.left <= 0) hangUp(game)
     return
   }
+  // They can wait until the bidding's over.
+  if (rivals.busy(game) && !sal) return
   sponsors.next -= dt
-  if (sponsors.next > 0) return
+  if (sponsors.next > 0 && !(sal && sponsors.call)) return
   const temper = pick(SORTS)
   sponsors.call = {
     id: newId(),
@@ -58,6 +72,7 @@ export const tick = (game: Game, dt: number) => {
     reply: pick(TEMPERS[temper].opens),
     left: TAKES[temper].stays,
   }
+  if (sal) return takeIt(game, sponsors.call)
   game.emit({ type: 'ringing' })
 }
 
@@ -96,6 +111,19 @@ export const haggle = (game: Game, move: Move) => {
     game.emit({ type: 'raised' })
   }
   sponsors.call = next
+}
+
+/** Sal's picked up before it's finished ringing. */
+const takeIt = (game: Game, call: Call) => {
+  const { sponsors, friends: here } = game.state
+  const offer = call.offer * friends.haggles(here.parrot!.level)
+  sponsors.signed = [...sponsors.signed, call.brand]
+  sponsors.retainer += offer
+  const amount = upfront(game, offer)
+  game.bank('', amount)
+  rest(game)
+  game.work()
+  friends.quietly(game, 'parrot', amount, 'cash')
 }
 
 export const sign = (game: Game) => {

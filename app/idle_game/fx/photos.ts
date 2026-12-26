@@ -655,6 +655,10 @@ for (const colour of [
   '#c9925c',
   '#fbeedd',
   '#7d5230',
+  '#23242c',
+  '#f4f5f8',
+  '#8f6d4f',
+  '#ecd9b8',
 ])
   FURRY.add(colour)
 
@@ -821,6 +825,60 @@ const FRIENDS: Record<Who, { place: Place; draw: (pen: Pen) => void }> = {
       oval(pen, 50, 87, 4.4, 4.4, '#ffcb2f')
       oval(pen, 38, 113, 9.4, 5, '#fbeedd')
       oval(pen, 62, 113, 9.4, 5, '#fbeedd')
+    },
+  },
+  magpie: {
+    place: 'park',
+    draw: (pen) => {
+      shape(pen, 'M66 82 L98 104 L88 112 L58 98 Z', '#1f4f7a')
+      line(pen, 'M43 102 V112 M57 102 V112 M37 113 H47 M53 113 H63', '#3d3a45', 3.4)
+      oval(pen, 49, 80, 26, 25, '#23242c')
+      oval(pen, 49, 89, 19, 16, '#f4f5f8')
+      shape(pen, 'M23 66 C14 80 20 98 34 102 C36 90 34 76 23 66 Z', '#2d6fa8')
+      shape(pen, 'M75 66 C84 80 78 98 64 102 C62 90 64 76 75 66 Z', '#2d6fa8')
+      shape(pen, 'M24 66 C28 70 30 74 30 80 C25 78 22 73 24 66 Z', '#f4f5f8')
+      shape(pen, 'M74 66 C70 70 68 74 68 80 C73 78 76 73 74 66 Z', '#f4f5f8')
+      oval(pen, 49, 43, 22, 21, '#23242c')
+      oval(pen, 39, 41, 7.4, 8, '#ffffff')
+      oval(pen, 59, 41, 7.4, 8, '#ffffff')
+      eyes(pen, 49, 41, 10, 0.95, '#23242c', 1.3)
+      shape(pen, 'M41 49 C45 46 53 46 57 49 L49 65 Z', '#6b6776')
+      // She found it. It was on the floor, or near the floor.
+      pen.strokeStyle = '#f2b630'
+      pen.lineWidth = 3.6
+      pen.beginPath()
+      pen.arc(49, 70, 6.6, 0, Math.PI * 2)
+      pen.stroke()
+      oval(pen, 49, 78, 2.8, 2.8, '#8fe3ff')
+    },
+  },
+  owl: {
+    place: 'night',
+    draw: (pen) => {
+      line(pen, 'M41 108 V114 M59 108 V114', '#d99a3a', 5)
+      oval(pen, 50, 84, 29, 28, '#8f6d4f')
+      oval(pen, 50, 90, 19, 20, '#ecd9b8')
+      line(
+        pen,
+        'M41 82 L44 86 L47 82 M53 82 L56 86 L59 82 M47 91 L50 95 L53 91 M39 92 L42 96 L45 92 M55 92 L58 96 L61 92',
+        '#a9825c',
+        2
+      )
+      shape(pen, 'M25 34 L22 10 L44 25 Z M75 34 L78 10 L56 25 Z', '#8f6d4f')
+      oval(pen, 50, 44, 30, 25, '#8f6d4f')
+      oval(pen, 37, 45, 14.5, 15, '#ecd9b8')
+      oval(pen, 63, 45, 14.5, 15, '#ecd9b8')
+      const iris = mix('#ffc23d', '#f0442e', art.sly)
+      oval(pen, 37, 45, 9.6, 10, iris)
+      oval(pen, 63, 45, 9.6, 10, iris)
+      eyes(pen, 50, 45, 13, 1.1, '#8f6d4f', 1.5)
+      shape(pen, 'M45 52 H55 L50 62 Z', '#d99a3a')
+      shape(pen, 'M21 70 C12 82 18 102 32 106 C35 94 32 80 21 70 Z', '#7a5a40')
+      // The torch, and what it's pointing at.
+      box(pen, 72, 84, 9, 19, '#3d3a45', 2)
+      shape(pen, 'M69 74 H84 L81 85 H72 Z', '#c4324a')
+      oval(pen, 76.5, 74, 7.6, 2.6, '#fff3b0')
+      shape(pen, 'M79 70 C89 80 86 100 74 105 C69 96 70 88 74 84 Z', '#7a5a40')
     },
   },
 }

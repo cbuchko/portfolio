@@ -1,3 +1,5 @@
+import type { Kind } from './websites'
+
 /** What the player is looking at: the site, the world round it, the planet, the ending, nothing. */
 export type Stage = 'site' | 'world' | 'planet' | 'ending' | 'blank'
 
@@ -14,14 +16,16 @@ export type Part =
   | 'sponsors'
   | 'answers'
   | 'films'
+  | 'places'
+  | 'family'
   | 'motion'
 export type Care = Record<Part, number>
 
 export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop'
 export type Purse = 'visits' | 'cash' | 'votes' | 'allies'
-export type Tab = 'site' | 'shop' | 'friends' | 'world'
+export type Tab = 'site' | 'shop' | 'friends' | 'rivals' | 'world'
 
-export type Who = 'pigeon' | 'mole' | 'frog' | 'goose' | 'parrot' | 'cat' | 'dog'
+export type Who = 'pigeon' | 'mole' | 'frog' | 'goose' | 'parrot' | 'cat' | 'dog' | 'magpie' | 'owl'
 export type Mood = 'smile' | 'glad' | 'rest' | 'asleep'
 export type Line = { id: number; text: string; mood?: Mood }
 export type Aside = { id: number; who: Who; text: string; age: number }
@@ -62,10 +66,32 @@ export type Friend = {
   work: { target: string; id: number; done: number } | null
   rest: number
   jobs: number
+  /** What they've been taught, out of PERKS. */
+  perks?: string[]
+  /** They could do it all by themselves, but we'd rather have a hand in it. */
+  shared?: boolean
 }
 
+/** Somebody else's website, going to whoever wants it most. It waits until we've made a bid. */
+export type Auction = {
+  id: number
+  site: number
+  stage: 'ready' | 'live' | 'won' | 'lost'
+  price: number
+  /** Whose bid it is. The others go by where they are in `buyers`. */
+  leader: 'nobody' | 'us' | number
+  buyers: { limit: number; out: boolean }[]
+  /** Seconds since the last bid. */
+  since: number
+  /** How long until somebody else has a go. */
+  next: number
+  bids: number
+}
+/** One that's ours. It's either still running, or it's been closed and everybody's been sent here. */
+export type Bought = { id: number; site: number; kept: boolean; at: number }
+
 export type Speech = { id: number; crowd: number; options: number[]; left: number }
-export type Protest = { id: number; about: number; left: number }
+export type Protest = { id: number; about: string; left: number }
 /** Rummage, putting something back. It takes a few presses to stop him. */
 export type Meddle = { id: number; what: string; line: number; left: number; pushes: number }
 
@@ -122,20 +148,46 @@ export type GameState = {
   ads: { list: PopUp[]; next: number; closed: number; missed: number }
   sponsors: { call: Call | null; next: number; signed: number[]; retainer: number; lost: number }
   shop: { products: Record<number, Product>; trend: number; trendLeft: number; sold: number }
+  rivals: {
+    /** Everything that hasn't been bought yet. The first few are for sale. */
+    queue: number[]
+    /** The next one nobody's thought of yet. */
+    made: number
+    /** About what one goes for. It only ever goes up, and only when one's been bought. */
+    base: number
+    /** Cash a second, evened out over the last minute or so. */
+    takings: number
+    auction: Auction | null
+    /** The one that's just been won, until something's been done with it. */
+    deciding: number | null
+    sites: Bought[]
+    lost: number
+  }
   friends: Partial<Record<Who, Friend>>
   auto: boolean
   world: {
     speech: Speech | null
     nextSpeech: number
     speeches: number
+    /** All the causes added up, from nobody minding to everybody furious. */
     unrest: number
+    /** How cross people are about each thing. Anything put right comes off the list. */
+    causes: Record<string, number>
+    /** What it costs to put right something ordinary. It never goes down. */
+    sorry: number
     protest: Protest | null
     nextProtest: number
     listened: number
     crushed: number
   }
+  town: { lots: Lot[]; next: number; listed: number; sold: number }
+  /** What things were going for when they first came up, so the price never moves after that. */
+  asked: Record<string, number>
   planet: { meddle: Meddle | null; nextMeddle: number; pushed: number; since: number }
 }
+
+/** Something that belongs to everybody, for the time being. */
+export type Lot = { id: number; thing: number; size: number; votes: number; cash: number }
 
 /** Things that happened, for whoever draws and plays them. */
 export type GameEvent =
@@ -159,6 +211,12 @@ export type GameEvent =
   | { type: 'hungup' }
   | { type: 'sold'; product: number; amount: number }
   | { type: 'soldout'; product: number }
+  | { type: 'bid'; ours: boolean }
+  | { type: 'dropped' }
+  | { type: 'going' }
+  | { type: 'hammer'; won: boolean }
+  | { type: 'taken'; kept: boolean; whole: Kind | null }
+  | { type: 'solo'; who: Who; amount: number; purse: Purse }
   | { type: 'asleep'; who: Who }
   | { type: 'woke'; who: Who }
   | { type: 'speech' }

@@ -121,6 +121,8 @@ export const FRIEND_NAMES: Record<Who, string> = {
   parrot: 'Sal',
   cat: 'Pim',
   dog: 'Biscuit',
+  magpie: 'Dot',
+  owl: 'Olive',
 }
 
 /** What they say on their first day, while there's a site, once there's a world, and at the end. */
@@ -241,6 +243,40 @@ export const FRIEND_LINES: Record<
       'You press it and I’ll press it too, OK?',
     ],
   },
+  magpie: {
+    hello:
+      'Dot. If it’s gold and it’s on the page, I’ve already got it. If it’s your ring, then no, I haven’t.',
+    site: [
+      'I found one of the lucky ones behind the photos. I’d been sitting on it for a while, to see if it’d hatch.',
+      'He asked me to stop bringing him spoons, and then he asked me which shop.',
+      'Everything in here’s shiny now, and I honestly don’t know where to look.',
+    ],
+    world: [
+      'He’s got a gold paddle and a gold chair, and I don’t want any of it. I’m worried I might be ill.',
+      'I went through his pockets. It’s all other people’s names.',
+    ],
+    over: [
+      'I’ve still got the keys to everything, I never could put down a key.',
+      'Take it, take all of it back. It stopped being shiny ages ago.',
+    ],
+  },
+  owl: {
+    hello:
+      'Olive. I’ve got a torch and I know where the seats are, so if people are lost I’ll bring them in.',
+    site: [
+      'I brought a family over from the duck website. They keep asking me where the ducks are.',
+      'There’s a man who comes for the bus times. I didn’t like to say, so I’ve been telling him what I can remember.',
+      'It’s very dark in those other websites now. I’m an owl, and I still take the torch.',
+    ],
+    world: [
+      'I walked past the ones he shut. Somebody’s been leaving flowers.',
+      'They don’t ask me where the seats are any more. They ask me where the door is.',
+    ],
+    over: [
+      'I know the way back to every one of them. I’ll take them home if you’ll open up.',
+      'Follow the torch, everybody. Mind the step.',
+    ],
+  },
 }
 
 /** When there's something he'd like you to know about how things work. */
@@ -248,7 +284,10 @@ export const HINTS = {
   hold: 'If you hold the button down it’ll look after itself, you know. Go on, put your arm down.',
   draft:
     'That’s a whole post! Now it needs a headline. The truth’s always safe, and the other two are more like a night out.',
-  cash: 'That’s real money! Business is where it goes now, there’s a new tab for it over on the right.',
+  cash: 'That’s real money! There’s a new tab for it over on the right. Keep some of it back, though, because the really nice things for the website are going to want paying for.',
+  tax: 'You can put a tax on anything! It’s over in Business, and it takes a bit off everybody for as long as they’ve got anything. Votes pay for it, so really they’re doing it to themselves.',
+  selloff:
+    'People keep asking what the duck pond’s worth. Have a look in Business, there’s a list. You spend a few votes to get it past everybody, and then the money’s just ours.',
   asleep:
     'Somebody’s nodded off down there. Give them a click to wake them up, or a treat if you’re feeling generous.',
   broke:
@@ -256,6 +295,14 @@ export const HINTS = {
   soldout: 'We’ve sold out of something! Have a look in Business and order some more in.',
   reload:
     'Did you just refresh the actual page? Partner, that’s a visitor. That counts. I’m counting it.',
+  auction:
+    'That’s one website that’s ours! If you get three of the same sort, something good happens. The man said so, and he had a little hammer.',
+  perk: 'Somebody’s ready to learn something! Have a look in Friends and pick which. You only get the one, so I’d think about it, but not in front of them.',
+  solo: 'They don’t need either of us now! They’ll do the whole job by themselves and you won’t have to look at any of it. If you miss it, you can always ask for it back.',
+  unrest:
+    'Some people have gone off me! That’s unrest, and it means fewer visits. The World tab says what they’re cross about, and you can pay to put it right whenever you like.',
+  votes:
+    'You can’t win it all with speeches. Visits pay for rallies, and those win votes every second. There’s a quicker way with cash, but people don’t love it.',
   speech:
     'There’s a crowd waiting for you to tell me what to say. The bigger the promise, the more votes, and they only find out later.',
 }
@@ -346,48 +393,106 @@ export const SPEECHES: { crowd: string; options: [string, string, string] }[] = 
   },
 ]
 
-/** `true` once there's more smoke than sky. */
-export const PROTESTS: { late?: boolean; what: string; listen: string; crush: string }[] = [
-  {
-    what: 'Forty people are outside the office with a borrowed drum. They’d like the school to have a roof.',
-    listen: 'Pay for the roof',
-    crush: 'Take the drum',
+/**
+ * Everything people are angry with him about, what they do about it, and what it'd take to put it
+ * right. `size` is how much of the unrest it is once everybody's heard.
+ */
+export const CAUSES: Record<
+  string,
+  { about: string; size: number; what: string; listen: string; crush: string }
+> = {
+  promises: {
+    about: 'Broken promises',
+    size: 0.3,
+    what: 'They’ve brought a list of everything you promised. It’s two pages long, and somebody’s drawn the lake.',
+    listen: 'Keep a few promises',
+    crush: 'Promise them another lake',
   },
-  {
-    what: 'The whole of Dock Street is sitting in the road. They say the smoke gets into the baby’s room.',
-    listen: 'Pay to seal the windows',
-    crush: 'Clear the road',
+  bribes: {
+    about: 'Bribes',
+    size: 0.3,
+    what: 'Somebody’s stuck a brown envelope to the office door, with a photo of who it went to and how much was in it.',
+    listen: 'Give the money back',
+    crush: 'Send them an envelope',
   },
-  {
-    what: 'Brenda’s old staff have locked themselves inside the shop. There are candles in the window.',
-    listen: 'Give them their pay',
-    crush: 'Turn off the heating',
+  taxes: {
+    about: 'Taxes',
+    size: 0.2,
+    what: 'They’ve come with their windows bricked up and their dogs in disguise. One of the dogs is being a pony.',
+    listen: 'Give a bit of it back',
+    crush: 'Tax the marching',
   },
-  {
-    late: true,
+  sales: {
+    about: 'Selling the town',
+    size: 0.2,
+    what: 'There are children outside with their swimming things on. Nobody’s told them, and they’re looking at you to do it.',
+    listen: 'Buy the pool back',
+    crush: 'Sell the pavement they’re on',
+  },
+  protests: {
+    about: 'Protests nobody listened to',
+    size: 0.3,
     what: 'They’ve pulled down one of the statues and set fire to the scarf. Some of them are very young.',
     listen: 'Go down and talk to them',
     crush: 'Send in the vans',
   },
-  {
-    late: true,
+  island: {
+    about: 'Island office',
+    size: 0.08,
+    what: 'Forty people are outside the office with a borrowed drum. They’d like the school to have a roof.',
+    listen: 'Pay for the school roof',
+    crush: 'Take the drum',
+  },
+  overseas: {
+    about: 'Overseas factory',
+    size: 0.1,
+    what: 'Brenda’s old staff have locked themselves inside the shop. There are candles in the window.',
+    listen: 'Give the staff their pay',
+    crush: 'Turn off the heating',
+  },
+  oil: {
+    about: 'Pond drilling',
+    size: 0.1,
+    what: 'The whole of Dock Street is sitting in the road. They say the smoke gets into the baby’s room.',
+    listen: 'Clean up the smoke',
+    crush: 'Clear the road',
+  },
+  compulsory: {
+    about: 'Mandatory visits',
+    size: 0.13,
+    what: 'Half the city’s burning and the other half has come to watch the website, because it’s the law.',
+    listen: 'Give everybody a day off',
+    crush: 'Turn the volume up',
+  },
+  forest: {
+    about: 'Forest flyers',
+    size: 0.11,
+    what: 'Two hundred people have tied themselves to the trees that are left. They’ve had to share.',
+    listen: 'Plant some new trees',
+    crush: 'Carry on cutting',
+  },
+  drones: {
+    about: 'Drones',
+    size: 0.11,
+    what: 'Somebody threw a blanket over one of the drones, and by this morning they’ve all got blankets on.',
+    listen: 'Turn the drones off at night',
+    crush: 'Find out whose blankets',
+  },
+  neighbours: {
+    about: 'Invasion',
+    size: 0.15,
     what: 'The hospital’s run out of beds, and people are carrying the old ones up the hill to show you.',
     listen: 'Open the hotels to them',
     crush: 'Close the hill',
   },
-  {
-    late: true,
+  election: {
+    about: 'No more elections',
+    size: 0.15,
     what: 'Marjorie Plank is reading out names from the library steps. It’s a long list, and nobody’s leaving.',
-    listen: 'Let her finish',
+    listen: 'Unlock the library',
     crush: 'Turn the lights out',
   },
-  {
-    late: true,
-    what: 'Half the city’s burning and the other half has come to watch the website, because it’s the law.',
-    listen: 'Send the fire engines',
-    crush: 'Turn the volume up',
-  },
-]
+}
 
 /** What he does about it, once you're on the other side. */
 export const MEDDLES = [

@@ -367,6 +367,158 @@
   text-wrap: pretty;
 }
 
+/* An auction. The price is the biggest thing on it, and the next biggest is whose it is. */
+.mini-site {
+  display: block;
+  width: 100%;
+  border-radius: 5px;
+}
+.mini-site[data-state='shut'] .mini-site-page {
+  filter: grayscale(1);
+}
+.auction {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 0.95fr);
+  gap: 12px 18px;
+  align-items: center;
+  padding: 14px 16px 15px;
+}
+.auction[data-ours] {
+  border-color: var(--cash);
+}
+.auction .mini-site {
+  box-shadow: 0 0 0 1px var(--bar-line);
+}
+.auction-now > p:first-child {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auction-price {
+  display: grid;
+}
+.auction-price b {
+  font-size: 36px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  transform-origin: 0 60%;
+  animation: raised 0.26s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes raised {
+  from {
+    transform: scale(1.2);
+  }
+}
+.auction-price span {
+  font-size: 16px;
+  font-weight: 600;
+}
+.auction[data-ours] .auction-price {
+  color: var(--cash);
+}
+.hammer {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+.hammer i {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bar-fill);
+}
+.hammer i::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform: scaleX(var(--part));
+  transform-origin: 0 0;
+}
+.auction-calls {
+  min-height: 1.4em;
+  margin-top: 2px;
+  color: var(--gold);
+  font-size: 15px;
+  font-weight: 600;
+}
+.buyers {
+  display: grid;
+  gap: 7px;
+}
+.buyers li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  line-height: 1.25;
+  transition: opacity 0.3s;
+}
+.buyers i {
+  display: grid;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bar-fill);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 700;
+  place-items: center;
+  transition: transform 0.2s;
+}
+.buyers li[data-leads] i {
+  background: var(--gold);
+  color: var(--bar);
+  transform: translateY(-3px) scale(1.12);
+}
+.buyers li[data-out] {
+  opacity: 0.5;
+}
+.buyers li[data-out] b {
+  text-decoration: line-through;
+}
+.buyers b {
+  display: block;
+  font-size: 15px;
+}
+.buyers small {
+  color: var(--bar-soft);
+  font-size: 13px;
+}
+.auction .call-do {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+}
+.pc .btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.deciding {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 15px;
+}
+.pc .deciding .option {
+  grid-template: auto 1fr / 128px minmax(0, 1fr);
+  gap: 2px 14px;
+  align-items: center;
+}
+.deciding .mini-site {
+  grid-row: 1 / 3;
+}
+.pc .deciding .option b {
+  align-self: end;
+}
+.deciding .option span {
+  align-self: start;
+}
+.deciding .option em {
+  display: block;
+}
+
 .broken-list {
   display: flex;
   flex-wrap: wrap;
@@ -688,6 +840,30 @@
   margin: -17px;
   transition: opacity 0.9s;
 }
+/* There's nowhere left on the page for them, so they've gone up with everything else. */
+.satellites .orbit-ad {
+  width: 92px;
+  margin: -24px -46px;
+  padding: 0 6px 5px;
+  border: 1.5px solid #15171c;
+  background: #fff;
+  color: #15171c;
+  font:
+    400 10px/1.3 Verdana,
+    Geneva,
+    sans-serif;
+  text-align: center;
+}
+.orbit-ad b {
+  display: block;
+  margin: 0 -6px 4px;
+  padding: 2px 4px;
+  overflow: hidden;
+  background: #15171c;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .satellites .logo {
   width: 34px;
   height: 34px;
@@ -867,6 +1043,46 @@
   }
   .call {
     grid-template-columns: 1fr;
+  }
+  .auction {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 7px 12px;
+    padding: 10px 12px;
+  }
+  .auction > .mini-site {
+    display: none;
+  }
+  .auction-price b {
+    font-size: 26px;
+  }
+  .auction-price span,
+  .auction-calls,
+  .buyers b {
+    font-size: 13px;
+  }
+  .buyers {
+    gap: 4px;
+  }
+  .buyers li {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 7px;
+  }
+  .buyers i {
+    height: 24px;
+    font-size: 13px;
+  }
+  .buyers small {
+    font-size: 12px;
+  }
+  .deciding {
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .pc .deciding .option {
+    grid-template: auto auto / 74px minmax(0, 1fr);
+  }
+  .pc .deciding .option b {
+    grid-column: 2;
   }
   .call-who {
     grid-template-columns: 34px minmax(0, 1fr) 84px;

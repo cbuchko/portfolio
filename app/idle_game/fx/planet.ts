@@ -1,5 +1,8 @@
 import { drawPhoto } from './photos'
 
+/** How far round it's gone, from 0 to 1. */
+export const spin = (now: number) => (now / 90000) % 1
+
 /** By now they've all been lit from underneath. */
 const LATE = { level: 4, sly: 0.75 }
 
@@ -101,6 +104,8 @@ export type Ground = {
   /** How many of the lights are on. */
   lamps: number
   oil: number
+  /** What it's called now, right round the middle. */
+  name: string
   /** The colours the site was in when it went round. */
   paints: [ground: string, ink: string, pop: string]
 }
@@ -164,7 +169,7 @@ const drawEarth = () => {
 }
 
 /** The earth with his website all over it. Where the lamps are is cut out, so light gets through. */
-const drawGround = ({ pages, lamps, oil, paints: [ground, ink, pop] }: Ground) => {
+const drawGround = ({ pages, lamps, oil, name, paints: [ground, ink, pop] }: Ground) => {
   const canvas = document.createElement('canvas')
   canvas.width = 2048
   canvas.height = 1024
@@ -239,6 +244,18 @@ const drawGround = ({ pages, lamps, oil, paints: [ground, ink, pop] }: Ground) =
         pen.lineTo(x, y)
       }
       pen.stroke()
+    }
+  }
+  if (name) {
+    pen.font = '900 104px Archivo, sans-serif'
+    pen.textAlign = 'center'
+    pen.lineWidth = 12
+    pen.lineJoin = 'round'
+    pen.strokeStyle = '#15110f'
+    pen.fillStyle = '#fff6e4'
+    for (const x of [512, 1536]) {
+      pen.strokeText(name, x, 560)
+      pen.fillText(name, x, 560)
     }
   }
   pen.globalCompositeOperation = 'destination-out'
@@ -373,7 +390,7 @@ export const makePlanet = (canvas: HTMLCanvasElement, first: Ground) => {
       }
       gl.uniform2f(spots.size, width, height)
       gl.uniform1f(spots.time, (now / 1000) % 1000)
-      gl.uniform1f(spots.turn, (now / 90000) % 1)
+      gl.uniform1f(spots.turn, spin(now))
       gl.uniform1f(spots.air, look.air)
       gl.uniform1f(spots.night, look.night)
       gl.uniform1f(spots.ring, look.ring)

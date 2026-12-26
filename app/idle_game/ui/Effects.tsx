@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
+import type { Who } from '../game/types'
 import { UPGRADE } from '../game/upgrades'
+import { KINDS } from '../game/websites'
 import { sound, type Tune } from '../fx/sound'
 import { Stage } from '../fx/stage'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
@@ -98,6 +100,7 @@ export const Effects = ({
   const pointer = useRef({ x: 0, y: 0, at: 0 })
   const pressed = useRef(0)
   const sold = useRef(0)
+  const quiet = useRef<Partial<Record<Who, number>>>({})
   const pressing = useRef({ amount: 0, at: 0 })
   // The tune's played better as the page is, and then it's played by somebody else.
   const tune = useGame((now): Tune => {
@@ -155,6 +158,8 @@ export const Effects = ({
       Math.min(owned.photo ?? 0, 5) +
       Math.floor(Math.log10(Math.max(1, game.rates.perSecond)) * 1.7)
     made.crowd = stage === 'site' && !game.zoom() ? Math.min(most, come) : 0
+    // They're on the page as well, so they don't get left standing about on the hills.
+    if (game.zoom()) made.empty()
     made.frame(dt, now)
   })
 
@@ -220,7 +225,9 @@ export const Effects = ({
       case 'gain': {
         const { from, amount, purse } = event
         if (purse === 'cash') {
-          const spot = at(from === 'call' ? '.call' : `[data-ad="${from.slice(3)}"]`)
+          const spot = from.startsWith('lot-')
+            ? pointer.current
+            : at(from === 'call' ? '.call' : `[data-ad="${from.slice(3)}"]`)
           sound.coin()
           if (spot) {
             made.say(spot.x, spot.y, `+${money(amount)}`, '#1fa34a', 24)
@@ -269,7 +276,7 @@ export const Effects = ({
         else if (event.byHand) sound.fixed()
         const { x, y } = event.byHand
           ? pointer.current
-          : (at('.walker[data-who="mole"]') ?? pointer.current)
+          : (at(`.walker[data-who="${event.lucky ? 'magpie' : 'mole'}"]`) ?? pointer.current)
         if (event.lucky) {
           made.say(x, y - 10, 'Lucky! ×5', '#f0a800', 34)
           made.burst(x, y, 60, ['#ffd23e', '#fff2a8', '#f08a24'], {
@@ -319,6 +326,34 @@ export const Effects = ({
         if (spot) made.burst(spot.x, spot.y, 30, MONEY, { speed: 320, up: 80, size: 7 })
         break
       }
+      case 'bid':
+        if (event.ours) sound.raise()
+        else sound.asked()
+        break
+      case 'dropped':
+        sound.walk()
+        break
+      case 'going':
+        sound.impact(5)
+        break
+      case 'hammer': {
+        const spot = at('.auction')
+        sound.impact(1)
+        if (!event.won) break
+        sound.milestone()
+        if (spot) made.burst(spot.x, spot.y, 46, BITS, { speed: 420, up: 150, size: 8 })
+        break
+      }
+      case 'taken': {
+        const { x, y } = pointer.current
+        if (event.whole) {
+          sound.feature()
+          made.say(x, y - 40, `All three! ${KINDS[event.whole].does}`, '#ffb52e', 30)
+          made.burst(x, y, 60, BITS, { speed: 460, up: 160, size: 8 })
+        } else if (event.kept) sound.good()
+        else sound.impact(3)
+        break
+      }
       case 'hungup': {
         sound.hangUp()
         const spot = at('.call')
@@ -326,6 +361,8 @@ export const Effects = ({
         break
       }
       case 'sold': {
+        // It's too small to see who's buying what.
+        if (game.far()) break
         // Only a few of them, or it'd be nothing but money in there.
         const spot =
           performance.now() - sold.current > 700
@@ -335,6 +372,22 @@ export const Effects = ({
           sold.current = performance.now()
           made.say(spot.x, spot.y - 20, `+${money(event.amount)}`, '#1fa34a', 14)
         }
+        break
+      }
+      case 'solo': {
+        // Just a number over whoever did it, and not every time.
+        const last = quiet.current[event.who] ?? 0
+        const spot = at(`.walker[data-who="${event.who}"]`)
+        if (!spot || !event.amount || performance.now() - last < 6000) break
+        quiet.current[event.who] = performance.now()
+        const cash = event.purse === 'cash'
+        made.say(
+          spot.x,
+          spot.y - 26,
+          `+${cash ? money(event.amount) : short(event.amount)}`,
+          cash ? '#1fa34a' : made.ink,
+          14
+        )
         break
       }
       case 'soldout':

@@ -1,9 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import type { Landmark } from '../fx/landmarks'
 import { makePlanet, type Ground } from '../fx/planet'
+import { makeSkyline, type Built } from '../fx/skyline'
 import { makeWorld, screenAt, type WorldLook } from '../fx/world'
 import type { Game } from '../game/engine'
 import * as world from '../game/jobs/world'
 import { MEDDLES } from '../game/story'
+import { UNDOING } from '../game/upgrades'
+import { ADS } from '../game/words'
 import { Logo, Portrait } from './parts'
 import { useFrame, useGame, useRunner } from './runner'
 
@@ -40,20 +44,71 @@ const lookFor = (game: Game): WorldLook => {
       1,
       (game.state.world.protest ? 0.7 : 0) +
         (game.state.world.speech ? 0.35 : 0) +
-        on('compulsory') * 0.45
+        on('compulsory') * 0.45 +
+        Math.min(0.4, (game.many('rally') + game.many('parade')) * 0.04)
     ),
     wells,
     statues: game.many('statue'),
+    name: on('rename'),
+    hall: on('mayor'),
+    bank: on('treasury'),
+    island: on('island'),
+    lunch: on('lunch'),
+    papers: on('papers'),
+    school: on('schoolbooks'),
+    loud: on('compulsory'),
+    judges: on('judges'),
+    weather: on('weather'),
+    locked: on('election'),
+    selling: on('selloff'),
+    sold: on('selloff') * game.state.town.sold,
+    taxes: game.many('tax'),
+    envelopes: game.many('envelope'),
+    ballots: game.many('ballots'),
+    balloons: game.many('parade'),
+    holidays: game.many('holiday'),
   }
 }
 
+/** What he bought that's still standing. Each thing that's put right takes some of it down. */
+const builtBy = (game: Game): Built[] => {
+  const built: Built[] = []
+  const put = (what: Landmark, by: string, until: string, most = 1) => {
+    if (!game.owns(by) || game.shows(until)) return
+    const many = Math.max(1, game.count(by))
+    built.push({ what, many, times: Math.min(most, many) })
+  }
+  put('hall', 'mayor', 'u-election')
+  put('bank', 'tax', 'u-election')
+  put('tower', 'techco', 'u-sponsors', 1)
+  put('envelopes', 'envelope', 'u-sponsors', 3)
+  put('island', 'island', 'u-sponsors')
+  put('factory', 'overseas', 'u-wells', 1)
+  put('well', 'well', 'u-wells', 9)
+  put('board', 'selloff', 'u-sites')
+  put('lobster', 'lunch', 'u-sponsors')
+  put('ballots', 'ballots', 'u-election', 2)
+  put('papers', 'papers', 'u-posts')
+  put('school', 'schoolbooks', 'u-posts')
+  put('loud', 'compulsory', 'u-ads')
+  put('court', 'judges', 'u-election')
+  put('cloud', 'weather', 'u-wells')
+  put('drone', 'drones', 'u-friends')
+  put('tank', 'neighbours', 'u-friends')
+  put('locked', 'election', 'u-election')
+  put('balloon', 'parade', 'u-photos', 4)
+  put('statue', 'statue', 'u-photos', 9)
+  return built
+}
+
 const groundFor = (game: Game, paints: Ground['paints']): Ground => {
-  const left = 1 - game.undone() / 7
+  const left = 1 - game.undone() / UNDOING.length
   return {
     // The photos are what's covering most of it, and they're the last to go.
     pages: game.shows('u-photos') ? 0 : 0.35 + left * 0.65,
     lamps: 0.35 + left * 0.65,
     oil: game.shows('u-wells') ? 0 : 1,
+    name: game.owns('rename') && !game.shows('u-election') ? 'RUMMAGETON' : '',
     paints,
   }
 }
@@ -69,6 +124,7 @@ const Satellites = () => {
   const ring = useRef<HTMLDivElement>(null)
   const signed = useGame(({ state }) => state.sponsors.signed.slice(-16).join())
   const gone = useGame((game) => game.shows('u-sponsors'))
+  const ads = useGame((game) => !game.shows('u-ads'))
   useFrame((_, now) => {
     const box = ring.current
     if (!box) return
@@ -93,6 +149,13 @@ const Satellites = () => {
         .map((brand, at) => (
           <span key={at}>
             <Logo brand={+brand} />
+          </span>
+        ))}
+      {ads &&
+        [3, 11, 19, 26].map((ad) => (
+          <span key={`ad-${ad}`} className="orbit-ad">
+            <b>{ADS[ad % ADS.length].title}</b>
+            {ADS[ad % ADS.length].button}
           </span>
         ))}
     </div>
@@ -138,13 +201,15 @@ export const World = ({ children }: { children: ReactNode }) => {
   const { game } = useRunner()
   const land = useRef<HTMLCanvasElement>(null)
   const space = useRef<HTMLCanvasElement>(null)
+  const tops = useRef<HTMLCanvasElement>(null)
   const screen = useRef<HTMLDivElement>(null)
   const painter = useRef<ReturnType<typeof makeWorld> | null>(null)
   const planet = useRef<ReturnType<typeof makePlanet> | null>(null)
+  const skyline = useRef<ReturnType<typeof makeSkyline> | null>(null)
   const now = useRef<WorldLook | null>(null)
   const sky = useRef({ up: 0, near: 1, air: 0, smoke: 1, ring: 1, bump: 0, lean: 0, to: 0 })
   const up = useGame((one) => one.shows('crown') && one.state.stage !== 'blank')
-  const undone = useGame((one) => UNDONE.map((id) => +one.shows(id)).join(''))
+  const undone = useGame((one) => UNDOING.map((id) => +one.shows(id)).join(''))
 
   useEffect(() => {
     const move = ({ clientX }: PointerEvent) => {
@@ -197,8 +262,9 @@ export const World = ({ children }: { children: ReactNode }) => {
     }
     if (space.current) {
       space.current.style.opacity = String(Math.min(1, air.up * 1.3))
+      if (tops.current) tops.current.style.opacity = space.current.style.opacity
       if (up || air.up > 0.02) {
-        const left = 1 - game.undone() / 7
+        const left = 1 - game.undone() / UNDOING.length
         const soft = Math.min(1, dt * 0.7)
         air.smoke += ((game.shows('u-wells') ? 0 : 1) - air.smoke) * soft
         air.ring += ((game.shows('u-photos') ? 0 : 1) - air.ring) * soft
@@ -212,6 +278,10 @@ export const World = ({ children }: { children: ReactNode }) => {
           near: Math.max(0, air.near),
           tint: [0.36 + air.smoke * 0.5, 0.62 - air.smoke * 0.2, 1 - air.smoke * 0.7],
         })
+        if (tops.current) {
+          skyline.current ??= makeSkyline(tops.current)
+          skyline.current(time, dt, Math.max(0, air.near), up ? builtBy(game) : [])
+        }
       }
     }
   })
@@ -223,9 +293,9 @@ export const World = ({ children }: { children: ReactNode }) => {
         {children}
       </div>
       <canvas className="space" ref={space} aria-hidden data-up={up || undefined} />
+      <canvas className="space tops" ref={tops} aria-hidden data-up={up || undefined} />
       {up && <Satellites />}
       <Meddling />
     </>
   )
 }
-const UNDONE = ['u-ads', 'u-wells', 'u-sponsors', 'u-friends', 'u-posts', 'u-election', 'u-photos']

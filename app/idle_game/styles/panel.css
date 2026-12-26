@@ -225,6 +225,19 @@
   text-align: center;
   white-space: nowrap;
 }
+/* Five of them only just go. */
+.tabs[data-many='5'] {
+  gap: 0;
+  padding: 0 4px;
+}
+.tabs[data-many='5'] button {
+  flex: auto;
+  padding-inline: 2px;
+  font-size: 14px;
+}
+.tabs[data-many='5'] .badge {
+  margin-left: 3px;
+}
 .tabs button[aria-selected='true'] {
   color: var(--bar-ink);
 }
@@ -433,6 +446,64 @@
   display: block;
   color: var(--go);
   font-size: 17px;
+}
+
+/* Somebody's website, with a picture of it, because that's what's being bought. */
+.pc .for-sale {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+}
+.for-sale .mini-site {
+  box-shadow: 0 0 0 1px var(--bar-line);
+}
+.for-sale .what b {
+  font-size: 16px;
+}
+.for-sale .what small {
+  color: var(--bar-soft);
+  font-size: 13px;
+}
+.pc .not-for-sale {
+  grid-template-columns: 84px minmax(0, 1fr);
+  border-style: dashed;
+}
+.sets {
+  display: grid;
+  gap: 8px;
+  padding: 0 8px;
+  font-size: 15px;
+}
+.sets li {
+  display: grid;
+  grid-template-columns: 5.4em auto 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.sets li > span:last-child {
+  color: var(--bar-soft);
+  text-align: right;
+}
+.pips {
+  display: flex;
+  gap: 5px;
+}
+.pips i {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--bar-soft);
+  border-radius: 50%;
+}
+.pips i[data-on] {
+  border-color: var(--cash);
+  background: var(--cash);
+}
+.sets li[data-whole] > span:last-child {
+  color: var(--cash);
+  font-weight: 700;
+}
+.tally {
+  padding: 18px 8px 0;
+  color: var(--bar-soft);
+  font-size: 14px;
 }
 
 .choose {
@@ -697,21 +768,152 @@
 .hire li {
   list-style: none;
 }
-.unrest {
+.by {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 10px 8px 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.by span {
+  color: var(--bar-soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.friend {
+  align-items: start;
+}
+.friend[data-top] {
+  border-color: var(--cash);
+}
+.train,
+.learn {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+.train-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
   gap: 10px;
   align-items: center;
-  padding: 6px 8px 12px;
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 600;
 }
-.unrest i {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
+.climb {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.climb i {
+  flex: 1;
+  height: 6px;
+  border-radius: 2px;
   background: var(--bar-fill);
 }
-.unrest i::before {
+.climb i[data-perk] {
+  height: 12px;
+}
+.climb i[data-top] {
+  height: 16px;
+}
+.climb i[data-got] {
+  background: var(--cash);
+}
+.pc .train-buy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 7px 7px 10px;
+  border: 1px solid var(--bar-line);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+.train-buy b {
+  display: block;
+  font-size: 15px;
+}
+.train-buy em {
+  color: var(--cash);
+  font-style: normal;
+}
+.train-buy strong {
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--cash);
+  color: #10131a;
+  font-variant-numeric: tabular-nums;
+}
+.pc .train-buy:not([aria-disabled='true']) {
+  border-color: var(--cash);
+}
+.train-buy[aria-disabled='true'] strong {
+  background: var(--bar-fill);
+  color: inherit;
+}
+.train-next {
+  color: var(--bar-soft);
+  font-size: 13px;
+}
+.learn {
+  grid-template-columns: 1fr 1fr;
+  padding: 9px;
+  border-radius: 8px;
+  background: var(--bar-fill);
+}
+.learn p {
+  grid-column: 1 / -1;
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pc .learn button {
+  padding: 8px 10px;
+  border: 1px solid var(--gold);
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+.pc .learn button:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.learn b {
+  display: block;
+  font-size: 15px;
+}
+.learned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 13px;
+}
+.learned span {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--bar-fill);
+}
+
+/* The mark on the bar is where they stop writing letters and start turning up. */
+.unrest-bar {
+  position: relative;
+  margin: 2px 8px 0;
+  padding-bottom: 24px;
+  font-size: 13px;
+}
+.unrest-bar i {
+  display: block;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--bar-fill);
+}
+.unrest-bar i::before {
   content: '';
   display: block;
   height: 100%;
@@ -719,9 +921,30 @@
   transform: scaleX(var(--part));
   transform-origin: 0 0;
 }
-.unrest b {
+.unrest-bar span {
+  position: absolute;
+  top: 0;
+  left: calc(var(--angry) * 100%);
+  padding: 15px 0 0 7px;
+  border-left: 2px solid var(--bar-ink);
+  color: var(--bar-soft);
+  line-height: 1.2;
+}
+.pc .costing {
   color: var(--bad);
+  font-style: normal;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.lot .lot-pays {
+  color: var(--cash);
+  font-size: 16px;
+  font-weight: 600;
+}
+.what .upsets {
+  display: block;
+  color: var(--bad);
+  font-size: 13px;
 }
 
 /* Not in our handwriting. Easy to miss, and meant to be. */

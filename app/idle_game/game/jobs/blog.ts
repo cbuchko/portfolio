@@ -2,6 +2,7 @@ import type { Game } from '../engine'
 import { HINTS } from '../story'
 import type { Nerve } from '../types'
 import { draft } from '../words'
+import * as friends from './friends'
 import { chance, newId } from '../random'
 
 /** How long a post is worth waiting for, and what each kind adds to all visits for good. */
@@ -15,7 +16,9 @@ const REST = 2.5
 /** How likely it is that people go along with it. */
 export const odds = (game: Game, nerve: Nerve) => {
   const { trust } = game.state.blog
-  return nerve === 0 ? 1 : nerve === 1 ? 0.6 + 0.35 * trust : 0.3 + 0.5 * trust
+  if (!nerve) return 1
+  const believed = nerve === 1 ? 0.6 + 0.35 * trust : 0.3 + 0.5 * trust
+  return Math.min(1, believed + (friends.perk(game, 'trusted') ? 0.15 : 0))
 }
 
 /** What every post put together adds to all visits. */
@@ -34,6 +37,8 @@ export const type = (game: Game, letters: number) => {
   game.emit({ type: 'typed' })
   if (blog.typed < text.length) return
   if (!game.has('headlines')) return publish(game, 0)
+  // Gus doesn't ask any more. He just puts it up.
+  if (friends.solo(game, 'pigeon')) return publish(game, friends.perk(game, 'nose') ? 1 : 0, true)
   blog.choosing = true
   game.hint('draft', HINTS.draft)
   game.emit({ type: 'idea' })
@@ -46,7 +51,7 @@ export const choose = (game: Game, nerve: Nerve) => {
   publish(game, nerve)
 }
 
-export const publish = (game: Game, nerve: Nerve) => {
+export const publish = (game: Game, nerve: Nerve, quiet = false) => {
   const { blog } = game.state
   const worked = chance(odds(game, nerve))
   blog.posts = [{ id: newId(), draft: blog.draft, nerve, worked }, ...blog.posts]
@@ -59,12 +64,16 @@ export const publish = (game: Game, nerve: Nerve) => {
   blog.choosing = false
   blog.rest = REST
   game.work()
-  if (worked) game.earn('blog', game.worth('blog', BURSTS[nerve], 12))
+  const brings = worked ? game.worth('blog', BURSTS[nerve], 12) : 0
+  if (brings) game.earn(quiet ? '' : 'blog', brings)
+  if (quiet) return friends.quietly(game, 'pigeon', brings, 'visits')
   game.emit({ type: 'published', worked, nerve })
 }
 
 export const tick = (game: Game, dt: number) => {
   const { blog } = game.state
+  if (blog.choosing && friends.solo(game, 'pigeon'))
+    publish(game, friends.perk(game, 'nose') ? 1 : 0, true)
   blog.rest = Math.max(0, blog.rest - dt)
   blog.trust = Math.min(1, blog.trust + dt * 0.0012)
 }

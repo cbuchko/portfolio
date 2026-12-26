@@ -6,6 +6,8 @@ import { shot } from '../game/shots'
 import { draft, GOODS_NAMES, LANGUAGES, place } from '../game/words'
 import * as blogging from '../game/jobs/blog'
 import type { Post } from '../game/types'
+import { website } from '../game/websites'
+import { MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
 import { useFrame, useGame, useRunner } from './runner'
 
@@ -247,7 +249,7 @@ const messy = (index: number) => {
   const wobble = Math.sin(index * 91.7) * 0.5 + 0.5
   return { '--size': 0.7 + wobble * 0.8, '--lean': `${(wobble - 0.5) * 9}deg` } as CSSProperties
 }
-const SHOWN = [14, 10, 10, 5, 9]
+const SHOWN = [14, 10, 10, 5, 9, 9]
 
 const Photos = () => {
   const count = useGame((game) => game.many('photo'))
@@ -479,13 +481,48 @@ const Shop = () => {
 
 // ————————————————————————————————————————————————— answers, places, and who paid for it
 
+const CLOCKS = 12
+/** What time it is for everybody who's looking. They're all somewhere different. */
+const Clocks = ({ many }: { many: number }) => {
+  const minutes = useGame(({ state }) =>
+    Math.floor((state.startedAt / 1000 + state.playedFor) / 60)
+  )
+  return (
+    <div className="places clocks" data-bit>
+      <h3>
+        Open in {many} {many === 1 ? 'country' : 'countries'}
+      </h3>
+      <ul>
+        {Array.from({ length: Math.min(many, CLOCKS) }, (_, at) => many - 1 - at).map((index) => {
+          const time = minutes + ((index * 7) % 24) * 60
+          return (
+            <li key={index}>
+              <svg viewBox="-20 -20 40 40" aria-hidden>
+                <circle r="18" />
+                <path d="M0-17v3M0 17v-3M17 0h-3M-17 0h3" />
+                <path d="M0 1v-9" strokeWidth="2.4" transform={`rotate(${(time / 720) * 360})`} />
+                <path d="M0 2v-14" transform={`rotate(${(time / 60) * 360})`} />
+              </svg>
+              {place(index)}
+            </li>
+          )
+        })}
+      </ul>
+      {many > CLOCKS && (
+        <p>{Array.from({ length: many - CLOCKS }, (_, index) => place(index)).join(', ')}</p>
+      )}
+    </div>
+  )
+}
+
 const Answers = () => {
   const count = useGame((game) => game.many('answer'))
   const places = useGame((game) => game.many('place'))
   const care = useGame((game) => game.care().answers)
+  const timed = useGame((game) => game.care().places > 0)
   if (!count) return null
   const all = Array.from({ length: count }, (_, index) => answer(count - 1 - index))
-  const near = care ? 3 : 6
+  const near = care > 1 ? 8 : care ? 3 : 6
   return (
     <Part id="answers" care={care}>
       <h2>{care ? 'Everything I know' : 'Questions people ask'}</h2>
@@ -497,7 +534,8 @@ const Answers = () => {
         ))}
       </ul>
       {count > near && <p className="more">{all.slice(near).join('  ')}</p>}
-      {places > 0 && (
+      {places > 0 && timed && <Clocks many={places} />}
+      {places > 0 && !timed && (
         <p className="places" data-bit>
           <b>
             Open in {places} {places === 1 ? 'country' : 'countries'}
@@ -505,6 +543,31 @@ const Answers = () => {
           {Array.from({ length: places }, (_, index) => place(index)).join(', ')}
         </p>
       )}
+    </Part>
+  )
+}
+
+/** Everybody else's websites, and whose they are now. */
+const Family = () => {
+  const all = useGame(({ state }) => state.rivals.sites)
+  const care = useGame((game) => game.care().family)
+  const until = useGame((game) => (game.visiting < 0 ? Infinity : game.visiting))
+  const back = useGame((game) => game.shows('u-sites'))
+  const sites = all.filter(({ at }) => at <= until)
+  if (!sites.length || back) return null
+  return (
+    <Part id="family" care={care}>
+      <h2>The Rummage family</h2>
+      <p>Your favourite websites, all in one safe pair of paws.</p>
+      <ul className="relatives">
+        {[...sites].reverse().map(({ id, site, kept }) => (
+          <li key={id} data-bit>
+            <MiniSite site={site} state={kept ? 'kept' : 'shut'} />
+            <b>{website(site).name}</b>
+            <small>{kept ? 'Proudly owned by Rummage' : 'Now part of Rummage'}</small>
+          </li>
+        ))}
+      </ul>
     </Part>
   )
 }
@@ -601,6 +664,7 @@ export const Site = () => {
         <Blog />
         <Shop />
         <Answers />
+        <Family />
         <Sponsors />
         <Foot />
       </div>

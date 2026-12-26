@@ -24,11 +24,14 @@ const PopUp = ({ id, ad }: { id: number; ad: number }) => {
     const me = box.current
     const button = buttonBox()
     if (!me || !button) return
-    const { left, right, top, bottom, height } = me.getBoundingClientRect()
+    const { left, right, top, bottom, height, width } = me.getBoundingClientRect()
     if (left > button.right || right < button.left || top > button.bottom || bottom < button.top)
       return
+    // The page might not be full size, and this is a place on the page.
+    const scale = width / me.offsetWidth || 1
+    const page = me.parentElement!.getBoundingClientRect().top
     const above = button.top - height - 14
-    me.style.top = `${above > 8 ? above : button.bottom + 14}px`
+    me.style.top = `${((above > page + 8 ? above : button.bottom + 14) - page) / scale}px`
   }, [])
   const shut = () => act((game) => ads.close(game, id))
   return (

@@ -14,7 +14,7 @@ import { Runner, RunnerContext, useGame, useRunner } from './runner'
 import { Pinned, Site } from './Site'
 import { Tab } from './Tab'
 import { Walkers } from './Walkers'
-import { scaleFor, World } from './World'
+import { World } from './World'
 
 const nothing = () => () => {}
 
@@ -49,7 +49,7 @@ const Game = () => {
   })
   const [page, type, button, me, motion] = care
   const looks = useGame(({ state }) => `${state.looks[3] ?? 0}${state.looks[4] ?? 0}`)
-  const small = useGame((game) => scaleFor(game.zoom()) < 0.6)
+  const small = useGame((game) => game.far())
   const hot = useGame(({ state }) => state.frenzy > 0)
   const confetti = useGame((game) => game.shows('confetti'))
 
@@ -114,10 +114,10 @@ const Game = () => {
           >
             <World>
               <Site />
+              {!over && <PopUps />}
             </World>
             {!over && <Walkers small={small || stage === 'planet'} />}
             {!over && <Pinned small={small || stage === 'planet'} />}
-            {!over && <PopUps />}
             <Dock small={small || stage === 'planet'} />
             <Welcome />
           </div>

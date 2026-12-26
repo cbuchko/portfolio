@@ -14,7 +14,7 @@ import { buttonBox } from './Site'
  * go along with it when it's scrolled.
  */
 
-const FLIES: Partial<Record<Who, true>> = { pigeon: true, parrot: true }
+const FLIES: Partial<Record<Who, true>> = { pigeon: true, parrot: true, magpie: true, owl: true }
 const PACE: Record<Who, number> = {
   pigeon: 260,
   parrot: 280,
@@ -23,6 +23,8 @@ const PACE: Record<Who, number> = {
   goose: 150,
   cat: 170,
   dog: 250,
+  magpie: 300,
+  owl: 220,
 }
 
 /** How each of them gets about: how far off the ground, how squashed, and how far over. */
@@ -46,6 +48,8 @@ const gait = (
       return [beat * 2, 1, 0]
     case 'pigeon':
     case 'parrot':
+    case 'magpie':
+    case 'owl':
       return [10 + Math.sin(t * 13) * 5, 1, Math.sin(t * 13) * 4]
     case 'mole':
       return [0, 1, 0]
@@ -248,7 +252,8 @@ const whereIs = (
   const box = find(`.site #${target}`)
   if (!box) return null
   // Up against the thing itself, and never all in the same spot.
-  const across = { pigeon: 0.86, goose: 0.7, cat: 0.08, mole: 0.42 }[who as 'mole'] ?? 0.5
+  const across =
+    { pigeon: 0.86, goose: 0.7, cat: 0.08, mole: 0.42, magpie: 0.6, owl: 0.8 }[who as 'mole'] ?? 0.5
   const y = (FLIES[who] ? box.top + 20 : box.top + Math.min(box.height / 2, 260)) - layer.top
   // Out of sight, or behind his box. They'll wait up here until it isn't.
   if (y < 10 || y > ground - size * 0.3) return null

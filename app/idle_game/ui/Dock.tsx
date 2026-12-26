@@ -5,10 +5,11 @@ import * as friends from '../game/jobs/friends'
 import * as sponsors from '../game/jobs/sponsors'
 import * as bugs from '../game/jobs/bugs'
 import * as world from '../game/jobs/world'
-import { FRIEND_NAMES, NERVES, PROTESTS, SPEECHES } from '../game/story'
+import { FRIEND_NAMES, NERVES, CAUSES, SPEECHES } from '../game/story'
 import type { Nerve } from '../game/types'
 import { draft, TEMPERS } from '../game/words'
 import { company, Friendly, Logo, Portrait, Words } from './parts'
+import { Bidding, Deciding } from './Rivals'
 import { useFrame, useGame, useRunner } from './runner'
 import { goTo } from './Site'
 
@@ -210,13 +211,19 @@ const Speech = () => {
 const Protest = () => {
   const { act } = useRunner()
   const protest = useGame(({ state }) => state.world.protest)
-  const cost = useGame((game) => world.listenCost(game))
+  const cost = useGame((game) => (protest ? world.listenCost(game, protest.about) : 0))
+  const learning = useGame(({ state }) => state.world.listened + state.world.crushed < 2)
   const can = useGame(({ state }) => state.money >= cost)
   if (!protest) return null
-  const { what, listen, crush } = PROTESTS[protest.about]
+  const { what, listen, crush, about } = CAUSES[protest.about]
   return (
     <div className="protest card" role="dialog" aria-label="A protest">
       <Left part={protest.left / 26} />
+      {learning && (
+        <p className="lesson">
+          It’s a protest. If you do nothing they’ll go home crosser than they came.
+        </p>
+      )}
       <p>{what}</p>
       <div className="options">
         <button
@@ -226,13 +233,13 @@ const Protest = () => {
         >
           <b>{listen}</b>
           <span>
-            <em>Costs {money(cost)}</em> Unrest goes down a lot
+            <em>Costs {money(cost)}</em> Ends the unrest about: {about.toLowerCase()}
           </span>
         </button>
         <button className="option bad" onClick={() => act((game) => world.settle(game, false))}>
           <b>{crush}</b>
           <span>
-            <em>Pays visits</em> Unrest goes down a little
+            <em>Pays visits</em> Causes more unrest
           </span>
         </button>
       </div>
@@ -294,20 +301,28 @@ const Broken = ({ small }: { small: boolean }) => {
 
 /** One thing at a time, the most pressing first. The rest wait their turn. */
 const Wanted = () => {
-  const what = useGame(({ state: { world: now, sponsors: phone, blog } }) =>
-    now.protest
-      ? 'protest'
-      : now.speech
-        ? 'speech'
-        : phone.call
-          ? 'call'
-          : blog.choosing
-            ? 'blog'
-            : ''
+  const what = useGame(({ state: { world: now, sponsors: phone, blog, rivals } }) =>
+    rivals.auction && rivals.auction.stage !== 'ready'
+      ? 'auction'
+      : now.protest
+        ? 'protest'
+        : now.speech
+          ? 'speech'
+          : phone.call
+            ? 'call'
+            : blog.choosing
+              ? 'blog'
+              : rivals.auction
+                ? 'auction'
+                : rivals.deciding !== null
+                  ? 'deciding'
+                  : ''
   )
   if (what === 'protest') return <Protest />
   if (what === 'speech') return <Speech />
   if (what === 'call') return <PhoneCall />
+  if (what === 'auction') return <Bidding />
+  if (what === 'deciding') return <Deciding />
   return what ? <Headlines /> : null
 }
 

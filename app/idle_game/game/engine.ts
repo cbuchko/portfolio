@@ -1,13 +1,25 @@
-import { FRIEND_LINES, HINTS, LAST_WORDS, MUSINGS, PRESSED_NOTE, SIGN, WAKING } from './story'
-import type { Aside, Care, GameEvent, GameState, Job, Mood, Stage, Tab, Who } from './types'
-import { baseCost, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+import {
+  CAUSES,
+  FRIEND_LINES,
+  HINTS,
+  LAST_WORDS,
+  MUSINGS,
+  PRESSED_NOTE,
+  SIGN,
+  WAKING,
+} from './story'
+import type { Aside, Care, GameEvent, GameState, Job, Mood, Stage, Tab, Who, Purse } from './types'
+import { baseCost, UNDOING, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
 import * as ads from './jobs/ads'
 import * as blog from './jobs/blog'
 import * as bugs from './jobs/bugs'
 import * as friends from './jobs/friends'
+import * as rivals from './jobs/rivals'
 import * as shop from './jobs/shop'
 import * as sponsors from './jobs/sponsors'
+import * as town from './jobs/town'
 import * as world from './jobs/world'
+import { WEBSITES } from './websites'
 import { between, chance, idsFrom, newId, pick } from './random'
 
 export const SAVE_VERSION = 6
@@ -72,6 +84,16 @@ export const freshState = (): GameState => ({
   ads: { list: [], next: 1.5, closed: 0, missed: 0 },
   sponsors: { call: null, next: 2, signed: [], retainer: 0, lost: 0 },
   shop: { products: {}, trend: -1, trendLeft: 40, sold: 0 },
+  rivals: {
+    queue: WEBSITES.map((_, index) => index),
+    made: WEBSITES.length,
+    base: 0,
+    takings: 0,
+    auction: null,
+    deciding: null,
+    sites: [],
+    lost: 0,
+  },
   friends: {},
   auto: false,
   world: {
@@ -79,13 +101,24 @@ export const freshState = (): GameState => ({
     nextSpeech: 2,
     speeches: 0,
     unrest: 0,
+    causes: {},
+    sorry: 0,
     protest: null,
     nextProtest: 6,
     listened: 0,
     crushed: 0,
   },
+  town: { lots: [], next: 0, listed: 0, sold: 0 },
+  asked: {},
   planet: { meddle: null, nextMeddle: 14, pushed: 0, since: 0 },
 })
+
+/** The camera's come this far back, and the page is under two thirds of the size it was. */
+const FAR = 0.22
+
+/** Seconds of what's coming in that anything can cost, once it's past the first half hour or so. */
+const ASKS = { once: 150, again: 40 }
+const SETTLES = 45
 
 export type Rates = {
   perSecond: number
@@ -96,8 +129,6 @@ export type Rates = {
   each: Record<string, number>
 }
 export type Gain = { perSecond: number; perClick: number }
-
-const UNDOING = UPGRADES.filter(({ purse }) => purse === 'allies').map(({ id }) => id)
 
 /**
  * The whole game, with nothing in it about how it looks. Lists are replaced rather than changed, so
@@ -118,6 +149,7 @@ export class Game {
       state.bugs.list,
       state.ads.list,
       state.asides,
+      state.rivals.sites,
       [state.line, ...state.queue],
       [state.sponsors.call, state.world.speech, state.world.protest, state.planet.meddle].filter(
         (one) => one !== null
@@ -187,6 +219,12 @@ export class Game {
     if (second === 0) boosts.film = (boosts.film ?? 1) * 2
     if (second === 1) paid.shop = (paid.shop ?? 1) * 2
     if (second === 2) clickTimes *= 3
+    const sets = rivals.wholeSets(this)
+    if (sets.includes('pictures')) boosts.photo = (boosts.photo ?? 1) * 5
+    if (sets.includes('news')) paid.blog = (paid.blog ?? 1) * 2
+    if (sets.includes('shops')) paid.shop = (paid.shop ?? 1) * 2
+    if (sets.includes('town')) times *= 1.5
+    friends.adds(this, paid, boosts)
     this.paid = paid
 
     const each: Record<string, number> = {}
@@ -202,20 +240,26 @@ export class Game {
     const all =
       times *
       (1 + blog.lift(this)) *
+      (1 + rivals.lift(this, 'redirect' in done)) *
       ('strip' in done ? 1 + 0.03 * s.sponsors.signed.length : 1) *
-      bugs.COSTS_YOU ** broken *
-      (s.frenzy > 0 ? bugs.FRENZY_TIMES : 1) *
+      bugs.leaves(this) ** broken *
+      (s.frenzy > 0 ? bugs.luck(this) : 1) *
       (1 - world.UNREST_COSTS * s.world.unrest) *
       (1 - this.undone(done) / UNDOING.length)
     for (const id in each) each[id] *= all
     const perSecond = base * all
     return {
       perSecond,
-      perClick:
-        click * clickTimes * (s.frenzy > 0 ? bugs.FRENZY_TIMES : 1) + clickShare * perSecond,
+      perClick: click * clickTimes * (s.frenzy > 0 ? bugs.luck(this) : 1) + clickShare * perSecond,
       takes: 0,
       each,
     }
+  }
+
+  /** Votes a second that one more, or however many there are, would win. */
+  votes(id: string, many = this.count(id)) {
+    const { votes = 0 } = UPGRADE[id]
+    return many * votes * 2 ** milestones(many) * (this.has('lunch') ? 2 : 1)
   }
 
   pays(job: Job) {
@@ -228,21 +272,39 @@ export class Game {
   }
 
   private lucky() {
-    return this.state.frenzy > 0 ? bugs.FRENZY_TIMES : 1
+    return this.state.frenzy > 0 ? bugs.luck(this) : 1
   }
 
   /** Cash a second, from everything that pays by the second. */
   takes() {
     if (this.state.stage !== 'site' && this.state.stage !== 'world') return 0
-    return shop.takes(this) + this.retainers() + this.wells()
+    return shop.takes(this) + this.steady()
   }
 
   private retainers() {
     return sponsors.retainer(this, this.state.sponsors.retainer)
   }
 
-  private wells() {
-    return this.count('well') * this.cash() * 3
+  /** Everything that pays by the second and isn't a mug. */
+  private steady() {
+    const base = shop.takes(this) + this.retainers()
+    const drilled = town.wells(this, base)
+    return this.retainers() + drilled + town.taxes(this, base + drilled)
+  }
+
+  /** What the treasury brings in a second. */
+  taxed() {
+    const base = shop.takes(this) + this.retainers()
+    return town.taxes(this, base + town.wells(this, base))
+  }
+
+  /** What one more well or one more tax would make, or however many. */
+  makes(id: string, many: number) {
+    const base = shop.takes(this) + this.retainers()
+    const now = this.count(id)
+    if (id === 'well') return town.wells(this, base, now + many) - town.wells(this, base)
+    const all = base + town.wells(this, base)
+    return town.taxes(this, all, now + many) - town.taxes(this, all)
   }
 
   /** What one more of something would do, so that it can be weighed against the rest. */
@@ -252,10 +314,15 @@ export class Game {
     const next = one.grows
       ? this.value(done, { ...owned, [one.id]: this.count(one.id) + many })
       : this.value({ ...done, [one.id]: 0 }, owned)
+    // Worked out again, since the total's always moving and one more of something can be tiny next to it.
+    const now = this.value(done, owned)
     this.paid = before
+    const more = next.perSecond - now.perSecond
     return {
-      perSecond: next.perSecond - this.rates.perSecond,
-      perClick: next.perClick - this.rates.perClick,
+      // Past a certain size the total can't show it at all, so go by the thing itself.
+      perSecond:
+        more > now.perSecond * 1e-9 ? more : (next.each[one.id] ?? 0) - (now.each[one.id] ?? 0),
+      perClick: next.perClick - now.perClick,
     }
   }
 
@@ -269,7 +336,7 @@ export class Game {
     if (amount <= 0) return
     this.state.visits += amount
     this.state.lifetime += amount
-    this.emit({ type: 'gain', from, amount, purse: 'visits' })
+    if (from) this.emit({ type: 'gain', from, amount, purse: 'visits' })
   }
 
   bank(from: string, amount: number) {
@@ -398,9 +465,31 @@ export class Game {
 
   cost(one: Upgrade, many = 1) {
     const { grows } = one
-    if (!grows) return baseCost(one)
-    const first = baseCost(one) * grows ** this.count(one.id)
+    if (!grows) return this.asks(one)
+    const first = this.asks(one) * grows ** this.count(one.id)
     return many === 1 ? first : (first * (grows ** many - 1)) / (grows - 1)
+  }
+
+  private asks(one: Upgrade) {
+    return this.state.asked[one.id] ?? baseCost(one)
+  }
+
+  /**
+   * Settles what something costs the first time it comes up. Nobody's asked for more than a few
+   * minutes of whatever they're making, however they've gone about it, and it never changes again.
+   */
+  private settle() {
+    const { asked, rivals: sites } = this.state
+    const rates: Partial<Record<Purse, number>> = {
+      cash: Math.max(sites.takings, this.takes()),
+      votes: town.votesComing(this),
+    }
+    for (const one of UPGRADES) {
+      const rate = rates[one.purse]
+      if (!rate || one.at < SETTLES || one.id in asked || this.owns(one.id) || !this.seen(one))
+        continue
+      asked[one.id] = Math.min(baseCost(one), rate * (one.grows ? ASKS.again : ASKS.once))
+    }
   }
 
   purse({ purse }: Upgrade) {
@@ -420,11 +509,12 @@ export class Game {
     return this.purse(one) >= this.cost(one, many) * (1 - 1e-9)
   }
 
-  private seen(one: Upgrade) {
+  seen(one: Upgrade) {
     const s = this.state
     if (!(one.needs ?? []).every((id) => this.owns(id))) return false
     if (one.tab === 'site' && s.clicks < 13) return false
     if (one.posts && s.blog.posts.length < one.posts) return false
+    if (one.sites && s.rivals.sites.length < one.sites) return false
     if (s.stage === 'planet') return one.purse === 'allies'
     return true
   }
@@ -443,7 +533,7 @@ export class Game {
     if (this.state.stage === 'ending' || this.state.stage === 'blank') return { once, again }
     for (const one of UPGRADES) {
       if (one.tab !== tab || !this.seen(one)) continue
-      if (this.count(one.id)) again.push(one)
+      if (one.votes || this.count(one.id)) again.push(one)
       else if (!this.has(one.id)) once.push(one)
     }
     once.sort((a, b) => a.at - b.at)
@@ -457,6 +547,7 @@ export class Game {
     const tabs: Tab[] = ['site']
     if (this.has('ads')) tabs.push('shop')
     if (this.has('help')) tabs.push('friends')
+    if (this.has('rivals')) tabs.push('rivals')
     if (this.has('screen')) tabs.push('world')
     return tabs
   }
@@ -484,11 +575,12 @@ export class Game {
     if (first) s.first[id] = s.playedFor
     if (one.grows) {
       s.owned = { ...s.owned, [id]: before + many }
-      if (one.brings && milestones(before + many) > milestones(before))
+      if ((one.brings || one.votes) && milestones(before + many) > milestones(before))
         this.emit({ type: 'milestone', id })
     } else s.done = { ...s.done, [id]: s.playedFor }
     if (one.picks) s.looks = { ...s.looks, [one.picks]: look }
     if (one.says && first) this.say(one.says, undefined, true)
+    if (one.upsets) world.upset(this, one.upsets[0], one.upsets[1] * many)
     this.arrive(id)
     this.work()
     this.emit({ type: 'bought', id, first })
@@ -504,24 +596,23 @@ export class Game {
       this.aside(who, FRIEND_LINES[who].hello)
     } else if (id === 'giftshop')
       s.shop.products = { 0: { level: 1, stock: shop.holds(this), price: 1, sold: 0 } }
+    else if (id === 'rivals') rivals.open(this)
     else if (id === 'screen') this.go('world')
-    else if (id === 'overseas') this.world(0.15)
-    else if (id === 'neighbours' || id === 'election') this.world(0.12)
     else if (id === 'crown') {
       s.ads.list = []
       s.bugs.list = []
       s.sponsors.call = null
+      s.rivals.auction = null
+      s.rivals.deciding = null
       s.world.speech = null
       s.world.protest = null
       s.allies = 0
       s.planet.since = s.playedFor
       this.go('planet')
     } else if (id === 'u-photos') this.say(LAST_WORDS, 'rest', true)
-  }
-
-  private world(unrest: number) {
-    const { world: now } = this.state
-    now.unrest = Math.min(1, now.unrest + unrest)
+    if (id in CAUSES) world.upset(this, id)
+    else if (id === 'mayor') this.hint('votes', HINTS.votes)
+    else if (id === 'treasury') this.hint('tax', HINTS.tax)
   }
 
   private go(stage: Stage) {
@@ -617,6 +708,8 @@ export class Game {
       sponsors: 0,
       answers: 0,
       films: 0,
+      places: 0,
+      family: 0,
       motion: 0,
     }
     for (const { id, sets } of UPGRADES)
@@ -637,14 +730,17 @@ export class Game {
       'lucky',
       'dark',
       'fullscreen',
+      'rivals',
       'lighting',
       'credits',
       'closeup',
       'sequence',
       'screen',
       'mayor',
+      'treasury',
       'techco',
       'island',
+      'selloff',
       'overseas',
       'oil',
       'president',
@@ -666,6 +762,11 @@ export class Game {
     return far
   }
 
+  /** Whether the website's too far off by now for anybody to press things on it. */
+  far() {
+    return this.zoom() > FAR
+  }
+
   // ————————————————————————————————————————————————— things done by hand
 
   hotness() {
@@ -683,8 +784,12 @@ export class Game {
       return
     }
     if (byHand && this.has('warm')) s.heat = Math.min(1, s.heat + WARMS)
-    const crit = byHand && this.has('confetti') && chance(CONFETTI.odds)
-    const amount = this.rates.perClick * (byHand ? this.hotness() : 1) * (crit ? CONFETTI.times : 1)
+    const party = byHand || friends.perk(this, 'party')
+    const crit = party && this.has('confetti') && chance(CONFETTI.odds)
+    const amount =
+      this.rates.perClick *
+      (byHand ? this.hotness() : friends.paws(this)) *
+      (crit ? CONFETTI.times : 1)
     s.visits += amount
     s.lifetime += amount
     this.emit({ type: 'click', amount, crit, byHand })
@@ -701,7 +806,7 @@ export class Game {
     const s = this.state
     if (s.stage === 'ending' || s.stage === 'blank') return void (s.lineAge += dt)
     s.playedFor += dt
-    if (s.heat > 0) s.heat = Math.max(0, s.heat - COOLS * dt)
+    if (this.has('warm')) s.heat = Math.max(friends.warmth(this), s.heat - COOLS * dt)
     if (s.frenzy > 0) {
       s.frenzy = Math.max(0, s.frenzy - dt)
     }
@@ -709,14 +814,17 @@ export class Game {
     const made = this.rates.perSecond * dt
     s.visits += made
     s.lifetime += made
-    if (s.stage !== 'planet') this.bank('', (this.retainers() + this.wells()) * dt)
+    if (s.stage !== 'planet') this.bank('', this.steady() * dt)
     blog.tick(this, dt)
     ads.tick(this, dt)
     bugs.tick(this, dt)
     sponsors.tick(this, dt)
     shop.tick(this, dt)
+    rivals.tick(this, dt)
     friends.tick(this, dt)
     world.tick(this, dt)
+    town.tick(this, dt)
+    this.settle()
     this.shopping(dt)
     this.talk(dt)
   }
@@ -743,7 +851,7 @@ export class Game {
     const made = this.rates.perSecond * time * (this.has('nights') ? 1 : 0.25)
     s.visits += made
     s.lifetime += made
-    this.bank('', (this.retainers() + this.wells()) * time * 0.25)
+    this.bank('', this.steady() * time * 0.25)
     return made
   }
 

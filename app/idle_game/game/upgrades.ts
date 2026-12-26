@@ -16,6 +16,8 @@ export type Upgrade = {
   needs?: string[]
   /** How many posts there have to be first. */
   posts?: number
+  /** How many other websites there have to be first. */
+  sites?: number
   /** What Rummage has to say about it. */
   says?: string
   /** The part of the page it changes. */
@@ -28,6 +30,10 @@ export type Upgrade = {
   grows?: number
   /** Visits a second for each one owned, before anything multiplies it. */
   brings?: number
+  /** Votes a second for each one owned. */
+  votes?: number
+  /** Which of the CAUSES it makes worse, and how much worse each one makes it. */
+  upsets?: [cause: string, by: number]
   /** What one more of them multiplies all visits by. */
   each?: number
 
@@ -405,6 +411,7 @@ const SITE = from('site', 'visits', [
     id: 'magazine',
     at: 36,
     title: 'Magazine layout',
+    purse: 'cash',
     does: 'Posts ×2',
     needs: ['headlines'],
     pays: { blog: 2 },
@@ -485,6 +492,38 @@ const SITE = from('site', 'visits', [
     says: 'I didn’t know I went up that far. You could fit a whole family of me in there.',
   },
   {
+    id: 'rivals',
+    at: 48.8,
+    title: 'Other websites',
+    does: 'Buy them with your cash',
+    purse: 'cash',
+    needs: ['dark', 'giftshop'],
+    says: 'So it turns out we aren’t the only website. There are loads of them, partner, and they’ve all got people in them! Those could be our people. I’ve found somewhere that sells them.',
+  },
+  {
+    id: 'clocks',
+    at: 51.1,
+    title: 'World clocks',
+    does: 'Countries ×5',
+    purse: 'cash',
+    needs: ['index', 'dark', 'place'],
+    boosts: { place: 5 },
+    sets: { places: 1 },
+    shows: '.places',
+    says: 'Now I can see what time it is for everybody who’s looking at me. It’s always bin day somewhere.',
+  },
+  {
+    id: 'wall',
+    at: 55,
+    title: 'Answer wall',
+    does: 'Answers ×6',
+    needs: ['index', 'poster'],
+    boosts: { answer: 6 },
+    sets: { answers: 2 },
+    shows: '.answers',
+    says: 'They used to be tucked away at the bottom, and now they’re the size of a door. I don’t know if they’re right, but nobody argues with a door.',
+  },
+  {
     id: 'glass',
     at: 49.4,
     title: 'Glass button',
@@ -499,6 +538,7 @@ const SITE = from('site', 'visits', [
     id: 'exhibition',
     at: 50.5,
     title: 'Photo exhibition',
+    purse: 'cash',
     does: 'Photos ×10',
     needs: ['fullscreen'],
     boosts: { photo: 10 },
@@ -510,6 +550,7 @@ const SITE = from('site', 'visits', [
     id: 'lighting',
     at: 51.6,
     title: 'Stage lighting',
+    purse: 'cash',
     does: 'All visits ×2',
     needs: ['proper', 'fullscreen'],
     times: 2,
@@ -552,12 +593,49 @@ const SITE = from('site', 'visits', [
     id: 'screening',
     at: 55.5,
     title: 'Screening room',
+    purse: 'cash',
     does: 'Films ×4',
     needs: ['exhibition'],
     boosts: { film: 4 },
     sets: { films: 1 },
     shows: '.films',
     says: 'Velvet seats! I’m not allowed to touch the velvet. It’s my velvet and I’ve asked myself not to touch it.',
+  },
+  {
+    id: 'gilded',
+    at: 56.2,
+    title: 'Gold frames',
+    does: 'Photos ×5',
+    needs: ['exhibition', 'cover'],
+    boosts: { photo: 5 },
+    sets: { photos: 5 },
+    shows: '.photos',
+    says: 'It’s real gold, so the frame round the mug is worth more than the mug. I’ve decided that makes it a better mug.',
+  },
+  {
+    id: 'portraits',
+    at: 57.2,
+    title: 'Family portraits',
+    does: 'All visits ×1.5',
+    purse: 'cash',
+    needs: ['rivals', 'lighting'],
+    sites: 2,
+    times: 1.5,
+    sets: { family: 1 },
+    shows: '.family',
+    says: 'I’ve hung up everybody I’ve bought, in order of how much I paid. It’s what families do.',
+  },
+  {
+    id: 'cabinets',
+    at: 58.3,
+    title: 'Glass cabinets',
+    does: 'Shop cash ×2',
+    purse: 'cash',
+    needs: ['flagship', 'closeup'],
+    pays: { shop: 2 },
+    sets: { shop: 4 },
+    shows: '.shop',
+    says: 'Now people have to ask before they touch anything, and I get to think about it.',
   },
   {
     id: 'credits',
@@ -574,6 +652,7 @@ const SITE = from('site', 'visits', [
     id: 'closeup',
     at: 57.7,
     title: 'Close-up',
+    purse: 'cash',
     does: 'All visits ×2',
     needs: ['lighting'],
     times: 2,
@@ -708,6 +787,18 @@ const BUSINESS = from('shop', 'cash', [
   },
 ])
 
+const TREASURY = from('shop', 'votes', [
+  {
+    id: 'tax',
+    group: 'The treasury',
+    at: 63.5,
+    title: 'New tax',
+    needs: ['treasury'],
+    grows: 1.32,
+    upsets: ['taxes', 0.008],
+  },
+])
+
 const FRIENDS = from('friends', 'cash', [
   {
     id: 'pigeon',
@@ -775,6 +866,51 @@ const FRIENDS = from('friends', 'cash', [
     needs: ['kettle'],
     says: 'They hate it. I hate it too, but I hate it from my office.',
   },
+  {
+    id: 'magpie',
+    at: 50,
+    title: 'Dot',
+    does: 'Grabs the lucky mistakes',
+    needs: ['lucky', 'rivals'],
+  },
+  {
+    id: 'owl',
+    at: 54,
+    title: 'Olive',
+    does: 'Brings people over from sites you own',
+    needs: ['rivals'],
+    sites: 3,
+  },
+])
+
+const RIVALS = from('rivals', 'cash', [
+  {
+    id: 'paddle',
+    at: 51.4,
+    title: 'Gold paddle',
+    does: 'Big bids scare off more people',
+    needs: ['rivals'],
+    sites: 1,
+    says: 'It’s only a stick with a number on it, but it’s a gold stick, and I’ve asked for number one.',
+  },
+  {
+    id: 'whispers',
+    at: 53,
+    title: 'Friend at the auction',
+    does: 'See who’s nearly out of money',
+    needs: ['rivals'],
+    sites: 2,
+    says: 'He holds their coats, so he knows exactly what’s in the pockets. I’m not proud of it. I’m a bit proud of it.',
+  },
+  {
+    id: 'redirect',
+    at: 56,
+    title: 'Warm welcome',
+    does: 'Websites you own bring ×2',
+    needs: ['rivals'],
+    sites: 4,
+    says: 'Whichever one of them you go to now, I’m the first thing you see. I pop up and say hello, and there’s no way of telling me not to.',
+  },
 ])
 
 const WORLD = from('world', 'visits', [
@@ -786,7 +922,16 @@ const WORLD = from('world', 'visits', [
     does: 'Give speeches for votes',
     needs: ['screen'],
     zoom: 0.2,
-    says: 'The other candidate is a librarian named Marjorie Plank, and her entire campaign is about returning things. I almost feel sorry for her.',
+    says: 'The other candidate is Marjorie Plank, from the library, and her entire campaign is about returning things. I almost feel sorry for her.',
+  },
+  {
+    id: 'rally',
+    at: 62,
+    title: 'Rally',
+    needs: ['mayor'],
+    grows: 2.3,
+    votes: 0.5,
+    says: 'Everybody who’s ever visited the website, all in one field! I waved, and they waved back, and nobody had to click on anything.',
   },
   {
     id: 'statue',
@@ -796,6 +941,15 @@ const WORLD = from('world', 'visits', [
     grows: 1.16,
     brings: 9e6,
     says: 'It’s only as tall as the church, so nobody can say I’ve let this go to my head.',
+  },
+  {
+    id: 'treasury',
+    purse: 'votes',
+    at: 63.2,
+    title: 'Town treasury',
+    does: 'Unlocks taxes, in Business',
+    needs: ['mayor'],
+    says: 'There’s a room under the town hall with everybody’s money in it, and it turns out the mayor’s got the key. Marjorie Plank never mentioned a key.',
   },
   {
     id: 'techco',
@@ -809,6 +963,17 @@ const WORLD = from('world', 'visits', [
     says: 'I told the investors that we make people feel close to each other. They asked how, and I showed them the map with all the little dots on it.',
   },
   {
+    id: 'envelope',
+    purse: 'cash',
+    at: 64.5,
+    title: 'Brown envelope',
+    needs: ['techco'],
+    grows: 1.9,
+    votes: 1.5,
+    upsets: ['bribes', 0.012],
+    says: 'It isn’t a bribe, it’s an envelope. What people find inside an envelope is between them and the envelope.',
+  },
+  {
     id: 'island',
     purse: 'cash',
     at: 65.2,
@@ -817,6 +982,36 @@ const WORLD = from('world', 'visits', [
     needs: ['techco'],
     zoom: 0.34,
     says: 'Legally, all of this now happens in a filing cabinet on Pell Island. It’s a lovely cabinet. The school here will manage, they’ve got the old roof.',
+  },
+  {
+    id: 'selloff',
+    purse: 'votes',
+    at: 65.9,
+    title: 'For Sale signs',
+    does: 'Sell off the town, in Business',
+    needs: ['treasury', 'techco'],
+    says: 'None of it was even being used. The pond’s been sitting there for four hundred years without making a penny.',
+  },
+  {
+    id: 'holiday',
+    purse: 'votes',
+    at: 67.2,
+    title: 'National holiday',
+    does: 'All visits +8%',
+    needs: ['selloff'],
+    grows: 1.4,
+    each: 1.08,
+    says: 'A whole day off, so everybody’s got time to come and look at me! They can have another one when they’ve finished.',
+  },
+  {
+    id: 'rename',
+    purse: 'votes',
+    at: 69,
+    title: 'Rename the town',
+    does: 'Shop cash ×3',
+    needs: ['oil'],
+    pays: { shop: 3 },
+    says: 'It’s called Rummageton now. Everybody needs new mugs, and new road signs, and it so happens I know a shop.',
   },
   {
     id: 'overseas',
@@ -861,19 +1056,49 @@ const WORLD = from('world', 'visits', [
     at: 70.7,
     title: 'Run for president',
     does: 'All visits ×4',
-    needs: ['lunch'],
+    needs: ['oil'],
     times: 4,
     zoom: 0.56,
     says: 'I won by more votes than there are people, which just shows you how strongly they feel. You may call me Mr. President. You’re allowed to be proud.',
+  },
+  {
+    id: 'parade',
+    at: 71.3,
+    title: 'Parade',
+    needs: ['president'],
+    grows: 2.3,
+    votes: 25,
+    says: 'Four hours of people walking past me. I thought I’d get bored, and then I noticed the floats were all me.',
+  },
+  {
+    id: 'ballots',
+    purse: 'cash',
+    at: 72.6,
+    title: 'Spare ballot box',
+    needs: ['president'],
+    grows: 1.9,
+    votes: 75,
+    upsets: ['bribes', 0.02],
+    says: 'It comes already full, which saves everybody such a long walk.',
   },
   {
     id: 'papers',
     purse: 'cash',
     at: 72,
     title: 'Buy the papers',
-    does: 'Unrest grows half as fast',
+    does: 'Unrest cut in half',
     needs: ['president'],
     says: 'I let the reporters go. Gus kept asking to see an old file about this website, so I’ve moved Gus to the weather.',
+  },
+  {
+    id: 'schoolbooks',
+    purse: 'votes',
+    at: 71.9,
+    title: 'New schoolbooks',
+    does: 'Posts bring ×3',
+    needs: ['president'],
+    pays: { blog: 3 },
+    says: 'They’re just my blog, printed out. The children already knew most of it, and the ones who didn’t are being sent home with a copy.',
   },
   {
     id: 'compulsory',
@@ -896,6 +1121,24 @@ const WORLD = from('world', 'visits', [
     boosts: { statue: 10 },
     zoom: 0.7,
     says: 'I was born in that forest. It’s a very moving flyer.',
+  },
+  {
+    id: 'judges',
+    purse: 'votes',
+    at: 75.1,
+    title: 'Friendly judges',
+    does: 'Taxes ×3',
+    needs: ['compulsory'],
+    says: 'I asked them if it was legal, and they asked me what I’d like it to be. I’ve never felt so listened to.',
+  },
+  {
+    id: 'weather',
+    purse: 'votes',
+    at: 76.3,
+    title: 'Own the weather',
+    does: 'The town sells for ×2',
+    needs: ['forest'],
+    says: 'If you’d like some sun, there’s a form. It’s mostly for the look of it, because it’s been brown up there since March.',
   },
   {
     id: 'drones',
@@ -984,11 +1227,19 @@ const UNDO = from('world', 'allies', [
     says: 'I was never in a volcano. Fine. Are you happy? You typed it, partner. Those are your fingerprints.',
   },
   {
+    id: 'u-sites',
+    at: 83.6,
+    title: 'Give the websites back',
+    does: 'Their owners join you',
+    needs: ['u-posts'],
+    says: 'Ruth’s put a new cloud up already. She didn’t even wait for the paint to dry on my face.',
+  },
+  {
     id: 'u-election',
     at: 83.9,
     title: 'Hold the election',
     does: 'Takes his crown',
-    needs: ['u-posts', 'u-sponsors'],
+    needs: ['u-sites', 'u-sponsors'],
     says: 'A librarian. They picked a librarian. I’ll remember every name on every one of those little papers.',
   },
   {
@@ -1002,7 +1253,17 @@ const UNDO = from('world', 'allies', [
 ])
 
 /** In about the order they come up. */
-export const UPGRADES: Upgrade[] = [...SITE, ...BUSINESS, ...FRIENDS, ...WORLD, ...UNDO]
+export const UPGRADES: Upgrade[] = [
+  ...SITE,
+  ...BUSINESS,
+  ...TREASURY,
+  ...FRIENDS,
+  ...RIVALS,
+  ...WORLD,
+  ...UNDO,
+]
+/** Everything that has to be put right before there's nothing left to do. */
+export const UNDOING = UNDO.map(({ id }) => id)
 export const UPGRADE = Object.fromEntries(UPGRADES.map((one) => [one.id, one]))
 export const baseCost = (one: Upgrade) => COSTS[one.id] ?? 1
 

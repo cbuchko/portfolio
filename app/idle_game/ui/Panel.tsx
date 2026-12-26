@@ -7,13 +7,16 @@ import * as bugs from '../game/jobs/bugs'
 import * as friends from '../game/jobs/friends'
 import * as shopping from '../game/jobs/shop'
 import * as sponsors from '../game/jobs/sponsors'
-import { joining } from '../game/jobs/world'
-import { FRIEND_NAMES } from '../game/story'
-import type { Price as At, Purse, Tab, Who } from '../game/types'
+import * as town from '../game/jobs/town'
+import * as world from '../game/jobs/world'
+import { PERK_AT, PERKS, perksFor, SOLO, TOP } from '../game/perks'
+import { CAUSES, FRIEND_NAMES } from '../game/story'
+import type { Lot, Price as At, Purse, Tab, Who } from '../game/types'
 import { LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
 import { Icon } from './icons'
 import { Friendly, Goods } from './parts'
+import { RivalsTab } from './Rivals'
 import { useGame, useGameEvent, useRunner } from './runner'
 
 /**
@@ -39,10 +42,14 @@ const Figures = () => {
   const click = useGame((game) =>
     short(planet ? game.allyClick() : game.rates.perClick * game.hotness())
   )
-  const joins = useGame((game) => short(joining(game) * game.allyClick()))
+  const joins = useGame((game) => short(world.joining(game) * game.allyClick()))
   const rich = useGame((game) => (game.has('ads') && !planet ? money(game.state.money) : ''))
   const takes = useGame((game) => (game.has('giftshop') ? money(game.takes()) : ''))
   const votes = useGame((game) => (game.has('mayor') && !planet ? short(game.state.votes) : ''))
+  const wins = useGame((game) => {
+    const some = game.has('mayor') ? world.winning(game) : 0
+    return some ? short(some) : ''
+  })
   if (planet)
     return (
       <dl className="figures">
@@ -82,7 +89,7 @@ const Figures = () => {
       )}
       {votes && (
         <div className="figure purse-votes">
-          <dt>votes</dt>
+          <dt>votes{wins && <span> +{wins}/s</span>}</dt>
           <dd>{votes}</dd>
         </div>
       )}
@@ -95,8 +102,12 @@ const Going = () => {
   const warm = useGame((game) => game.has('warm') && game.state.stage !== 'planet')
   const heat = useGame(({ state }) => Math.round(state.heat * 40) / 40)
   const times = useGame((game) => game.hotness().toFixed(1))
+  const luck = useGame((game) => bugs.luck(game))
+  const leaves = useGame((game) => bugs.leaves(game))
   const frenzy = useGame(({ state }) => Math.ceil(state.frenzy))
   const broken = useGame(({ state }) => state.bugs.list.filter(({ lucky }) => !lucky).length)
+  const unrest = useGame(({ state }) => Math.round(state.world.unrest * world.UNREST_COSTS * 100))
+  const here = useGame(({ state }) => state.stage === 'world')
   if (!warm) return null
   return (
     <div className="going">
@@ -107,12 +118,14 @@ const Going = () => {
       </p>
       {frenzy > 0 ? (
         <p className="flag flag-good">
-          Lucky! Visits ×{bugs.FRENZY_TIMES} for {frenzy}s
+          Lucky! Visits ×{luck} for {frenzy}s
         </p>
       ) : broken > 0 ? (
         <p className="flag flag-bad">
-          {broken} broken, visits −{Math.round((1 - bugs.COSTS_YOU ** broken) * 100)}%
+          {broken} broken, visits −{Math.round((1 - leaves ** broken) * 100)}%
         </p>
+      ) : here && unrest > 0 ? (
+        <p className="flag flag-bad">Unrest, visits −{unrest}%</p>
       ) : null}
     </div>
   )
@@ -166,10 +179,20 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
   const can = useGame((game) => game.canAfford(one, many))
   const owned = useGame((game) => game.count(id))
   const price = useCost(id, many)
+  // There's always another one, so they go by what they're called this time.
+  const title = useGame((game) =>
+    id === 'tax'
+      ? `Tax ${town.nextTax(game)}`
+      : id === 'holiday'
+        ? town.nextHoliday(game).replace(/^./, (one) => one.toUpperCase())
+        : one.title
+  )
   const { fresh, notice } = useNew(id)
   // The ones that bring people in say how many, and it's always the number you'd really get.
   const gain = useGame((game) => {
-    if (id === 'well') return `+${money(game.cash() * 3 * many)} per second`
+    if (id === 'well' || id === 'tax') return `+${money(game.makes(id, many))} per second`
+    if (one.votes)
+      return `+${short(game.votes(id, game.count(id) + many) - game.votes(id))} votes per second`
     return one.brings ? `+${short(game.gain(one, many).perSecond)} per second` : ''
   })
   return (
@@ -179,18 +202,23 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
         data-can={can || undefined}
         data-again={one.grows ? '' : undefined}
         aria-disabled={!can}
-        title={owned && one.brings ? `Doubles when you have ${nextMilestone(owned)}` : undefined}
+        title={
+          owned && (one.brings || one.votes)
+            ? `Doubles when you have ${nextMilestone(owned)}`
+            : undefined
+        }
         onPointerEnter={notice}
         onClick={() => act((game) => game.buy(id, many))}
       >
         {one.grows && <Icon id={id} />}
         <span className="what">
           <b>
-            {one.title}
+            {title}
             {many > 1 && <em> ×{many}</em>}
             {fresh && !owned && <i className="new">New</i>}
           </b>
           <span>{gain || one.does}</span>
+          {(id in CAUSES || one.upsets) && <small className="upsets">Causes unrest</small>}
         </span>
         {owned > 0 && <span className="owned">{owned}</span>}
         <Price {...price} />
@@ -377,7 +405,7 @@ const ProductRow = ({ index }: { index: number }) => {
             title={`Grade ${product.level}. The next sells for 30% more`}
             onClick={() => act((game) => shopping.buyLevel(game, index))}
           >
-            Improve {money(better)}
+            Price +30% {money(better)}
           </button>
         </div>
       </div>
@@ -415,18 +443,62 @@ const NewProduct = () => {
 /** What each part of the business is making, next to its name. */
 const Makes = ({ group }: { group: string }) => {
   const makes = useGame((game) =>
-    group === 'The shop'
-      ? `${money(shopping.takes(game))} per second`
-      : group === 'The phone'
-        ? `${money(sponsors.retainer(game, game.state.sponsors.retainer))} per second`
-        : group === 'Advertising'
-          ? `${money(ads.pays(game))} per pop-up`
-          : ''
+    group === 'The treasury'
+      ? `${money(game.taxed())} per second`
+      : group === 'The shop'
+        ? `${money(shopping.takes(game))} per second`
+        : group === 'The phone'
+          ? `${money(sponsors.retainer(game, game.state.sponsors.retainer))} per second`
+          : group === 'Advertising'
+            ? `${money(ads.pays(game))} per pop-up`
+            : ''
   )
   return <span className="makes">{makes}</span>
 }
 
-const GROUPS = ['The shop', 'The phone', 'Advertising', 'The workshop']
+const LotRow = ({ lot }: { lot: Lot }) => {
+  const { act } = useRunner()
+  const can = useGame(({ state }) => state.votes >= lot.votes)
+  return (
+    <li>
+      <button
+        className="buy lot"
+        data-can={can || undefined}
+        aria-disabled={!can}
+        onClick={() => act((game) => town.sell(game, lot.id))}
+      >
+        <span className="what">
+          <b>{town.nameOf(lot)}</b>
+          <span className="lot-pays">+{money(lot.cash)}</span>
+          {town.unsettles(lot) && <small className="upsets">Causes unrest</small>}
+        </span>
+        <Price purse="votes" cost={lot.votes} part={can ? 1 : 0} />
+      </button>
+    </li>
+  )
+}
+
+/** What he's selling that was never his. */
+const Lots = () => {
+  const lots = useGame(({ state }) => state.town.lots)
+  const open = useGame((game) => game.has('selloff'))
+  if (!open) return null
+  return (
+    <>
+      <h3 className="by">
+        For sale <span>spend votes, get cash</span>
+      </h3>
+      <ul className="rows">
+        {lots.map((lot) => (
+          <LotRow key={lot.id} lot={lot} />
+        ))}
+      </ul>
+      {lots.length < 3 && <p className="about">Somebody else will want something in a minute.</p>}
+    </>
+  )
+}
+
+const GROUPS = ['The treasury', 'The shop', 'The phone', 'Advertising', 'The workshop']
 const ShopTab = () => {
   const { once, again } = useOpen('shop')
   const open = useGame((game) => game.has('giftshop'))
@@ -452,6 +524,7 @@ const ShopTab = () => {
               </ul>
             )}
             <Once ids={mine} />
+            {group === 'The treasury' && <Lots />}
           </section>
         )
       })}
@@ -469,6 +542,7 @@ const PLACES: Record<string, string> = {
   shop: 'the shop',
   sponsors: 'the sponsors',
   films: 'the films',
+  family: 'the other websites',
 }
 const IDLE: Record<Who, string> = {
   pigeon: 'Having a think',
@@ -478,6 +552,8 @@ const IDLE: Record<Who, string> = {
   parrot: 'Waiting for the phone',
   cat: 'Waiting for the light',
   dog: 'Looking for the button',
+  magpie: 'Watching for something gold',
+  owl: 'Changing her batteries',
 }
 /** What somebody's up to, in words. */
 export const doing = (who: Who, target?: string) => {
@@ -497,60 +573,133 @@ export const doing = (who: Who, target?: string) => {
       return 'Taking a photo'
     case 'dog':
       return 'Pressing the button'
+    case 'magpie':
+      return 'Grabbing a lucky one'
+    case 'owl':
+      return 'Showing people in'
   }
 }
 
+/** The way up to doing it all by themselves, with the levels that come with something marked. */
+const Climb = ({ level }: { level: number }) => (
+  <span className="climb" role="img" aria-label={`Level ${level} of ${TOP}`}>
+    {Array.from({ length: TOP }, (_, at) => (
+      <i
+        key={at}
+        data-got={at < level || undefined}
+        data-perk={(PERK_AT as readonly number[]).includes(at + 1) || undefined}
+        data-top={at + 1 === TOP || undefined}
+      />
+    ))}
+  </span>
+)
+
 const FriendRow = ({ who }: { who: Who }) => {
   const { act } = useRunner()
-  const level = useGame(({ state }) => state.friends[who]!.level)
-  const asleep = useGame(({ state }) => state.friends[who]!.asleep)
-  const treated = useGame(({ state }) => Math.ceil(state.friends[who]!.treat))
-  const energy = useGame(({ state }) => Math.round(state.friends[who]!.energy * 30) / 30)
-  const target = useGame(({ state }) => state.friends[who]!.work?.target)
+  const friend = useGame(({ state }) => state.friends[who]!)
+  const { level, asleep, perks = [], shared } = friend
+  const treated = Math.ceil(friend.treat)
+  const energy = Math.round(friend.energy * 30) / 30
+  const top = level >= TOP
+  const alone = top && !shared
   const cost = friends.levelCost(who, level)
   const can = useGame(({ state }) => state.money >= cost)
-  const snack = useGame((game) => friends.treatCost(game))
+  const snack = useGame((now) => friends.treatCost(now))
   const canTreat = useGame(({ state }) => state.money >= snack)
+  const owed = friends.owed(friend)
   return (
-    <li className="friend" data-asleep={asleep || undefined}>
+    <li className="friend" data-asleep={asleep || undefined} data-top={alone || undefined}>
       <Friendly who={who} sharp={56} />
       <div className="friend-in">
         <p className="friend-name">
-          <b>{FRIEND_NAMES[who]}</b> <small>level {level}</small>
+          <b>{FRIEND_NAMES[who]}</b> <small>{UPGRADE[who].does}</small>
         </p>
         <p className="friend-doing">
-          {asleep ? 'Fast asleep' : doing(who, target)}
-          {treated > 0 && `, twice as fast for ${treated}s`}
+          {asleep
+            ? 'Fast asleep'
+            : alone
+              ? SOLO[who].doing
+              : `${doing(who, friend.work?.target)}${treated > 0 ? `, twice as fast for ${treated}s` : ''}`}
         </p>
-        <span
-          className="energy"
-          role="img"
-          aria-label={`${Math.round(energy * 100)}% awake`}
-          style={{ '--part': energy } as CSSProperties}
-        />
+        {!alone && (
+          <span
+            className="energy"
+            role="img"
+            aria-label={`${Math.round(energy * 100)}% awake`}
+            style={{ '--part': energy } as CSSProperties}
+          />
+        )}
+      </div>
+      {owed >= 0 && (
+        <div className="learn">
+          <p>Pick one for {FRIEND_NAMES[who]} to learn</p>
+          {perksFor(who, owed).map((id) => (
+            <button key={id} onClick={() => act((now) => friends.teach(now, who, id))}>
+              <b>{PERKS[id].title}</b>
+              {PERKS[id].does}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="train">
+        <div className="train-top">
+          <span>Level {level}</span>
+          {!top && <Climb level={level} />}
+        </div>
+        <button
+          className="train-buy"
+          aria-disabled={!can}
+          onClick={() => act((now) => friends.promote(now, who))}
+        >
+          <span>
+            <b>Train to level {level + 1}</b>
+            {level + 1 === TOP ? (
+              SOLO[who].does
+            ) : top ? (
+              SOLO[who].more
+            ) : (
+              <>
+                {friends.able(friend, who, level)} <em>→ {friends.able(friend, who, level + 1)}</em>
+              </>
+            )}
+          </span>
+          <strong>{money(cost)}</strong>
+        </button>
+        {level + 1 < TOP && (
+          <p className="train-next">
+            At level {TOP}: {SOLO[who].does}.
+          </p>
+        )}
+        {perks.length > 0 && (
+          <p className="learned">
+            {perks.map((id) => (
+              <span key={id} title={PERKS[id].does}>
+                {PERKS[id].title}
+              </span>
+            ))}
+          </p>
+        )}
         <div className="friend-do">
           {asleep ? (
-            <button className="mini go" onClick={() => act((game) => friends.wake(game, who))}>
+            <button className="mini go" onClick={() => act((now) => friends.wake(now, who))}>
               Wake {FRIEND_NAMES[who]}
             </button>
           ) : (
-            <button
-              className="mini"
-              aria-disabled={!canTreat}
-              title="Wide awake, and twice as fast for a minute"
-              onClick={() => act((game) => friends.treat(game, who))}
-            >
-              Treat {money(snack)}
+            !alone && (
+              <button
+                className="mini"
+                aria-disabled={!canTreat}
+                onClick={() => act((now) => friends.treat(now, who))}
+              >
+                Treat: twice as fast for {friends.TREAT}s, {money(snack)}
+              </button>
+            )
+          )}
+          {top && friends.HANDED.includes(who) && (
+            <button className="mini" onClick={() => act((now) => friends.share(now, who))}>
+              {alone ? 'Let me help again' : 'Leave it all to them'}
             </button>
           )}
-          <button
-            className="mini"
-            aria-disabled={!can}
-            title="A quarter faster, for good"
-            onClick={() => act((game) => friends.promote(game, who))}
-          >
-            Train {money(cost)}
-          </button>
         </div>
       </div>
     </li>
@@ -600,15 +749,129 @@ const FriendsTab = () => {
   )
 }
 
+// ————————————————————————————————————————————————— everybody else
+
+const Others = () => {
+  const { once } = useOpen('rivals')
+  return (
+    <RivalsTab>
+      {once.length > 0 && (
+        <div className="heading">
+          <h2>At the auction</h2>
+        </div>
+      )}
+      <Once ids={once} />
+    </RivalsTab>
+  )
+}
+
 // ————————————————————————————————————————————————— the world
 
-const WorldTab = () => {
-  const { once, again } = useOpen('world')
+/** One thing people are cross about, and the way to put it right. */
+const Cause = ({ id }: { id: string }) => {
+  const { act } = useRunner()
+  const { about, listen } = CAUSES[id]
+  const cost = useGame((game) => world.sorryCost(game, id))
+  const part = useGame(({ state }) => Math.min(1, Math.round((state.money / cost) * 50) / 50))
+  const off = useGame(
+    (game) => Math.round(world.takesOff(game, game.state.world.causes[id] ?? 0) * 1000) / 10
+  )
+  const can = part >= 1
+  return (
+    <li>
+      <button
+        className="buy"
+        data-can={can || undefined}
+        aria-disabled={!can}
+        onClick={() => can && act((game) => world.makeUp(game, id))}
+      >
+        <span className="what">
+          <b>{listen}</b>
+          <span>
+            {about}: <em className="costing">visits −{off.toFixed(1)}%</em>
+          </span>
+        </span>
+        <span className="price-tag" data-purse="cash" style={{ '--part': part } as CSSProperties}>
+          {money(cost)}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** How cross everybody is, what it's about, and what can be done. It's all in one place. */
+const Unrest = () => {
+  const causes = useGame(({ state }) =>
+    Object.keys(state.world.causes)
+      .filter((id) => state.world.causes[id] > 0)
+      .join()
+  )
+  const level = useGame(({ state }) => Math.round(state.world.unrest * 100) / 100)
+  const off = useGame((game) => Math.round(game.state.world.unrest * world.UNREST_COSTS * 100))
+  if (!causes) return null
+  return (
+    <section className="unrest">
+      <div className="heading">
+        <h2>Unrest</h2>
+        <span className="costing">visits −{off}%</span>
+      </div>
+      <p
+        className="unrest-bar"
+        style={{ '--part': level, '--angry': world.ANGRY } as CSSProperties}
+        role="img"
+        aria-label={`Unrest is at ${Math.round(level * 100)} out of 100`}
+      >
+        <i />
+        <span>Protests start here</span>
+      </p>
+      <p className="about">People are angry about these. Pay to put one right and it’s gone.</p>
+      <ul className="rows">
+        {causes.split(',').map((id) => (
+          <Cause key={id} id={id} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Where votes come from. It's the same three things the whole way through. */
+const Votes = () => {
+  const list = useGame((game) =>
+    world.WINNERS.filter(([id]) => game.seen(UPGRADE[id]))
+      .map(([id]) => id)
+      .join()
+  )
+  const ids = list.split(',')
+  const by = (purse: Purse) => ids.filter((id) => id && UPGRADE[id].purse === purse)
+  if (!list) return null
+  return (
+    <section>
+      <div className="heading">
+        <h2>Win votes</h2>
+      </div>
+      <h3 className="by">
+        Popularity <span>spend visits</span>
+      </h3>
+      <Once ids={by('visits')} />
+      {by('cash').length > 0 && (
+        <>
+          <h3 className="by">
+            Corruption <span>spend cash, faster but causes unrest</span>
+          </h3>
+          <Once ids={by('cash')} />
+        </>
+      )}
+    </section>
+  )
+}
+
+const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
+  const { once, again: every } = useOpen('world')
+  const again = every.filter((id) => !UPGRADE[id].votes && UPGRADE[id].purse !== 'votes')
+  const laws = every.filter((id) => UPGRADE[id].purse === 'votes')
+  const taxing = useGame((game) => game.has('treasury'))
   const planet = useGame(({ state }) => state.stage === 'planet')
   const ready = useGame((game) => game.ready())
-  const unrest = useGame((game) =>
-    game.has('techco') && !planet ? Math.round(game.state.world.unrest * 50) / 50 : -1
-  )
   return (
     <>
       {planet && (
@@ -618,14 +881,19 @@ const WorldTab = () => {
             : 'He’s got everything. Press the button to bring people over to our side, and use them to put things right.'}
         </p>
       )}
-      {unrest >= 0 && (
-        <p className="unrest" style={{ '--part': unrest } as CSSProperties}>
-          <span>Unrest</span>
-          <i />
-          <b>visits −{Math.round(unrest * 45)}%</b>
-        </p>
-      )}
       <Once ids={once} />
+      {!planet && taxing && (
+        <>
+          <div className="heading">
+            <h2>Spend votes</h2>
+          </div>
+          <Once ids={laws} />
+          <button className="onward" onClick={() => go('shop')}>
+            Votes also make cash. <b>The treasury is in Business</b>
+          </button>
+        </>
+      )}
+      {!planet && <Votes />}
       {again.length > 0 && (
         <>
           <div className="heading">
@@ -634,6 +902,7 @@ const WorldTab = () => {
           <Once ids={again} />
         </>
       )}
+      {!planet && <Unrest />}
       {planet && <Note />}
     </>
   )
@@ -645,6 +914,7 @@ const NAMES: Record<Tab, string> = {
   site: 'Site',
   shop: 'Business',
   friends: 'Friends',
+  rivals: 'Rivals',
   world: 'World',
 }
 
@@ -654,8 +924,17 @@ const Badge = ({ tab }: { tab: Tab }) => {
     let many = once.filter((one) => game.canAfford(one)).length
     if (tab === 'shop')
       many += Object.values(game.state.shop.products).filter(({ stock }) => stock <= 0).length
+    // Only once they're all waiting, or it would never go away.
+    if (tab === 'shop' && game.state.town.lots.length === 3)
+      many += +game.state.town.lots.some(({ votes }) => game.state.votes >= votes)
     if (tab === 'friends')
-      many += Object.values(game.state.friends).filter(({ asleep }) => asleep).length
+      many += Object.values(game.state.friends).filter(
+        (one) => one.asleep || friends.owed(one) >= 0
+      ).length
+    if (tab === 'world' && game.state.world.unrest >= world.ANGRY)
+      many += Object.keys(game.state.world.causes).filter(
+        (id) => game.state.money >= world.sorryCost(game, id)
+      ).length
     return many
   })
   return count ? <i className="badge">{count}</i> : null
@@ -712,7 +991,9 @@ export const Panel = () => {
   const [fresh, setFresh] = useState<Tab | null>(null)
   useGameEvent((event) => {
     if (event.type !== 'bought' || !event.first) return
-    const opens = ({ ads: 'shop', help: 'friends', screen: 'world' } as const)[event.id as 'ads']
+    const opens = ({ ads: 'shop', help: 'friends', rivals: 'rivals', screen: 'world' } as const)[
+      event.id as 'ads'
+    ]
     if (opens) setFresh(opens)
   })
   useEffect(() => {
@@ -727,7 +1008,7 @@ export const Panel = () => {
         <Going />
       </header>
       {tabs.length > 1 && (
-        <nav className="tabs" role="tablist">
+        <nav className="tabs" role="tablist" data-many={tabs.length}>
           {tabs.map((one) => (
             <button
               key={one}
@@ -746,7 +1027,8 @@ export const Panel = () => {
         {tab === 'site' && <SiteTab go={setTab} />}
         {tab === 'shop' && <ShopTab />}
         {tab === 'friends' && <FriendsTab />}
-        {tab === 'world' && <WorldTab />}
+        {tab === 'rivals' && <Others />}
+        {tab === 'world' && <WorldTab go={setTab} />}
       </div>
       <Foot />
     </aside>
