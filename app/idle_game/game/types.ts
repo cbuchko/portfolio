@@ -1,54 +1,73 @@
-/**
- * Roughly how far along the site is. 1 to 6 is a website, 7 is a planet, 8 takes it all apart again
- * and 9 is the finished site.
- */
-export type Era = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+/** What the player is looking at: the site, the world round it, the planet, the ending, nothing. */
+export type Stage = 'site' | 'world' | 'planet' | 'ending' | 'blank'
 
-/** The parts of the page. Each gets better by itself, one job at a time. */
-export type Part = 'paint' | 'type' | 'hero' | 'button' | 'boxes' | 'strips' | 'photo'
+/** The parts of the page. Each gets better by itself, one upgrade at a time. */
+export type Part =
+  | 'page'
+  | 'type'
+  | 'hero'
+  | 'button'
+  | 'me'
+  | 'photos'
+  | 'blog'
+  | 'shop'
+  | 'sponsors'
+  | 'answers'
+  | 'films'
+  | 'motion'
 export type Care = Record<Part, number>
 
-/** Everything there is to do by hand that pays. */
-export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'tests' | 'feed' | 'chat' | 'shop'
+export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop'
+export type Purse = 'visits' | 'cash' | 'votes' | 'allies'
+export type Tab = 'site' | 'shop' | 'friends' | 'world'
+
+export type Who = 'pigeon' | 'mole' | 'frog' | 'goose' | 'parrot' | 'cat' | 'dog'
+export type Mood = 'smile' | 'glad' | 'rest' | 'asleep'
+export type Line = { id: number; text: string; mood?: Mood }
+export type Aside = { id: number; who: Who; text: string; age: number }
 
 /** 0 is the truth, 1 stretches it, 2 is a lie. */
 export type Nerve = 0 | 1 | 2
-export type Post = { id: number; title: string; nerve: Nerve; paid: number }
+export type Post = { id: number; draft: number; nerve: Nerve; worked: boolean }
 
-/** Something on the page that has gone wrong. `spot` picks which thing, `kind` picks how. */
-export type Bug = { id: number; feature: boolean; left: number; spot: number; kind: number }
+/** Something on the page that has gone wrong. `part` is the section it's in. */
+export type Bug = { id: number; lucky: boolean; left: number; part: string; kind: number }
 export type PopUp = { id: number; ad: number; age: number }
-/** One button against another. `better` is the one that is really ahead. */
-export type Test = {
-  id: number
-  labels: [number, number]
-  better: 0 | 1
-  gap: number
-  age: number
-  /** How far off the truth each side is showing. It settles down. */
-  noise: [number, number]
-  /** The one that was picked, for a moment before the next test. */
-  picked: -1 | 0 | 1
-  rest: number
-}
-/** A company on the phone. `asks` is how often it has been asked for more. */
-export type Call = { id: number; brand: number; offer: number; asks: number; left: number }
-/** What everybody wants to see, and the photos there are to show them. */
-export type Trend = { id: number; shot: number; choices: number[]; left: number; picked: number }
-/** Somebody with a question. `order` is where each answer went, and 0 is the right one. */
-export type Chat = { id: number; question: number; order: number[]; left: number; said: number }
 
-/** A website adrift. `distance` is 1 at the edge of the screen and 0 on the ground. */
-export type Drifter = {
+export type Temper = 'rushed' | 'vain' | 'loaded' | 'careful'
+/** A company on the phone. */
+export type Call = {
   id: number
-  name: number
-  weight: number
-  distance: number
-  angle: number
-  turn: number
-  linked: boolean
-  broken: boolean
+  brand: number
+  temper: Temper
+  offer: number
+  /** From 1 down to 0, and at 0 they hang up. */
+  patience: number
+  flattered: number
+  reply: string
+  left: number
 }
+
+export type Price = 0 | 1 | 2
+export type Product = { level: number; stock: number; price: Price; sold: number }
+
+export type Friend = {
+  level: number
+  /** From 1 down to 0, and at 0 they fall asleep where they're standing. */
+  energy: number
+  asleep: boolean
+  /** Seconds left of having had a treat. */
+  treat: number
+  /** What they're in the middle of, and how far through it they are. */
+  work: { target: string; id: number; done: number } | null
+  rest: number
+  jobs: number
+}
+
+export type Speech = { id: number; crowd: number; options: number[]; left: number }
+export type Protest = { id: number; about: number; left: number }
+/** Rummage, putting something back. It takes a few presses to stop him. */
+export type Meddle = { id: number; what: string; line: number; left: number; pushes: number }
 
 export type GameState = {
   version: number
@@ -61,104 +80,87 @@ export type GameState = {
   lifetime: number
   money: number
   earned: number
+  votes: number
+  allies: number
   clicks: number
 
-  era: Era
-  /** The colours picked each time it was painted. */
+  stage: Stage
+  /** The colours picked, each time there was a choice. */
   looks: Partial<Record<number, number>>
-
-  /** When each thing was done, in seconds of play. */
+  /** When each thing was bought, in seconds of play. */
   done: Record<string, number>
   owned: Record<string, number>
-  /** When the first of each was bought. */
   first: Record<string, number>
-  /** When the raccoon gets round to the things it hesitates over. */
-  waits: Record<string, number>
+  /** Photos the cat took for nothing. */
+  gifts: number
 
-  line: string
+  line: Line
   lineAge: number
-  lineQueue: string[]
+  queue: Line[]
+  log: { who: Who | 'rummage'; text: string }[]
+  asides: Aside[]
   said: Record<string, boolean>
-  /** How often the old note has been pressed. */
-  excuses: number
-  /** And how often the last thing it wants has. */
-  tempted: number
+  nextMusing: number
+  nextAside: number
 
+  /** How warm the button is, from 0 to 1. */
+  heat: number
+  frenzy: number
   blog: {
     draft: number
-    text: number
+    typed: number
     choosing: boolean
-    /** Until there is something else to say. */
     rest: number
     posts: Post[]
-    written: number
-    /** The newsletter goes out a little after each post. */
-    echoes: { in: number; amount: number }[]
-    helper: number
+    trust: number
   }
-  bugs: { list: Bug[]; next: number; nextFeature: number; helper: number; fixed: number }
-  frenzy: number
-  viral: number
-  tests: { now: Test | null; next: number; label: number; right: number; wrong: number }
-  ads: { list: PopUp[]; next: number; helper: number; closed: number }
-  sponsors: { call: Call | null; next: number; signed: number[]; lost: number }
-  feed: { trend: Trend | null; rest: number; streak: number; hits: number; best: number }
-  chat: { list: Chat[]; next: number; helped: number }
-  captcha: {
-    next: number
-    puzzle: number
-    open: boolean
-    waiting: number
-    verified: number
-    solved: number
+  bugs: { list: Bug[]; next: number; nextLucky: number; fixed: number }
+  ads: { list: PopUp[]; next: number; closed: number; missed: number }
+  sponsors: { call: Call | null; next: number; signed: number[]; retainer: number; lost: number }
+  shop: { products: Record<number, Product>; trend: number; trendLeft: number; sold: number }
+  friends: Partial<Record<Who, Friend>>
+  auto: boolean
+  world: {
+    speech: Speech | null
+    nextSpeech: number
+    speeches: number
+    unrest: number
+    protest: Protest | null
+    nextProtest: number
+    listened: number
+    crushed: number
   }
-  /** The button, once it follows people. `out` counts down until it comes back by itself. */
-  walk: { next: number; out: number; caught: number }
-  space: {
-    list: Drifter[]
-    next: number
-    nextBreak: number
-    agent: number
-    /** The power of ten of the websites that are left. */
-    left: number
-    swallowed: number
-    last: number
-  }
-  ending: number
-  /** How far back the site has been taken apart, in seconds of play. -1 is not at all. */
-  back: number
+  planet: { meddle: Meddle | null; nextMeddle: number; pushed: number; since: number }
 }
 
 /** Things that happened, for whoever draws and plays them. */
 export type GameEvent =
-  | { type: 'click'; amount: number; crit: boolean }
-  | { type: 'gain'; from: string; amount: number; money?: boolean }
-  | { type: 'bought'; id: string; first: boolean; cost: number }
+  | { type: 'click'; amount: number; crit: boolean; byHand: boolean }
+  | { type: 'gain'; from: string; amount: number; purse: Purse }
+  | { type: 'bought'; id: string; first: boolean }
   | { type: 'milestone'; id: string }
   | { type: 'said' }
-  | { type: 'era'; era: Era }
+  | { type: 'aside' }
+  | { type: 'stage'; stage: Stage }
   | { type: 'broke'; id: number }
-  | { type: 'fixed'; id: number; feature: boolean; byHand: boolean }
+  | { type: 'fixed'; id: number; lucky: boolean; byHand: boolean }
   | { type: 'idea' }
-  | { type: 'published'; worked: boolean; nerve: Nerve }
   | { type: 'typed' }
-  | { type: 'called'; right: boolean; early: boolean }
+  | { type: 'published'; worked: boolean; nerve: Nerve }
+  | { type: 'popup' }
+  | { type: 'missed' }
   | { type: 'ringing' }
   | { type: 'raised' }
   | { type: 'signed' }
   | { type: 'hungup' }
-  | { type: 'trending' }
-  | { type: 'posted'; hit: boolean; streak: number }
-  | { type: 'viral' }
-  | { type: 'asked' }
-  | { type: 'answered'; right: boolean; id: number }
-  | { type: 'popup' }
-  | { type: 'verified' }
-  | { type: 'walk' }
-  | { type: 'caught' }
+  | { type: 'sold'; product: number; amount: number }
+  | { type: 'soldout'; product: number }
+  | { type: 'asleep'; who: Who }
+  | { type: 'woke'; who: Who }
+  | { type: 'speech' }
+  | { type: 'cheered'; good: boolean }
+  | { type: 'protest' }
+  | { type: 'settled'; listened: boolean }
+  | { type: 'meddling' }
+  | { type: 'pushed'; over: boolean }
   | { type: 'wrong' }
-  | { type: 'linked'; id: number }
-  | { type: 'broken'; id: number }
-  | { type: 'swallowed'; id: number; weight: number }
-  | { type: 'ending'; step: number }
-  | { type: 'peeled' }

@@ -1,7 +1,7 @@
-import './styles/base.css'
-import './styles/care.css'
-import './styles/space.css'
-import './styles/finish.css'
+import './styles/panel.css'
+import './styles/dock.css'
+import './styles/site.css'
+import './styles/cinema.css'
 import { PortfolioClicker } from './ui/PortfolioClicker'
 
 export default function Page() {

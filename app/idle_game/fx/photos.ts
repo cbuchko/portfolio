@@ -1,4 +1,5 @@
 import { shot, type Place, type Thing } from '../game/shots'
+import type { Mood, Who } from '../game/types'
 
 /**
  * Every photograph on the site, all drawn here from the same few parts. They are nearly all of the
@@ -10,8 +11,6 @@ import { shot, type Place, type Thing } from '../game/shots'
 const TALL = 1.25
 
 type Pen = CanvasRenderingContext2D
-export type Mood = 'smile' | 'glad' | 'rest' | 'asleep'
-export type Who = 'pigeon' | 'mole' | 'frog' | 'goose' | 'parrot' | 'cat' | 'dog'
 
 /**
  * How it's all drawn. The drawings stay the same underneath. What goes on top of them doesn't:
@@ -878,6 +877,10 @@ export const drawPhoto = (pen: Pen, name: string, how: Art = FLAT) =>
     draw(pen)
   })
 
+/** One of them on their own, with nothing behind them, for walking about on the page. */
+export const drawFriend = (pen: Pen, who: Who, how: Art = FLAT) =>
+  drawnAs(how, () => FRIENDS[who].draw(pen))
+
 const FULL = 320
 const kept = new Map<string, string>()
 
@@ -1018,4 +1021,36 @@ export const goods = (index: number, how: Art = FLAT) => {
   const link = canvas.toDataURL()
   kept.set(key, link)
   return link
+}
+
+const friends = new Map<string, HTMLCanvasElement>()
+/** The same drawing as something that can be put on a canvas or a page over and over. */
+export const friendSprite = (who: Who, sharp: number, how: Art = FLAT) => {
+  const key = `${who}@${sharp}/${how.level}/${how.sly}`
+  let canvas = friends.get(key)
+  if (!canvas) {
+    const [big, pen] = paper(sharp * 2, sharp * 2 * TALL)
+    pen.scale(sharp / 50, sharp / 50)
+    drawFriend(pen, who, how)
+    const [small, dots] = paper(sharp, Math.round(sharp * TALL))
+    dots.drawImage(big, 0, 0, small.width, small.height)
+    canvas = small
+    friends.set(key, canvas)
+  }
+  return canvas
+}
+
+const thumbs = new Map<string, HTMLCanvasElement>()
+/** A very small photo, for when there are hundreds of them. */
+export const thumb = (index: number, how: Art = FLAT, rough = false) => {
+  const key = `${index}/${how.level}/${how.sly}/${rough}`
+  let canvas = thumbs.get(key)
+  if (!canvas) {
+    const [made, pen] = rough ? paper(28, 35) : paper(80, 100)
+    pen.scale(rough ? 0.28 : 0.8, rough ? 0.28 : 0.8)
+    drawPhoto(pen, `shot/${index}`, how)
+    canvas = made
+    thumbs.set(key, canvas)
+  }
+  return canvas
 }

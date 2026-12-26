@@ -1,5 +1,3 @@
-import type { Era } from '../game/types'
-
 type Mote = {
   x: number
   y: number
@@ -37,47 +35,43 @@ type Visitor = {
   far: number
   leaving: boolean
 }
-export type Tether = { x: number; y: number; broken: boolean; pull: number }
-
 const MOST_MOTES = 420
 const MOST_WORDS = 36
 
-/** How the visitors look, version by version. The first of them are all the same arrow. */
-const COATS: Record<Era, string[]> = {
-  1: ['#ffffff'],
-  2: ['#ffffff', '#1f4fe0', '#e23b2e', '#12a05c'],
-  3: ['#ffffff', '#ffe9a8', '#cfe4ff', '#d9f3c4'],
-  4: ['#ffffff', '#ffd76a', '#ff9f9f', '#a7d2ff'],
-  5: ['#0c0c0d'],
-  6: ['#ffffff'],
-  7: ['#ffffff', '#bfe3ff', '#ffe2b0'],
-  8: ['#ffffff'],
-  9: ['#ffffff'],
-}
+/** How the visitors look, going by how the page does. The first of them are all the same arrow. */
+const COATS = [
+  ['#ffffff'],
+  ['#ffffff', '#1f4fe0', '#e23b2e', '#12a05c'],
+  ['#ffffff', '#ffe9a8', '#cfe4ff', '#d9f3c4'],
+  ['#ffffff', '#ffd76a', '#ff9f9f', '#a7d2ff'],
+  ['#ffffff'],
+]
 const NAMES = [
   'Keith',
   'Somebody’s mother',
   'A dentist',
   'Belgium',
   'Just looking',
-  'Here for the egg',
+  'Here for the mug',
   'Lost',
   'A neighbour',
   'Bored at work',
   'The cat',
+  'Denmark',
+  'Sent by a cousin',
+  'Looking for the exit',
+  'A retired judge',
+  'Meant to be asleep',
+  'Second visit today',
+  'Three children in a coat',
 ]
 
-const FONTS: Record<Era, string> = {
-  1: '"Times New Roman", Times, serif',
-  2: 'Verdana, Geneva, sans-serif',
-  3: '"Source Sans 3", Arial, sans-serif',
-  4: 'Arial, Helvetica, sans-serif',
-  5: 'Archivo, "Helvetica Neue", sans-serif',
-  6: 'Archivo, "Helvetica Neue", sans-serif',
-  7: 'Archivo, "Helvetica Neue", sans-serif',
-  8: 'Archivo, "Helvetica Neue", sans-serif',
-  9: 'Georgia, serif',
-}
+const FONTS = [
+  '"Times New Roman", Times, serif',
+  'Verdana, Geneva, sans-serif',
+  'Archivo, "Helvetica Neue", sans-serif',
+  'Archivo, "Helvetica Neue", sans-serif',
+]
 
 const arrow = (pen: CanvasRenderingContext2D) => {
   pen.beginPath()
@@ -99,22 +93,25 @@ export class Stage {
   private visitors: Visitor[] = []
   private arrows = new Map<string, HTMLCanvasElement>()
   private places: DOMRect[] = []
+  /** Things in front of the page. Visitors go behind them. */
+  private covers: DOMRect[] = []
   private button: DOMRect | null = null
   private look = 0
   private width = 0
   private height = 0
+  /** Visitors keep to the page. They've got no business with the list. */
+  private bounds = { left: 0, right: 0, bottom: 0 }
   private ratio = 1
   private blank = true
   /** How far along the colours and the type are. Everybody visiting dresses to match. */
-  private coat: Era = 1
-  private font: Era = 1
+  private coat = 0
+  private font = 0
   ink = '#000'
   crowd = 0
   clickers = 0
   calm = false
   /** Where the planet is, once there is one. */
   planet: { x: number; y: number; r: number } | null = null
-  tethers: Tether[] = []
   onVisitorClick?: (x: number, y: number) => void
 
   constructor(
@@ -187,37 +184,14 @@ export class Stage {
     }
   }
 
-  drop(x: number, y: number, length: number) {
-    if (this.motes.length >= MOST_MOTES) return
-    this.motes.push({
-      x,
-      y,
-      vx: -14,
-      vy: 460,
-      fall: 0,
-      age: 0,
-      life: length / 460,
-      size: 2,
-      colour: '#7fc4ff',
-      turn: 0,
-      spin: 0,
-    })
-  }
-
   frame(dt: number, now: number) {
     const { pen } = this
-    const busy =
-      this.motes.length ||
-      this.words.length ||
-      this.visitors.length ||
-      this.crowd ||
-      this.tethers.length
+    const busy = this.motes.length || this.words.length || this.visitors.length || this.crowd
     if (!busy && this.blank) return
     pen.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
     pen.clearRect(0, 0, this.width, this.height)
     this.blank = !busy
     if (!busy) return
-    if (this.tethers.length && this.planet) this.drawTethers(now)
     this.moveVisitors(dt, now)
     this.moveMotes(dt)
     this.moveWords(dt)
@@ -261,7 +235,7 @@ export class Stage {
     let kept = 0
     pen.textAlign = 'center'
     pen.lineJoin = 'round'
-    const dark = this.coat === 6 || this.coat === 7
+    const dark = this.coat > 3
     for (const word of this.words) {
       word.age += dt
       if (word.age >= 0.95) continue
@@ -299,7 +273,7 @@ export class Stage {
     pen.translate(2, 2)
     arrow(pen)
     pen.fillStyle = colour
-    pen.strokeStyle = this.coat === 5 ? '#fff' : '#000'
+    pen.strokeStyle = '#000'
     pen.lineWidth = 1.3
     pen.lineJoin = 'round'
     pen.stroke()
@@ -308,7 +282,7 @@ export class Stage {
     return canvas
   }
 
-  wear(coat: Era, font: Era) {
+  wear(coat: number, font: number) {
     this.font = font
     if (coat === this.coat) return
     this.coat = coat
@@ -318,12 +292,17 @@ export class Stage {
   /** Reads the page a couple of times a second at most, never every frame. */
   private lookAround(now: number) {
     if (now < this.look) return
-    this.look = now + 600
-    this.button = this.root.querySelector('.refresh')?.getBoundingClientRect() ?? null
+    this.look = now + 300
+    this.button = this.root.querySelector('.site .refresh')?.getBoundingClientRect() ?? null
+    const view = this.root.querySelector('.view')?.getBoundingClientRect()
+    if (view) this.bounds = { left: view.left, right: view.right, bottom: view.bottom }
+    this.covers = [...this.root.querySelectorAll('.dock, .card, .popup')].map((one) =>
+      one.getBoundingClientRect()
+    )
     this.places = []
-    for (const element of this.root.querySelectorAll('.mod, .pic, .say, .name')) {
+    for (const element of this.root.querySelectorAll('.site [data-bit]')) {
       const box = element.getBoundingClientRect()
-      if (box.bottom > 40 && box.top < this.height - 40 && box.width) this.places.push(box)
+      if (box.bottom > 40 && box.top < this.bounds.bottom - 160 && box.width) this.places.push(box)
     }
   }
 
@@ -336,7 +315,7 @@ export class Stage {
       const one = visitors.find(({ leaving }) => !leaving)
       if (one) {
         one.leaving = true
-        one.toX = one.x < this.width / 2 ? -40 : this.width + 40
+        one.toX = -40
         one.toY = one.y + (Math.random() - 0.5) * 300
       }
     }
@@ -358,6 +337,14 @@ export class Stage {
       }
       if (visitor.leaving && (visitor.x < -30 || visitor.x > this.width + 30)) continue
       visitors[kept++] = visitor
+      const { x, y } = visitor
+      if (x > this.bounds.right - 14) continue
+      if (
+        this.covers.some(
+          ({ left, right, top, bottom }) => x > left - 14 && x < right && y > top - 20 && y < bottom
+        )
+      )
+        continue
       const coats = COATS[this.coat]
       const colour = coats[visitor.colour % coats.length]
       const size = planet ? 0.62 : 1 - visitor.press * 0.22
@@ -367,7 +354,7 @@ export class Stage {
       pen.scale(size, size)
       pen.globalAlpha = visitor.leaving ? 0.6 : 0.92
       pen.drawImage(this.arrowFor(colour), -2, -2, 16, 22)
-      if ((this.coat === 5 || this.coat === 6) && visitor.colour % 3 === 0 && !planet) {
+      if (this.coat > 2 && visitor.colour % 6 === 0 && !planet) {
         pen.font = `600 10px ${FONTS[this.font]}`
         pen.textAlign = 'left'
         const wide = pen.measureText(visitor.name).width
@@ -375,7 +362,7 @@ export class Stage {
         pen.beginPath()
         pen.rect(11, 14, wide + 10, 15)
         pen.fill()
-        pen.fillStyle = this.coat === 6 ? '#120f0e' : '#fff'
+        pen.fillStyle = '#120f0e'
         pen.fillText(visitor.name, 16, 25)
       }
       pen.restore()
@@ -385,17 +372,18 @@ export class Stage {
   }
 
   private arrive() {
-    const side = Math.floor(Math.random() * 3)
+    const { right, bottom } = this.bounds
+    const side = Math.random() < 0.5
     const id = Math.floor(Math.random() * 1000)
     this.visitors.push({
-      x: side === 0 ? -20 : side === 1 ? this.width + 20 : Math.random() * this.width,
-      y: side === 2 ? this.height + 20 : Math.random() * this.height,
+      x: side ? -20 : Math.random() * right,
+      y: side ? Math.random() * bottom : bottom + 20,
       toX: this.width / 2,
       toY: this.height / 2,
       wait: 0,
       press: 0,
       colour: id,
-      name: NAMES[id % NAMES.length],
+      name: NAMES[Math.floor(Math.random() * NAMES.length)],
       clicker: false,
       angle: Math.random() * Math.PI * 2,
       far: 1.12 + Math.random() * 0.5,
@@ -444,40 +432,12 @@ export class Stage {
       visitor.wait = 1
       return
     }
-    visitor.toX = place.left + Math.random() * place.width
-    visitor.toY = Math.max(10, Math.min(this.height - 20, place.top + Math.random() * place.height))
+    visitor.toX = Math.min(this.bounds.right - 16, place.left + Math.random() * place.width)
+    visitor.toY = Math.max(
+      10,
+      Math.min(this.bounds.bottom - 150, place.top + Math.random() * place.height)
+    )
     visitor.wait = 0.4 + Math.random() * 3
     if (Math.random() < 0.4) visitor.press = 1
-  }
-
-  private drawTethers(now: number) {
-    const { pen, planet } = this
-    for (const { x, y, broken, pull } of this.tethers) {
-      const dx = x - planet!.x
-      const dy = y - planet!.y
-      const away = Math.hypot(dx, dy) || 1
-      const fromX = planet!.x + (dx / away) * planet!.r * 0.96
-      const fromY = planet!.y + (dy / away) * planet!.r * 0.96
-      const links = Math.max(2, Math.floor((away - planet!.r) / 11))
-      const slack = broken ? 14 : 0
-      pen.lineWidth = 2
-      pen.strokeStyle = broken ? '#ff5b4d' : '#8fc4ff'
-      for (let link = 0; link <= links; link++) {
-        const part = link / links
-        if (broken && part > 0.42 && part < 0.6) continue
-        const wave = Math.sin(now / 90 + link) * slack * Math.sin(part * Math.PI)
-        const at = (part + (broken ? 0 : ((now / 1000) * -pull) % (1 / links))) % 1
-        const px = fromX + (x - fromX) * Math.max(0, at) - (dy / away) * wave
-        const py = fromY + (y - fromY) * Math.max(0, at) + (dx / away) * wave
-        pen.save()
-        pen.translate(px, py)
-        pen.rotate(Math.atan2(dy, dx))
-        pen.beginPath()
-        // A chain, seen flat and then edge on.
-        pen.ellipse(0, 0, 6.4, link % 2 ? 3.4 : 1, 0, 0, 7)
-        pen.stroke()
-        pen.restore()
-      }
-    }
   }
 }

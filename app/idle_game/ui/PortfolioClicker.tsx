@@ -1,17 +1,20 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import * as blogging from '../game/jobs/blog'
+import * as bugs from '../game/jobs/bugs'
 import { short } from '../game/numbers'
 import type { Stage } from '../fx/stage'
+import { Dock } from './Dock'
 import { Effects } from './Effects'
-import { Finish } from './Finished'
-import { List } from './List'
-import { Chats, PhoneCall } from './Jobs'
-import { Bugs, Captcha, PopUps } from './Roamers'
+import { Blank, Ending } from './Ending'
+import { Panel } from './Panel'
+import { PopUps } from './PopUps'
 import { Runner, RunnerContext, useGame, useRunner } from './runner'
 import { Site } from './Site'
-import { Space } from './Space'
 import { Tab } from './Tab'
+import { Walkers } from './Walkers'
+import { scaleFor, World } from './World'
 
 const nothing = () => () => {}
 
@@ -24,54 +27,12 @@ const Welcome = () => {
       runner.welcome = 0
     })
   return (
-    <div className="welcome" role="status">
+    <div className="welcome card" role="status">
       <p>
         You came back! <b>{short(amount)}</b> people visited while you were out.
       </p>
-      <button className="btn yes" onClick={close}>
+      <button className="btn go" onClick={close}>
         Hello again
-      </button>
-    </div>
-  )
-}
-
-/** Everything that was ever done to the site, on one slider. */
-const Rewind = () => {
-  const { act, game } = useRunner()
-  const [moments] = useState(() => [0, ...game.moments().map((at) => at + 0.005)])
-  const step = useGame((now) =>
-    Math.max(
-      0,
-      moments.findLastIndex((at) => at <= now.visiting)
-    )
-  )
-  const last = moments.length - 1
-  const latest = useGame((now) => now.latest()?.title ?? 'Nothing yet')
-  const go = (to: number) =>
-    act((now) => {
-      now.visiting = moments[Math.max(0, Math.min(last, to))]
-    })
-  return (
-    <div className="rewind">
-      <label>
-        <b>{latest}</b>
-        <input
-          type="range"
-          min={0}
-          max={last}
-          value={step}
-          onChange={({ target }) => go(Number(target.value))}
-          aria-label="How far along the site is"
-        />
-      </label>
-      <button
-        onClick={() =>
-          act((now) => {
-            now.visiting = -1
-          })
-        }
-      >
-        Back to the blank page
       </button>
     </div>
   )
@@ -81,26 +42,23 @@ const Game = () => {
   const runner = useRunner()
   const root = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage>(null)
-  const face = useGame((game) => game.face())
-  const era = useGame((game) => game.state.era)
-  const visiting = useGame((game) => game.visiting >= 0)
-  const viral = useGame(({ state }) => state.viral > 0)
+  const stage = useGame(({ state }) => state.stage)
   const care = useGame((game) => {
-    const { paint, type, hero, button, boxes, strips } = game.care()
-    return [paint, type, hero, button, boxes, strips].join('')
+    const { page, type, button, me, motion } = game.care()
+    return [page, type, button, me, motion].join('')
   })
-  const [paint, type, hero, button, boxes, strips] = care
-  const look = useGame((game) => game.state.looks[game.care().paint] ?? 0)
-  const bend = useGame((game) => Math.round(game.bend() * 50) / 50)
-  const features = useGame((game) => game.features())
-  const hot = useGame((game) => game.state.frenzy > 0)
-  const awake = useGame((game) => game.state.clicks > 10)
+  const [page, type, button, me, motion] = care
+  const looks = useGame(({ state }) => `${state.looks[3] ?? 0}${state.looks[4] ?? 0}`)
+  const small = useGame((game) => scaleFor(game.zoom()) < 0.6)
+  const hot = useGame(({ state }) => state.frenzy > 0)
+  const confetti = useGame((game) => game.shows('confetti'))
 
   useEffect(() => runner.start(), [runner])
   useEffect(() => {
-    if (stageRef.current && root.current)
-      stageRef.current.ink = getComputedStyle(root.current).getPropertyValue('--pop') || '#000'
-  }, [face, care, look, features])
+    const site = root.current?.querySelector('.site')
+    if (stageRef.current && site)
+      stageRef.current.ink = getComputedStyle(site).getPropertyValue('--pop').trim() || '#000'
+  }, [care, looks, stage])
 
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
@@ -108,49 +66,56 @@ const Game = () => {
       const busy = (event.target as HTMLElement).closest?.('button, a, input, summary')
       if (event.key === ' ' && !busy) {
         event.preventDefault()
-        if (!event.repeat || runner.game.has('hold')) runner.act((game) => game.refresh())
+        if (!event.repeat || runner.game.has('hold')) runner.act((game) => game.press())
       } else if (event.key.length === 1 && event.key !== ' ' && !event.repeat)
-        runner.act((game) => game.type(5))
+        runner.act((game) => blogging.type(game, 5))
+    }
+    // Anything that's broken can be fixed from wherever it's drawn.
+    const mend = (event: MouseEvent) => {
+      const bug = (event.target as HTMLElement).closest?.<HTMLElement>('[data-bug]')
+      if (bug) runner.act((game) => bugs.fix(game, Number(bug.dataset.bug)))
     }
     window.addEventListener('keydown', press)
-    return () => window.removeEventListener('keydown', press)
+    window.addEventListener('click', mend)
+    return () => {
+      window.removeEventListener('keydown', press)
+      window.removeEventListener('click', mend)
+    }
   }, [runner])
 
-  const over = era === 9 && !visiting
+  const over = stage === 'ending'
   return (
     <div
       ref={root}
       className="pc"
-      data-era={face}
-      data-paint={paint}
+      data-stage={stage}
+      data-page={page}
       data-type={type}
-      data-hero={hero}
       data-button={button}
-      data-boxes={boxes}
-      data-strips={strips}
-      data-bent={(face < 7 && bend > 0) || undefined}
-      style={{ '--bend': bend } as CSSProperties}
-      data-look={look}
-      data-has={features}
-      data-hot={hot || viral || undefined}
-      data-awake={awake || undefined}
-      data-over={era === 9 || undefined}
+      data-me={me}
+      data-motion={motion}
+      data-look={looks[0]}
+      data-dark={looks[1]}
+      data-hot={hot || undefined}
+      data-confetti={confetti || undefined}
     >
-      <main className="site">
-        {over ? <Finish /> : face >= 7 ? <Space stageRef={stageRef} /> : <Site />}
-      </main>
-      {era < 9 && <List />}
-      {era < 7 && (
+      {stage === 'blank' ? (
+        <Blank />
+      ) : (
         <>
-          <Bugs />
-          <PopUps />
-          <PhoneCall />
-          <Chats />
-          <Captcha />
+          <div className="view">
+            <World>
+              <Site />
+            </World>
+            {!over && <Walkers small={small || stage === 'planet'} />}
+            {!over && <PopUps />}
+            <Dock small={small || stage === 'planet'} />
+            <Welcome />
+          </div>
+          {!over && <Panel />}
         </>
       )}
-      {visiting && <Rewind />}
-      <Welcome />
+      {over && <Ending />}
       <Tab />
       <Effects root={root} stageRef={stageRef} />
     </div>
@@ -164,7 +129,7 @@ export const PortfolioClicker = () => {
     () => true,
     () => false
   )
-  return here ? <Start /> : <div className="pc" data-era="1" />
+  return here ? <Start /> : <div className="pc" />
 }
 
 const Start = () => {

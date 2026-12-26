@@ -1,45 +1,40 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { drawPortrait, goods, photo, type Mood, type Who } from '../fx/photos'
+import { drawPortrait, friendSprite, goods, photo, thumb, type Art } from '../fx/photos'
 import { BRANDS } from '../game/brands'
 import { shot } from '../game/shots'
+import type { Mood, Who } from '../game/types'
 import { useFrame, useGame, useGameEvent } from './runner'
 
-/** How many dots across a photo is, the better it has been looked after. */
-export const SHARP = [0, 32, 64, 320, 320, 480]
-/** The most there's any use for, in something that isn't the big one. */
-const FULL = 320
+/** How many dots across his photo is, the better it's been looked after. */
+const SHARP = [34, 34, 72, 320, 480, 640]
 const SMOOTH = 3
-export const useSharp = () => SHARP[useGame((game) => game.care().photo)]
+const FULL = 320
 
-/** How everybody's drawn, in steps. There are a lot of photos to do again. */
-const useArt = (steps = 4) => {
-  const level = useGame((game) => Math.max(SMOOTH, game.care().photo))
+/** How everybody's drawn, in steps, because there are a lot of photos to do again. */
+export const useArt = (steps = 4): Art => {
+  const level = useGame((game) => Math.max(SMOOTH, game.care().me))
   const sly = useGame((game) => Math.round(game.greed() * steps) / steps)
   return { level, sly }
 }
 
-/** `name` is what it's drawn under in fx/photos. Everything is a photo, so everything is this. */
 export const Photo = ({
   name,
   sharp = FULL,
   alt = '',
-  className,
 }: {
   name: string
   sharp?: number
   alt?: string
-  className?: string
 }) => {
-  // Fur doesn't show on the small ones, and nor does much else.
-  const small = sharp <= 64
-  const art = useArt(small ? 2 : 4)
-  const how = small ? { ...art, level: Math.min(4, art.level) } : art
+  const { level, sly } = useArt(sharp < 100 ? 2 : 4)
+  const rough = useGame((game) => game.care().me < 2)
+  const size = rough ? Math.min(48, sharp) : Math.min(FULL, sharp)
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- it is drawn in the browser, there is nothing to optimize
+    // eslint-disable-next-line @next/next/no-img-element -- it's drawn in the browser, there's nothing to optimize
     <img
-      className={className ? `photo ${className}` : 'photo'}
-      src={photo(name, Math.min(FULL, sharp), how)}
-      data-rough={sharp < 100 || undefined}
+      className="photo"
+      src={photo(name, size, { level, sly })}
+      data-rough={size < 100 || undefined}
       width={100}
       height={125}
       alt={alt}
@@ -48,15 +43,19 @@ export const Photo = ({
   )
 }
 
-/** How long it stays pleased about being patted. */
+export const Shot = ({ index, sharp }: { index: number; sharp?: number }) => (
+  <Photo name={`shot/${index}`} sharp={sharp} alt={shot(index).title} />
+)
+
+/** How long he stays pleased about being patted. */
 const PLEASED = 550
 
 /**
- * The raccoon itself. It feels every press of the big button. What it wears, and how it looks at
- * people, goes by how far things have got. `bare` is without anything behind it.
+ * Rummage himself. He feels every press of the button. What he wears, and how he looks at people,
+ * goes by how far things have got. `bare` is without anything behind him.
  */
 export const Portrait = ({
-  sharp = SHARP[5],
+  sharp,
   mood = 'smile',
   bare,
 }: {
@@ -67,22 +66,24 @@ export const Portrait = ({
   const canvas = useRef<HTMLCanvasElement>(null)
   const me = useRef({ press: 0, pleased: 0, drawn: '', turn: 0, tilt: 0, x: 0, y: 0 })
   const { level, sly } = useArt(20)
+  const cared = useGame((game) => game.care().me)
+  const dots = sharp ? Math.min(sharp, SHARP[cared] * (cared < 3 ? 1 : 2)) : SHARP[cared]
   const wears = useGame((game) =>
-    game.shows('hero6') ? 'crown' : game.shows('type5') ? 'tie' : 'scarf'
+    game.shows('crown') && !game.shows('u-election')
+      ? 'crown'
+      : game.shows('giftshop') && game.shows('dark')
+        ? 'tie'
+        : 'scarf'
   )
-  // Only its eyes at first. Then its head as well. In the smallest photos there's nothing to turn.
-  const follows = sharp < 100 ? 0 : [0.3, 0.6, 1][level - SMOOTH]
-  const pat = () => {
+  // Only his eyes at first, then his head as well. In the smallest photos there's nothing to turn.
+  const follows = dots < 100 ? 0 : [0.3, 0.6, 1][level - SMOOTH]
+  useGameEvent((event) => {
+    if (event.type !== 'click' || !event.byHand) return
     me.current.press = 1
     me.current.pleased = performance.now() + PLEASED
-  }
-  useGameEvent((event) => {
-    if (event.type === 'click') pat()
   })
   useEffect(() => {
     const at = me.current
-    at.turn = 0
-    at.tilt = 0
     at.x = 0
     at.y = 0
     if (!follows || matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -101,55 +102,137 @@ export const Portrait = ({
     const pen = canvas.current?.getContext('2d')
     if (!pen) return
     at.press = Math.max(0, at.press - dt * 6)
-    // It's quick to begin with. Later on it takes its time.
+    // He's quick to begin with. Later on he takes his time.
     const ease = Math.min(1, dt * (9 - sly * 6))
     at.turn += (at.x - at.turn) * ease
     at.tilt += (at.y - at.tilt) * ease
     const pose = {
-      // In the smallest photos, eyes shut with joy come out as a scowl.
-      mood: mood === 'smile' && now < at.pleased && sharp >= 64 && sly < 0.8 ? 'glad' : mood,
+      mood: mood === 'smile' && now < at.pleased && dots >= 64 && sly < 0.7 ? 'glad' : mood,
       press: Math.round(at.press * 8) / 8,
-      // It blinks less and less.
+      // He blinks less and less.
       blink: now % (4300 + sly * 9000) > 4170 + sly * 9000,
       wears,
     } as const
     const turn = Math.round(at.turn * 24) / 24
     const tilt = Math.round(at.tilt * 24) / 24
-    const looks = [sharp, level, sly, turn, tilt, ...Object.values(pose)].join()
+    const looks = [dots, level, sly, turn, tilt, bare, ...Object.values(pose)].join()
     if (looks === at.drawn) return
     at.drawn = looks
     const scale = pen.canvas.width / 100
     pen.setTransform(scale, 0, 0, scale, 0, 0)
     pen.clearRect(0, 0, 100, 125)
+    // With nothing behind him there's nothing to cut his tail off, so he's drawn a bit smaller.
+    if (bare) pen.transform(0.86, 0, 0, 0.86, 4, 17.5)
     drawPortrait(pen, pose, { level, sly, turn, tilt }, bare)
   })
   return (
     <canvas
       ref={canvas}
       className="photo"
-      data-rough={sharp < 100 || undefined}
-      width={sharp}
-      height={Math.round(sharp * 1.25)}
+      data-rough={dots < 100 || undefined}
+      width={dots}
+      height={Math.round(dots * 1.25)}
     />
   )
 }
 
-export const Shot = ({ index, sharp }: { index: number; sharp?: number }) => (
-  <Photo name={`shot/${index}`} sharp={sharp} alt={shot(index).title} />
+/** One of the friends, on their own, without anything behind them. */
+export const Friendly = ({ who, sharp = 96 }: { who: Who; sharp?: number }) => {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const { level, sly } = useArt(6)
+  const rough = useGame((game) => game.care().me < 3)
+  const dots = rough ? 40 : sharp * 2
+  useEffect(() => {
+    const pen = canvas.current?.getContext('2d')
+    if (!pen) return
+    pen.clearRect(0, 0, pen.canvas.width, pen.canvas.height)
+    pen.drawImage(friendSprite(who, dots, { level, sly }), 0, 0)
+  }, [who, dots, level, sly])
+  return (
+    <canvas
+      ref={canvas}
+      className="photo"
+      data-rough={rough || undefined}
+      width={dots}
+      height={Math.round(dots * 1.25)}
+    />
+  )
+}
+
+export const Goods = ({ index, name }: { index: number; name: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element -- drawn in the browser too
+  <img
+    className="goods"
+    src={goods(index, useArt())}
+    width={100}
+    height={100}
+    alt={name}
+    draggable={false}
+  />
 )
 
-export const Goods = ({ index, name }: { index: number; name: string }) => {
-  const art = useArt()
+/**
+ * Every last one of them, however many there are. They're all drawn on one canvas, a few at a time,
+ * because a page can only stand so many pictures.
+ */
+export const ContactSheet = ({
+  count,
+  from = 0,
+  label,
+}: {
+  count: number
+  from?: number
+  label: string
+}) => {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const at = useRef({ next: 0, key: '' })
+  const { level, sly } = useArt(2)
+  const rough = useGame((game) => game.care().me < 2)
+  useFrame(() => {
+    const element = canvas.current
+    const wide = element?.parentElement?.clientWidth ?? 0
+    if (!element || !wide || !count) return
+    const each = Math.max(26, Math.min(64, Math.sqrt((wide * 420) / count / 1.25)))
+    const columns = Math.max(1, Math.floor((wide + 3) / (each + 3)))
+    const w = (wide - (columns - 1) * 3) / columns
+    const h = w * 1.25
+    const rows = Math.ceil(count / columns)
+    const ratio = Math.min(devicePixelRatio || 1, 2)
+    const key = [Math.round(wide), columns, level, sly, from, rough].join()
+    const tall = Math.ceil(rows * (h + 3) - 3)
+    const now = at.current
+    const pen = element.getContext('2d')!
+    if (now.key !== key || element.height !== Math.round(tall * ratio)) {
+      element.width = Math.round(wide * ratio)
+      element.height = Math.round(tall * ratio)
+      element.style.height = `${tall}px`
+      now.key = key
+      now.next = 0
+    }
+    // Only a few fresh ones a frame. The rest are already drawn, and go straight on.
+    const until = performance.now() + 4
+    pen.imageSmoothingEnabled = !rough
+    pen.imageSmoothingQuality = 'high'
+    while (now.next < count && performance.now() < until) {
+      const column = now.next % columns
+      const row = Math.floor(now.next / columns)
+      pen.drawImage(
+        thumb(from + count - 1 - now.next, { level: Math.min(4, level), sly }, rough),
+        column * (w + 3) * ratio,
+        row * (h + 3) * ratio,
+        w * ratio,
+        h * ratio
+      )
+      now.next += 1
+    }
+  })
+  // A new one goes on the front, and moves all the others along.
+  useEffect(() => {
+    at.current.next = 0
+  }, [count])
+  if (!count) return null
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- drawn in the browser too
-    <img
-      className="goods"
-      src={goods(index, art)}
-      width={100}
-      height={100}
-      alt={name}
-      draggable={false}
-    />
+    <canvas ref={canvas} className="sheet" role="img" aria-label={`${count} ${label}`} data-bit />
   )
 }
 
@@ -165,6 +248,7 @@ export const Logo = ({ brand }: { brand: number }) => {
         src={link}
         width={48}
         height={48}
+        loading="lazy"
         alt={domain}
         draggable={false}
         onError={({ currentTarget }) => {
@@ -175,42 +259,83 @@ export const Logo = ({ brand }: { brand: number }) => {
   )
 }
 
-/** What a job pays right now, on the thing itself. */
-export const Worth = ({ children }: { children: ReactNode }) => {
-  // By the time it's all coming down, nothing pays.
-  const over = useGame((game) => game.state.era > 7)
-  return over ? null : <strong className="worth">{children}</strong>
+const COMPANIES: Record<string, string> = {
+  'zoom.us': 'Zoom',
+  'coca-cola.com': 'Coca-Cola',
+  'mercedes-benz.com': 'Mercedes-Benz',
+  'mcdonalds.com': 'McDonald’s',
+  'wendys.com': 'Wendy’s',
+  'lowes.com': 'Lowe’s',
+  'kelloggs.com': 'Kellogg’s',
+  'lays.com': 'Lay’s',
+  'dominos.com': 'Domino’s',
+  'drpepper.com': 'Dr Pepper',
+  'burgerking.com': 'Burger King',
+  'pizzahut.com': 'Pizza Hut',
+  'timhortons.com': 'Tim Hortons',
+  'homedepot.com': 'Home Depot',
+  'bestbuy.com': 'Best Buy',
+  'redbull.com': 'Red Bull',
+  'newbalance.com': 'New Balance',
+  'northface.com': 'The North Face',
+  'underarmour.com': 'Under Armour',
+  'fiveguys.com': 'Five Guys',
+  'panerabread.com': 'Panera Bread',
+  'dunkindonuts.com': 'Dunkin’',
+  'monsterenergy.com': 'Monster Energy',
+}
+/** What a company's called when it isn't being a website. */
+export const company = (brand: number) => {
+  const domain = BRANDS[brand]
+  const name = domain.split('.')[0]
+  return (
+    COMPANIES[domain] ??
+    (name.length < 4 ? name.toUpperCase() : name[0].toUpperCase() + name.slice(1))
+  )
 }
 
-export const Mod = ({
+const KINDS = ['tilt', 'mirror', 'scramble', 'slump']
+
+/**
+ * One section of the page. When something goes wrong with it you can tell: it's wonky, it's taped
+ * off, and there's a sign on it saying what to do.
+ */
+export const Part = ({
   id,
-  title,
-  helper,
-  hint,
-  worth,
-  alert,
+  care,
+  className,
   children,
 }: {
   id: string
-  title: string
-  /** Whoever has been hired to look after it. */
-  helper?: { who: Who; does: string } | false
-  hint?: string | false
-  worth?: ReactNode
-  alert?: boolean
+  care: number
+  className?: string
   children: ReactNode
-}) => (
-  <section id={id} className={`mod mod-${id}`} data-alert={alert || undefined}>
-    <header>
-      <h2>{title}</h2>
-      {worth}
-    </header>
-    {hint && <p className="mod-hint">{hint}</p>}
-    <div className="mod-body">{children}</div>
-    {helper && (
-      <p className="helper">
-        <Photo name={helper.who} sharp={90} /> {helper.does}
-      </p>
-    )}
-  </section>
-)
+}) => {
+  const bug = useGame(({ state }) => state.bugs.list.find(({ part }) => part === id))
+  return (
+    <section
+      className={`part ${id} ${className ?? ''}`}
+      id={`part-${id}`}
+      data-care={care}
+      data-broken={bug ? (bug.lucky ? 'lucky' : KINDS[bug.kind]) : undefined}
+    >
+      <div className="part-in">{children}</div>
+      {bug && <Mend id={bug.id} lucky={bug.lucky} />}
+    </section>
+  )
+}
+
+const Mend = ({ id, lucky }: { id: number; lucky: boolean }) => {
+  const mending = useGame(({ state }) =>
+    state.friends.mole?.work?.id === id ? Math.round(state.friends.mole.work.done * 20) / 20 : 0
+  )
+  return (
+    <button className="mend" data-bug={id} data-lucky={lucky || undefined}>
+      <span>
+        {lucky ? 'A lucky mistake!' : mending ? 'Doris is on it' : 'This bit’s broken'}
+        <small>{lucky ? 'Click it for visits ×5' : 'Click to fix it'}</small>
+        {mending > 0 && <i style={{ width: `${mending * 100}%` }} />}
+      </span>
+    </button>
+  )
+}

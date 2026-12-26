@@ -1,4 +1,4 @@
-import { Archivo } from 'next/font/google'
+import { Archivo, Bodoni_Moda } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { pageMetadata } from '../utils/pageMetadata'
 
@@ -10,6 +10,15 @@ const archivo = Archivo({
   variable: '--clicker-type',
 })
 
+// For when the headlines are set like a film poster.
+const bodoni = Bodoni_Moda({
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  axes: ['opsz'],
+  display: 'swap',
+  variable: '--clicker-display',
+})
+
 // The game itself runs in the browser, so its title has to come from here.
 export const metadata = pageMetadata({
   title: 'Portfolio Clicker',
@@ -19,7 +28,7 @@ export const metadata = pageMetadata({
 
 export default function IdleGameLayout({ children }: { children: ReactNode }) {
   return (
-    <div className={archivo.variable} style={{ display: 'contents' }}>
+    <div className={`${archivo.variable} ${bodoni.variable}`} style={{ display: 'contents' }}>
       {children}
     </div>
   )

@@ -1,69 +1,75 @@
+import { madeUpDraft } from './captions'
+import type { Temper } from './types'
+
 /** What the keyboard mashing comes out as, and three things it could be called. */
 export type Draft = { text: string; titles: [honest: string, stretched: string, lie: string] }
-export const DRAFTS: Draft[] = [
+const DRAFTS: Draft[] = [
   {
-    text: 'I found a fish today. It was on a plate, on a table, next to some people. They’d left it alone for nearly a minute.',
-    titles: ['I found a fish', 'I caught a fish', 'I am the King of the Sea'],
+    text: 'I found a fish today, and before you ask, yes, it was on a plate, and yes, there were people sitting at the plate. But they’d left it alone for nearly a full minute, and I think that says a lot about where we are as a society.',
+    titles: ['I found a fish', 'I caught a fish', 'I am the king of the sea'],
   },
   {
-    text: 'There’s a bin behind the bakery that’s better than most restaurants. I’ve been going for years. They keep a brick on the lid.',
+    text: 'There’s a bin behind the bakery that’s better than most restaurants I’ve been thrown out of. I’ve been going there for years. They put a brick on the lid, which I’ve always taken as a kind of handshake.',
     titles: ['A good bin', 'The best table in town', 'I own a restaurant'],
   },
   {
-    text: 'People ask how I got started. There was a smell, and I followed it, and there was a website at the end.',
-    titles: ['How I started', 'How I made it', 'I was born in a volcano'],
+    text: 'People are always asking how I got my start in websites. Well, there was a smell, and I followed the smell, and there was a website at the end of it.',
+    titles: ['How I got started', 'How I made it to the top', 'I was born in a volcano'],
   },
   {
-    text: 'My morning routine is that I go to bed. Then it’s the evening, and I get up, and I see what everybody’s thrown out.',
-    titles: ['My morning', '5 habits of very busy raccoons', 'Doctors want this raccoon BANNED'],
+    text: 'My morning routine is that I go to bed. Then it’s the evening, so I get up, have a stretch, and go and see what everybody’s decided they don’t want any more.',
+    titles: [
+      'My morning routine',
+      '5 habits of very successful raccoons',
+      'Doctors want this raccoon stopped',
+    ],
   },
   {
-    text: 'I had half a sandwich today. I don’t know who had the other half. I like to think we’d get on.',
-    titles: ['Half a sandwich', 'The sandwich that changed me', 'This sandwich can see the future'],
+    text: 'I had half a sandwich for lunch and I’ve been thinking ever since about whoever had the other half. I hope they’re doing well. I feel like we’d have a lot to talk about, at least for the length of a sandwich.',
+    titles: [
+      'Half a sandwich',
+      'The sandwich that changed my life',
+      'This sandwich can see the future',
+    ],
   },
   {
-    text: 'I can’t play the guitar. It’s only got the one string. But if you hit it with a spoon, everybody looks up.',
-    titles: ['I’ve got a guitar', 'My life in music', 'I wrote all of the songs'],
+    text: 'I should be upfront and say that I can’t play the guitar, and it’s only got the one string. But if you hit it with a spoon, everybody in the park looks up at the same time, and isn’t that really what music is?',
+    titles: ['I have a guitar', 'My life in music', 'I wrote every song you like'],
   },
   {
-    text: 'A lady saw me in her garden today. She said “oh, hello”. She didn’t get the hose. I’ve thought about it a lot.',
-    titles: ['A nice lady', 'I was invited round', 'I am married to the Queen'],
+    text: 'A lady saw me in her garden this evening and she said “oh, hello”. She didn’t scream and she didn’t get the hose. I’ve been thinking about it for five hours.',
+    titles: ['A nice lady', 'I was invited to a garden party', 'I am married to the Queen'],
   },
   {
-    text: 'I found a trophy. It says SECOND PLACE, and somebody else’s name. It’s still the best I’ve ever done.',
+    text: 'I found a trophy that says SECOND PLACE and somebody else’s name on it. I’ve decided that’s still the best I’ve ever done at anything, and I’ve moved my spoon so there’s room on the shelf.',
     titles: ['I found a trophy', 'My award-winning career', 'I won all of the sports'],
   },
   {
-    text: 'There was a cat on the wall. We looked at each other for an hour. I think it went well.',
-    titles: ['I met a cat', 'I made a friend', 'I can speak to cats. They’re worried'],
+    text: 'There was a cat on the wall tonight and we looked at each other for about an hour. Neither of us said anything. I’m pretty sure it went well, but with cats you don’t find out for weeks.',
+    titles: ['I met a cat', 'I made a powerful friend', 'I speak cat now, and they’re worried'],
   },
   {
-    text: 'It snowed. You can see where everybody’s been, in the snow. I walked home backwards.',
-    titles: ['It snowed', 'How I survived the snow', 'I invented winter'],
+    text: 'It snowed last night, and the thing nobody tells you about snow is that it writes down everywhere you’ve been. I had to walk the whole way home backwards.',
+    titles: ['It snowed', 'How I survived the big freeze', 'I invented winter'],
   },
   {
-    text: 'I’m good at latches. I’m not showing off. It’s just that when you’ve got the hands for it, you notice latches.',
+    text: 'I’m good at latches. I’m not trying to show off, it’s just that when you’ve got the hands for it, you start to notice how many of them there are.',
     titles: ['I’m good at latches', 'No door can hold me', 'I can walk through walls'],
   },
   {
-    text: 'I wash my food before I eat it. I washed some candyfloss once. I don’t want to talk about it.',
-    titles: ['I wash my food', 'A tragedy, in pink', 'Candyfloss is a ghost'],
+    text: 'I like to wash my food before I eat it. A while ago somebody gave me some cotton candy, and I washed it, and I’d rather not talk about what happened after that.',
+    titles: ['I wash my food', 'A tragedy, in pink', 'Cotton candy is a ghost'],
   },
   {
-    text: 'It isn’t a mask. I get asked that a lot. People see a face like this and they go and count their spoons.',
-    titles: ['It isn’t a mask', 'The raccoon behind the mask', 'I have never seen a spoon'],
+    text: 'It isn’t a mask. I get asked about it a lot, and I don’t mind, but I do notice that after they’ve asked, people go and count their spoons.',
+    titles: ['It isn’t a mask', 'The raccoon behind the mask', 'I have never even seen a spoon'],
   },
   {
-    text: 'I went to put something in my shed, and the shed was full. So I’ve got another shed. I didn’t ask whose it was.',
-    titles: ['My shed’s full', 'How I doubled my sheds', 'I own all of the sheds'],
-  },
-  {
-    text: 'I said I’d stop when the website was as good as it used to be. I can’t remember how good that was. Better than this, I think.',
-    titles: ['Nearly done', 'The website that never sleeps', 'This website will live for ever'],
+    text: 'I went to put something away in my shed and the shed was full, so now I have a second shed. I should probably find out whose it was.',
+    titles: ['My shed’s full', 'How I doubled my property', 'I own all of the sheds'],
   },
 ]
-/** How a lie is told, and how it is likely to go down. */
-export const NERVE = ['Tell the truth', 'Stretch it a bit', 'Lie'] as const
+export const draft = (index: number): Draft => DRAFTS[index] ?? madeUpDraft(index - DRAFTS.length)
 
 export type Ad = { title: string; body: string; button: string; look: string }
 export const ADS: Ad[] = [
@@ -148,162 +154,7 @@ export const ADS: Ad[] = [
   },
 ]
 
-/** How a company sounds on the phone, the more it has been asked for. */
-export const MOODS = [
-  'They sound very keen.',
-  'They sound fine about it.',
-  'They’re doing some sums.',
-  'They’ve put a hand over the phone.',
-  'They’ve gone very quiet.',
-]
-
-export type Question = { ask: string; right: string; wrong: [string, string] }
-export const QUESTIONS: Question[] = [
-  { ask: 'are you a real raccoon', right: 'I am! Hello!', wrong: ['Who’s asking', 'Are you'] },
-  {
-    ask: 'is that a mask',
-    right: 'It’s just my face',
-    wrong: ['Is THAT a mask', 'Yes. Hand over the mug'],
-  },
-  {
-    ask: 'my mug arrived with your face on it',
-    right: 'That’s the one, enjoy',
-    wrong: ['Send my face back', 'I’m so sorry'],
-  },
-  {
-    ask: 'have you seen my other glove',
-    right: 'I’ll have a look for you',
-    wrong: ['It’s mine now', 'What’s it worth'],
-  },
-  {
-    ask: 'do you do weddings',
-    right: 'I’d love to come',
-    wrong: ['I’m already married to the Queen', 'Only for the bins'],
-  },
-  {
-    ask: 'my mum says hello',
-    right: 'Tell her I said hello back',
-    wrong: ['Which one', 'Tell her to stop'],
-  },
-  { ask: 'is the fish ok', right: 'It’s fine, don’t worry', wrong: ['What fish', 'Which half'] },
-  {
-    ask: 'what are your opening hours',
-    right: 'It’s a website, always',
-    wrong: ['After dark', 'Ow'],
-  },
-  {
-    ask: 'how do i get out of this website',
-    right: 'There’s a cross in the corner',
-    wrong: ['Through the window', 'Why would you'],
-  },
-  { ask: 'the button moved', right: 'It does that, sorry', wrong: ['You moved', 'Which button'] },
-  {
-    ask: 'can i speak to the owner',
-    right: 'That’s me! How can I help',
-    wrong: ['I ate the owner', 'What owner'],
-  },
-  {
-    ask: 'theres a raccoon in my garden',
-    right: 'Be nice, it might be family',
-    wrong: ['Which garden, exactly', 'Leave the lid off'],
-  },
-  { ask: 'whats your name', right: 'Rummage! What’s yours', wrong: ['I’ll swap you', 'No'] },
-  {
-    ask: 'do you have this in blue',
-    right: 'The website? Try the colours',
-    wrong: ['I am blue', 'Have what'],
-  },
-  {
-    ask: 'my jigsaw has a piece missing',
-    right: 'They all do, sadly',
-    wrong: ['Have you checked your pockets', 'I’ve got it'],
-  },
-  {
-    ask: 'are you hiring',
-    right: 'Always! Can you jump',
-    wrong: ['Yes, you start yesterday', 'I don’t pay'],
-  },
-  {
-    ask: 'is the cat for sale',
-    right: 'She’s only visiting',
-    wrong: ['Make me an offer', 'Which end'],
-  },
-  {
-    ask: 'my dog barks at your cushion',
-    right: 'Turn it round, I won’t mind',
-    wrong: ['I bark back', 'Get a bigger dog'],
-  },
-  {
-    ask: 'i visited twice is that ok',
-    right: 'Even better, thank you',
-    wrong: ['That’s cheating', 'Again. Now'],
-  },
-  { ask: 'help i clicked an ad', right: 'Close it, we get paid', wrong: ['Run', 'Click it again'] },
-  {
-    ask: 'can you play us a song',
-    right: 'It’s got one string, but yes',
-    wrong: ['Which one', 'I just did'],
-  },
-  { ask: 'the pigeon typed back at me', right: 'It likes you', wrong: ['Whose pigeon', 'Coo'] },
-]
-export const THANKS = ['Thank you!!', 'you’re so nice', 'omg a raccoon', 'five stars', 'ok love u']
-export const HUFFS = ['um ok', 'right', 'i’ll ask someone else', 'rude', 'never mind']
-
-/** Everything the button has been asked to say. The first is what it says to begin with. */
-export const BUTTONS = [
-  'Refresh',
-  'Refresh now',
-  'Please refresh',
-  'Refresh?',
-  'Again',
-  'One more',
-  'Go on',
-  'Press this',
-  'Free refresh',
-  'Refresh me',
-  'Yes',
-  'Do it',
-  'Learn more',
-  'Continue',
-  'Have a go',
-]
-
-export const PRAISE: [quote: string, from: string][] = [
-  ['It’s a website.', 'A visitor'],
-  ['What a lovely face.', 'Somebody’s mother'],
-  ['I came for the egg and I stayed for the raccoon.', 'Somebody hungry'],
-  ['I bought a mug. I think it was my mug.', 'A customer'],
-  ['Yes.', 'The parrot'],
-  ['My bins have never been so tidy.', 'A neighbour'],
-  ['Where is my trophy.', 'Second place'],
-]
-
-export const MISSION = 'We empower everyone, everywhere, to give us more, together.'
-
-/** Pages for what people look up. It is on every one of them. */
-export const PAGES = [
-  'How to boil an egg',
-  'What time is it',
-  'How to fold a fitted sheet',
-  'Is it going to rain',
-  'Can dogs eat grapes (no)',
-  'How to open a latch',
-  'What day is it',
-  'How to hang a picture',
-  'Is it Tuesday',
-  'How long is a piece of string',
-  'How to get wax out of a carpet',
-  'Why is my cat staring at me',
-  'Is this mole normal (ask a doctor)',
-  'How to talk to people',
-  'Can you freeze cheese',
-  'How to un-boil an egg',
-  'What is that noise',
-  'What day do the bins go out',
-  'Is it still good',
-  'Best soup',
-]
-
+/** How they say hello, in the first few. */
 export const LANGUAGES: [code: string, name: string][] = [
   ['fr', 'Bienvenue !'],
   ['es', '¡Bienvenidos!'],
@@ -327,20 +178,86 @@ export const LANGUAGES: [code: string, name: string][] = [
   ['vi', 'Chào mừng!'],
 ]
 
-/** After those it's all in the detail. */
-export const PLACES_TOO =
-  'en-GB en-US en-AU en-CA en-IE en-NZ en-ZA en-IN en-SG en-HK en-JM en-BZ en-TT en-PH en-ZW en-KE en-NG en-GH en-MT es-MX es-AR es-CO es-CL es-PE es-VE es-EC es-GT es-CU es-BO es-DO es-HN es-PY es-SV es-NI es-CR es-PA es-UY es-PR es-US fr-CA fr-BE fr-CH fr-LU fr-SN fr-CI fr-CM fr-MA fr-TN fr-DZ fr-ML fr-HT fr-MC pt-BR pt-AO pt-MZ de-AT de-CH de-LI de-LU de-BE it-CH nl-BE sv-FI ar-EG ar-SA ar-MA ar-DZ ar-IQ ar-SD ar-SY ar-YE ar-JO ar-AE ar-LY ar-LB ar-OM ar-KW ar-QA ar-BH ar-TN zh-TW zh-HK zh-SG zh-MO da no et lv lt sk sl hr sr bs mk sq bg uk be ru ka hy az kk ky uz tk tg mn hi bn ta te ml kn gu mr pa si ne ur fa ps ku he am sw zu xh af st tn yo ig ha so rw mg ms id jv su tl km lo my th eo la eu ca gl ga gd br fo lb mt yi mi sm to fj ht ay qu gn ee ln lg ny sn om ti wo bm ak bo dz ug'.split(
+const REGIONS =
+  'FR ES DE IT PT JP NL SE PL TR GR KR FI GB CN CZ HU IS RO VN BR AR MX CA AU NZ IN IE NO DK BE CH AT EG MA NG KE ZA GH SN ET TZ UG RW CM CI ML TN DZ LY SD ZM ZW BW NA MZ AO MG MU SC CL CO PE VE EC BO PY UY CR PA GT HN SV NI CU DO HT JM TT BS BB BZ GY SR FJ TO WS PG SB VU KI NR TV PW FM MH ID PH TH MY SG KH LA MM BD LK NP BT MV PK IR IQ SY JO LB SA YE OM AE QA BH KW IL PS CY MT GE AM AZ KZ UZ TM KG TJ MN TW HK MO UA BY MD BG RS HR BA SI SK MK AL ME LT LV EE LU LI MC AD SM VA GL FO AX GI JE GG IM BM KY AI MS TC VG AG DM GD KN LC VC AW CW SX PF NC WF CK NU TK NF GU AS MP PR VI GF GP MQ RE YT PM SH FK GS IO CC CX AQ BV HM TF UM CV ST GQ GA CG CD CF TD NE NG BF BJ TG LR SL GN GW GM MR EH SO DJ ER KM MW LS SZ'.split(
     ' '
   )
-
-/** Announcements, from somebody who has nothing to announce. */
-export const BARS: [text: string, button: string][] = [
-  ['This is a bar.', 'Good'],
-  ['Free lid with every order.', 'Shop'],
-  ['The bar above this one is out of date.', 'Update'],
-  ['Everything must go. To me.', 'Go'],
-  ['There’s a website under here.', 'Scroll'],
+const ISLES = ['North', 'South', 'Upper', 'Lesser', 'Old', 'New', 'Greater', 'Outer']
+const NAMES = [
+  'Pell',
+  'Brindle',
+  'Vostrania',
+  'Marrow',
+  'Tansy',
+  'Quill',
+  'Osk',
+  'Fennimore',
+  'Dunlin',
 ]
+let regions: Intl.DisplayNames | null = null
+/** Somewhere to open next. Once the map runs out, he's found some more. */
+export const place = (index: number) => {
+  const code = REGIONS[index]
+  if (code) {
+    regions ??= new Intl.DisplayNames('en', { type: 'region' })
+    return regions.of(code) ?? code
+  }
+  const over = index - REGIONS.length
+  return `${ISLES[over % ISLES.length]} ${NAMES[Math.floor(over / ISLES.length) % NAMES.length]}`
+}
+
+export type Tone = {
+  name: string
+  opens: string[]
+  more: string[]
+  flattered: string[]
+  bluffed: string[]
+}
+/** How each sort of company is on the phone. */
+export const TEMPERS: Record<Temper, Tone> = {
+  rushed: {
+    name: 'Sounds like they’re walking',
+    opens: ['Hi, I’ve got about a minute. We’d like our logo on your site. Here’s the number.'],
+    more: [
+      'Fine, sure, whatever gets me into this elevator.',
+      'I really do have to go. How about this?',
+    ],
+    flattered: ['That’s nice, but I’m on some stairs.'],
+    bluffed: ['Everyone’s calling everyone. OK, here.'],
+  },
+  vain: {
+    name: 'Keeps mentioning the logo',
+    opens: ['We’ve all been saying how good our logo would look next to your raccoon.'],
+    more: [
+      'You drive a hard bargain for somebody with a bin review column.',
+      'For the front row? Fine.',
+    ],
+    flattered: [
+      'You noticed the curve! Nobody ever notices the curve.',
+      'Go on. What else do you like about it?',
+    ],
+    bluffed: ['They wouldn’t. With THAT logo?'],
+  },
+  loaded: {
+    name: 'You can hear a boat',
+    opens: [
+      'We’ve got some budget left over and it’s nearly the weekend. Name a number, or I will.',
+    ],
+    more: ['Sure, it’s not my money.', 'I’ll just move a zero over from the other pile.'],
+    flattered: ['Ha! You’re funny. Is that a real raccoon?'],
+    bluffed: ['Then we’ll just have to spend more than them, won’t we?'],
+  },
+  careful: {
+    name: 'You can hear a calculator',
+    opens: ['Our research says your visitors are 40% cursors. We can offer this.'],
+    more: [
+      'I’d have to take that to a committee. The committee’s me. All right.',
+      'That’s the top of the spreadsheet.',
+    ],
+    flattered: ['I’m not sure what to do with a compliment. I’ll put it under “other”.'],
+    bluffed: ['I’m going to need to see that in writing.'],
+  },
+}
 
 export const GOODS_NAMES: [name: string, price: number][] = [
   ['Mug', 9],
@@ -355,101 +272,4 @@ export const GOODS_NAMES: [name: string, price: number][] = [
   ['Gnome', 34],
   ['Hot air balloon', 41000],
   ['Picture frame (photo included)', 8],
-]
-
-export const PAPERS = [
-  'The Morning Paper',
-  'The Evening Paper',
-  'Bins & Binning',
-  'Sheds Monthly',
-  'The World',
-]
-
-/** The rest of the internet, small ones first. */
-export const WEBSITES: string[][] = [
-  [
-    'Pictures of Doors',
-    'A cheese shop',
-    'Steve’s Lawnmowers',
-    'Someone’s wedding',
-    'Bridges of Norway',
-    'A recipe (after a long story)',
-    'My Cat Has A Website',
-    'Local bin days',
-    'The Lamp Forum',
-    'A band that broke up',
-    'Is it Tuesday',
-    'Knitting, but angry',
-    'A dentist',
-    'Weather for one field',
-    'Left-handed scissors',
-    'A school play',
-  ],
-  [
-    'A regional newspaper',
-    'Every flight, live',
-    'House prices',
-    'A dating site for owls',
-    'A shop that sells frames',
-    'Chess, mostly arguing',
-    'Cheap hotels near you',
-    'A map of all the maps',
-    'The council',
-    'Reviews of reviews',
-  ],
-  [
-    'Your bank',
-    'The news',
-    'The encyclopaedia',
-    'All of the videos',
-    'The shop that sells everything',
-    'The place with the arguments',
-    'Everybody’s photos',
-    'The search engine',
-    'Email',
-    'The one for jobs',
-  ],
-]
-export const LAST_WEBSITE = 'connorbuchko.com'
-
-/** Each cell is a photo, by the name it is drawn under. */
-export type Puzzle = { ask: string; right: number[]; cells: string[] }
-const shots = (...which: number[]) => which.map((one) => `shot/${one}`)
-export const PUZZLES: Puzzle[] = [
-  {
-    ask: 'Select every photo with me in it',
-    right: [0, 1, 2, 3, 4, 5, 6, 7, 8],
-    cells: shots(3, 6, 2, 9, 11, 5, 12, 0, 13),
-  },
-  {
-    ask: 'Select everybody who isn’t me',
-    right: [1, 3, 7],
-    cells: ['shot/4', 'frog', 'shot/7', 'pigeon', 'shot/2', 'shot/10', 'shot/0', 'mole', 'shot/9'],
-  },
-  {
-    ask: 'Select anything I’ve stolen',
-    right: [],
-    cells: shots(6, 9, 12, 8, 1, 14, 5, 3, 10),
-  },
-  { ask: 'Select every hot drink', right: [2, 6], cells: shots(4, 9, 0, 13, 2, 7, 15, 10, 12) },
-  {
-    ask: 'Select anybody whose feet are off the ground',
-    right: [4],
-    cells: ['shot/3', 'parrot', 'shot/8', 'cat', 'team', 'shot/11', 'dog', 'shot/12', 'goose'],
-  },
-  {
-    ask: 'Select every photo with the sea in it',
-    right: [1, 5],
-    cells: [
-      'shot/14',
-      'shot/1',
-      'shot/3',
-      'shot/7',
-      'shot/13',
-      'shot/11',
-      'shot/6',
-      'shot/8',
-      'shot/10',
-    ],
-  },
 ]

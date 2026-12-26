@@ -1,58 +1,66 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
-import type { Era } from '../game/types'
-import { TODO } from '../game/todos'
-import { sound } from '../fx/sound'
+import { UPGRADE } from '../game/upgrades'
+import { sound, type Tune } from '../fx/sound'
 import { Stage } from '../fx/stage'
-import { broken } from './Roamers'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
 
 const MONEY = ['#2fbf5f', '#d8f5c8', '#1c7a3a']
 const BITS = ['#ffd23e', '#ff5fa8', '#2f6fed', '#22b573', '#ffffff']
 
-/** Where on the page something comes in, if it isn't the box it's named after. */
-const FROM: Record<string, string> = {
-  button: '.refresh',
-  newsletter: '.newsletter',
-  press: '.press',
-}
-
 /** A box round whatever just changed, the way a design program would show it. */
 const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) => {
   const box = useRef<HTMLDivElement>(null)
+  const { game } = useRunner()
   const [shown, setShown] = useState<{ key: number; selector: string; tag: string }>()
   const count = useRef(0)
   useGameEvent((event) => {
     if (event.type !== 'bought' || !event.first) return
-    const shows = TODO[event.id].shows
-    if (!shows) return
+    const one = UPGRADE[event.id]
+    if (!one?.shows || game.zoom()) return
+    const { shows, title } = one
     count.current += 1
     const key = count.current
     // It has to be on the page before it can be pointed at.
     setTimeout(() => {
-      setShown({ key, selector: shows[0], tag: shows[1] })
-      const element = root.current?.querySelector(shows[0])
-      const page = root.current?.querySelector('.site')
-      if (!element || !page || shows[0] === '.site') return
-      const { top, bottom } = element.getBoundingClientRect()
-      const frame = page.getBoundingClientRect()
-      if (top < frame.top || bottom > Math.min(frame.bottom, window.innerHeight - 40))
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      const inside = shows.startsWith('.purse') || shows === '.amounts' ? '' : '.view '
+      const selector = shows === '.page' ? '.view' : inside + shows
+      setShown({ key, selector, tag: title })
+      if (!inside || shows === '.page') return
+      const element = root.current?.querySelector(selector)
+      const view = root.current?.querySelector('.view')?.getBoundingClientRect()
+      const dock = root.current?.querySelector('.dock')?.getBoundingClientRect()
+      if (!element || !view) return
+      const { top, bottom, height } = element.getBoundingClientRect()
+      const floor = dock?.top ?? view.bottom
+      if (top < view.top || bottom > floor)
+        element.scrollIntoView({
+          behavior: 'smooth',
+          block: height > (floor - view.top) * 0.7 ? 'start' : 'center',
+        })
     }, 60)
-    setTimeout(() => setShown((now) => (now?.key === key ? undefined : now)), 1900)
+    setTimeout(() => setShown((now) => (now?.key === key ? undefined : now)), 2100)
   })
   useFrame(() => {
     if (!shown || !box.current) return
     const target = root.current?.querySelector(shown.selector)?.getBoundingClientRect()
-    if (!target?.width) {
+    const view = root.current?.querySelector('.view')?.getBoundingClientRect()
+    if (!target?.width || !view) {
       box.current.style.opacity = '0'
       return
     }
-    const edge = shown.selector === '.site' ? -7 : 5
-    box.current.style.opacity = ''
-    box.current.style.transform = `translate(${target.left - edge}px, ${target.top - edge}px)`
-    box.current.style.width = `${target.width + edge * 2}px`
-    box.current.style.height = `${target.height + edge * 2}px`
+    const whole = shown.selector === '.view'
+    const edge = whole ? -7 : 5
+    // It stops at the edge of the page, the way the page does.
+    const top = Math.max(view.top + 5, target.top - edge)
+    const left = Math.max(whole ? 0 : 4, target.left - edge)
+    const inPanel = !shown.selector.startsWith('.view')
+    const right = Math.min(inPanel ? innerWidth - 4 : view.right - 5, target.right + edge)
+    const bottom = Math.min(innerHeight - 5, target.bottom + edge)
+    box.current.style.opacity = bottom - top > 14 ? '' : '0'
+    box.current.style.transform = `translate(${left}px, ${top}px)`
+    box.current.style.width = `${right - left}px`
+    box.current.style.height = `${bottom - top}px`
   })
   if (!shown) return null
   return (
@@ -79,9 +87,20 @@ export const Effects = ({
   const side = useRef(1)
   const { game } = useRunner()
   const pointer = useRef({ x: 0, y: 0, at: 0 })
-  // The tune gets another coat whenever the bits that move do.
-  const tune = useGame((now) => (now.face() < 7 ? (now.care().strips as Era) : now.face()))
-  const musical = useGame((now) => now.shows('music') && now.state.era < 9)
+  const pressed = useRef(0)
+  const sold = useRef(0)
+  const pressing = useRef({ amount: 0, at: 0 })
+  // The tune's played better as the page is, and then it's played by somebody else.
+  const tune = useGame((now): Tune => {
+    if (now.state.stage === 'ending' || now.state.stage === 'blank') return 9
+    if (now.state.stage === 'planet') return now.undone() > 3 ? 7 : 8
+    if (now.has('oil')) return 6
+    if (now.care().page > 3) return 5
+    return Math.min(4, 1 + now.care().page) as Tune
+  })
+  const musical = useGame(
+    (now) => now.has('music') && now.state.stage !== 'ending' && now.state.stage !== 'blank'
+  )
 
   useEffect(() => {
     if (!canvas.current || !root.current) return
@@ -92,7 +111,10 @@ export const Effects = ({
     const move = ({ clientX, clientY }: PointerEvent) => {
       pointer.current = { x: clientX, y: clientY, at: performance.now() }
     }
-    const wake = () => sound.wake()
+    const wake = () => {
+      pressed.current = performance.now()
+      sound.wake()
+    }
     const hidden = () => (document.hidden ? sound.sleep() : sound.wake())
     window.addEventListener('resize', fit)
     window.addEventListener('pointermove', move, { passive: true })
@@ -115,34 +137,22 @@ export const Effects = ({
   useFrame((dt, now) => {
     const made = stageRef.current
     if (!made) return
-    const { state } = game
-    const face = game.face()
+    const { stage, owned } = game.state
     const care = game.care()
-    made.wear(face > 6 ? face : (care.paint as Era), face > 6 ? face : (care.type as Era))
-    if (face !== 7 && face !== 8) {
-      made.planet = null
-      made.tethers = []
-    }
-    // Nobody is counted one by one after a while. There are just more of them.
-    const looked = state.owned.photo ?? 0
-    const most = innerWidth < 860 ? 20 : 54
-    const size = game.rates.perSecond
-    if (state.era === 8)
-      made.crowd = state.ending <= 0 ? 0 : ([46, 40, 32, 24, 15, 7, 2, 0][state.ending - 1] ?? 0)
-    else if (state.era === 9) made.crowd = 0
-    else
-      made.crowd = Math.min(
-        most,
-        Math.min(looked, 5) + Math.floor(Math.log10(Math.max(1, size)) * 1.9)
-      )
+    made.wear(care.page, care.type)
+    // Nobody's counted one by one after a while. There are just more of them.
+    const most = innerWidth < 860 ? 8 : 18
+    const come =
+      Math.min(owned.photo ?? 0, 5) +
+      Math.floor(Math.log10(Math.max(1, game.rates.perSecond)) * 1.7)
+    made.crowd = stage === 'site' && !game.zoom() ? Math.min(most, come) : 0
     made.frame(dt, now)
   })
 
   useGameEvent((event) => {
     const made = stageRef.current
     if (!made) return
-    const paint = game.care().paint
-    const space = game.face() > 6
+    const { page, button: buttoned } = game.care()
     const at = (selector: string) => made.middle(selector)
     /** The pointer if it is what did it, or else the button. */
     const hand = () => {
@@ -159,147 +169,132 @@ export const Effects = ({
         ? { x: button.left + button.width / 2, y: button.top + 6 }
         : (at('.refresh') ?? { x, y })
     }
+    /** Whether it was them that did it, just now, and not somebody who works here. */
+    const handled = () => performance.now() - pressed.current < 200
+    const flash = ({ x, y }: { x: number; y: number }) =>
+      made.burst(x, y, 14, ['#ffffff', '#fff6d0'], {
+        speed: 260,
+        fall: 0,
+        size: 9,
+        life: 0.35,
+        round: true,
+      })
     switch (event.type) {
       case 'click': {
+        if (!event.byHand) {
+          // Biscuit's are added up, or there'd be nothing else to look at.
+          const sum = pressing.current
+          sum.amount += event.amount
+          if (performance.now() - sum.at < 1700) break
+          const spot = at('.walker[data-who="dog"]')
+          if (spot) made.say(spot.x + 26, spot.y - 20, `+${short(sum.amount)}`, made.ink, 14, 30)
+          pressing.current = { amount: 0, at: performance.now() }
+          break
+        }
         const { x, y } = hand()
-        sound.click(space ? game.face() : (game.care().button as Era), event.crit)
+        sound.click((buttoned + 1) as Tune, event.crit)
         // Out to the sides, because the number it's adding to is just above.
-        side.current = -side.current
+        side.current = x < 110 ? 1 : -side.current
         made.say(
           x + side.current * 26,
           y - 4,
           `+${short(event.amount)}`,
-          event.crit ? '#ff3b30' : made.ink,
-          event.crit ? 30 : 17,
+          event.crit ? '#ff5b3a' : made.ink,
+          event.crit ? 32 : 17,
           side.current * (70 + Math.random() * 60)
         )
-        if (event.crit) made.burst(x, y, 16, BITS, { speed: 260 })
-        else if (paint > 1 && !space)
+        if (event.crit) made.burst(x, y, 26, BITS, { speed: 320, up: 90 })
+        else if (page > 1)
           made.burst(x, y, 4, [made.ink, '#ffd23e'], { speed: 140, size: 4, life: 0.5 })
         break
       }
       case 'gain': {
-        if (event.money) {
-          const spot = at(
-            event.from === 'sponsors' ? '.call' : `[data-ad="${event.from.slice(3)}"]`
-          )
+        const { from, amount, purse } = event
+        if (purse === 'cash') {
+          const spot = at(from === 'call' ? '.call' : `[data-ad="${from.slice(3)}"]`)
           sound.coin()
           if (spot) {
-            made.say(spot.x, spot.y, `+${money(event.amount)}`, '#1fa34a', 22)
-            made.burst(spot.x, spot.y, 9, MONEY, {
-              speed: 220,
-              size: 7,
-            })
+            made.say(spot.x, spot.y, `+${money(amount)}`, '#1fa34a', 24)
+            made.burst(spot.x, spot.y, 12, MONEY, { speed: 240, size: 7 })
           }
           break
         }
-        const { from } = event
-        const spot =
-          from === 'bug'
-            ? null
-            : from === 'planet'
-              ? made.planet
-              : from.startsWith('chat-')
-                ? at(`[data-chat="${from.slice(5)}"]`)
-                : at(FROM[from] ?? `.mod-${from}`)
-        if (spot && event.amount >= 1)
+        if (purse === 'votes') {
+          const { x, y } = pointer.current
+          made.say(x, y - 20, `+${short(amount)} votes`, '#4a7bff', 26)
+          break
+        }
+        const spot = at(from === 'protest' ? '.protest' : `.site .${from.replace('part-', '')}`)
+        if (spot && amount >= 1)
           made.say(
-            spot.x + (Math.random() - 0.5) * 60,
-            spot.y,
-            `+${short(event.amount)}`,
+            spot.x,
+            Math.max(60, Math.min(innerHeight - 220, spot.y)),
+            `+${short(amount)}`,
             made.ink,
-            26
+            28
           )
         break
       }
-      case 'bought':
-        if (event.first || !TODO[event.id].grows) sound.buy()
+      case 'bought': {
+        if (event.first || !UPGRADE[event.id]?.grows) sound.buy()
         else sound.again()
+        if (event.id === 'photo' && !event.first && at('.walker[data-who="cat"]') && !handled())
+          flash(at('.walker[data-who="cat"]')!)
         break
+      }
       case 'milestone': {
         sound.milestone()
         const { x, y } = pointer.current
         made.burst(x, y, 26, BITS, { speed: 320, up: 120 })
-        made.say(x, y - 30, 'Doubled!', made.ink, 24)
+        made.say(x, y - 30, 'Doubled!', '#ffb52e', 26)
         break
       }
-      case 'era':
-        root.current?.querySelector('.site')?.scrollTo(0, 0)
-        if (event.era === 8) sound.collapse()
-        else if (event.era === 7) sound.planet()
+      case 'stage':
+        if (event.stage === 'planet') sound.planet()
         break
       case 'broke':
         sound.broke()
         break
       case 'fixed': {
-        const box = broken.get(event.id)?.getBoundingClientRect()
-        if (event.feature) sound.feature()
+        if (event.lucky) sound.feature()
         else if (event.byHand) sound.fixed()
-        if (!box) break
-        const x = Math.max(box.left + 30, Math.min(box.left + box.width / 2, box.right - 30))
-        const y = box.top + Math.min(box.height / 2, 60)
-        if (event.feature) {
-          made.say(x, y - 10, 'Lucky! ×5', '#f0a800', 30)
-          made.burst(x, y, 50, ['#ffd23e', '#fff2a8', '#f08a24'], {
-            speed: 420,
+        const { x, y } = event.byHand
+          ? pointer.current
+          : (at('.walker[data-who="mole"]') ?? pointer.current)
+        if (event.lucky) {
+          made.say(x, y - 10, 'Lucky! ×5', '#f0a800', 34)
+          made.burst(x, y, 60, ['#ffd23e', '#fff2a8', '#f08a24'], {
+            speed: 460,
             size: 8,
-            life: 1.2,
+            life: 1.3,
           })
-        } else if (event.byHand)
-          made.burst(x, y, 14, [made.ink, '#ffffff', '#1a8cff'], { speed: 220, size: 6, life: 0.6 })
+        } else
+          made.burst(x, y, 16, [made.ink, '#ffffff', '#ffcf3d'], { speed: 240, size: 6, life: 0.6 })
         break
       }
       case 'idea':
         sound.idea()
         break
       case 'published': {
-        const spot = at('.mod-blog')
+        const spot = at('.site .blog h2') ?? at('.dock')
         if (!event.worked) {
           sound.wrong()
-          if (spot) made.say(spot.x, spot.y - 20, 'Nobody believed it', '#d8402f', 20)
+          if (spot) made.say(spot.x, Math.max(80, spot.y - 20), 'Nobody believed it', '#e2503f', 22)
           break
         }
         if (event.nerve === 2) sound.feature()
         else sound.good()
         if (spot)
-          made.burst(
-            spot.x,
-            spot.y,
-            14 + event.nerve * 22,
-            event.nerve ? BITS : ['#ffffff', '#cfd8ea', made.ink],
-            {
-              speed: 240 + event.nerve * 90,
-              up: 140,
-              size: 8,
-            }
-          )
+          made.burst(spot.x, Math.max(80, spot.y), 14 + event.nerve * 22, BITS, {
+            speed: 240 + event.nerve * 90,
+            up: 140,
+            size: 8,
+          })
         break
       }
       case 'typed':
         sound.key()
         break
-      case 'called': {
-        const spot = at('.mod-tests')
-        if (!event.right) {
-          sound.wrong()
-          break
-        }
-        if (event.early) sound.milestone()
-        else sound.good()
-        if (spot)
-          made.burst(spot.x, spot.y, event.early ? 34 : 14, BITS, { speed: 300, up: 90, size: 7 })
-        if (spot && event.early) made.say(spot.x, spot.y - 30, 'Good call!', made.ink, 24)
-        break
-      }
-      case 'walk':
-        sound.walk()
-        break
-      case 'caught': {
-        sound.good()
-        const { x, y } = pointer.current
-        made.burst(x, y, 24, BITS, { speed: 300, up: 80, size: 7 })
-        break
-      }
       case 'ringing':
         sound.ring()
         break
@@ -311,74 +306,65 @@ export const Effects = ({
       }
       case 'signed': {
         sound.milestone()
-        const spot = at('.call') ?? at('.mod-sponsors')
+        const spot = at('.call')
         if (spot) made.burst(spot.x, spot.y, 30, MONEY, { speed: 320, up: 80, size: 7 })
         break
       }
       case 'hungup': {
         sound.hangUp()
         const spot = at('.call')
-        if (spot) made.say(spot.x, spot.y, 'They hung up', '#d8402f', 24)
+        if (spot) made.say(spot.x, spot.y, 'They hung up', '#e2503f', 24)
         break
       }
-      case 'trending':
-        break
-      case 'posted': {
-        const spot = at('.choices')
-        if (event.hit) sound.streak(event.streak)
-        else sound.wrong()
-        if (spot && event.hit)
-          made.burst(spot.x, spot.y, 8 + event.streak * 3, BITS, { speed: 240, up: 80, size: 6 })
-        break
-      }
-      case 'viral': {
-        sound.feature()
-        made.burst(innerWidth / 2, innerHeight / 3, 120, BITS, { speed: 700, life: 1.6, size: 9 })
-        made.say(innerWidth / 2, innerHeight / 3, 'Viral!', made.ink, 54)
+      case 'sold': {
+        // Only a few of them, or it'd be nothing but money in there.
+        const spot =
+          performance.now() - sold.current > 700
+            ? at(`.site [data-product="${event.product}"]`)
+            : null
+        if (spot && spot.y > 40 && spot.y < innerHeight - 190) {
+          sold.current = performance.now()
+          made.say(spot.x, spot.y - 20, `+${money(event.amount)}`, '#1fa34a', 14)
+        }
         break
       }
-      case 'asked':
+      case 'soldout':
+      case 'asleep':
         sound.asked()
         break
-      case 'answered':
-        if (event.right) sound.good()
-        else sound.wrong()
+      case 'woke':
+        sound.good()
         break
       case 'popup':
         sound.popup()
         break
-      case 'verified': {
-        sound.milestone()
-        const spot = at('.act')
-        if (spot) made.burst(spot.x, spot.y, 34, BITS, { speed: 340 })
+      case 'speech':
+        sound.asked()
+        break
+      case 'cheered':
+        if (event.good) sound.good()
+        break
+      case 'protest':
+        sound.broke()
+        break
+      case 'settled':
+        if (event.listened) sound.good()
+        else sound.impact(3)
+        break
+      case 'meddling':
+        sound.snap()
+        break
+      case 'pushed': {
+        const spot = at('.meddle')
+        const { x, y } = spot ?? pointer.current
+        if (event.over) {
+          sound.milestone()
+          made.burst(x, y, 40, ['#ffffff', '#8fc4ff', '#ffd23e'], { speed: 380, size: 7 })
+        } else sound.impact(1)
         break
       }
       case 'wrong':
         sound.wrong()
-        break
-      case 'linked':
-        sound.again()
-        break
-      case 'broken':
-        sound.snap()
-        break
-      case 'swallowed':
-        sound.impact(event.weight)
-        if (made.planet) {
-          const { x, y } = made.planet
-          made.burst(x, y, 10 + event.weight * 5, ['#ffffff', '#8fc4ff', '#ffd23e', '#ff5fa8'], {
-            speed: 260 + event.weight * 30,
-            fall: 0,
-            size: 6,
-            life: 0.9,
-          })
-        }
-        break
-      case 'peeled':
-        sound.again()
-        break
-      case 'ending':
-        if (event.step > 0) sound.goodbye(event.step)
         break
     }
   })

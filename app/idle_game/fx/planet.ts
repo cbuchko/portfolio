@@ -1,4 +1,3 @@
-import { WEBSITES } from '../game/words'
 import { drawPhoto } from './photos'
 
 /** By now they've all been lit from underneath. */
@@ -9,7 +8,7 @@ const VERTEX = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`
 const FRAGMENT = `
 precision highp float;
 uniform vec2 size;
-uniform float time, turn, air, night, ring, hole, bump;
+uniform float time, turn, air, night, ring, bump, near, smoke;
 uniform vec3 tint;
 uniform sampler2D page, photos;
 
@@ -34,56 +33,12 @@ vec3 stars(vec3 d){
   return sum;
 }
 
-vec3 blackHole(vec2 uv){
-  vec3 at = vec3(0., 1.5, -9.4);
-  vec3 way = normalize(vec3(uv * .98, 1.55));
-  float tilt = -.158, c = cos(tilt), s = sin(tilt);
-  way.yz = mat2(c, -s, s, c) * way.yz;
-  float lean = .22; way.xy = mat2(cos(lean), -sin(lean), sin(lean), cos(lean)) * way.xy;
-  at.xy = mat2(cos(lean), -sin(lean), sin(lean), cos(lean)) * at.xy;
-  float spin = dot(cross(at, way), cross(at, way));
-  vec3 light = vec3(0.);
-  float through = 1.;
-  for (int i = 0; i < 90; i++) {
-    float r2 = dot(at, at);
-    if (r2 < 1.) { through = 0.; break; }
-    if (r2 > 160.) break;
-    float hop = .06 + .09 * sqrt(r2) * .55;
-    vec3 before = at;
-    way += -1.5 * spin * at / pow(r2, 2.5) * hop;
-    at += way * hop;
-    if (before.y * at.y < 0.) {
-      vec3 hit = mix(before, at, before.y / (before.y - at.y));
-      float r = length(hit.xz);
-      if (r > 2.3 && r < 6.6) {
-        float angle = atan(hit.z, hit.x);
-        float swirl = angle + time * 2.6 / pow(r, 1.5) * 2.;
-        float bands = noise(vec2(r * 5., swirl * 2.)) * .6 + noise(vec2(r * 17., swirl * 5.)) * .4;
-        // What went in is still going round. Bits of page, in rows.
-        float text = step(.52, hash(vec2(floor(r * 9.), floor(swirl * 26. / 6.283 * 5.))));
-        float edge = smoothstep(2.3, 2.9, r) * smoothstep(6.6, 4., r);
-        float heading = 1. + .75 * dot(normalize(vec3(-hit.z, 0., hit.x)), normalize(way)) * -1.;
-        vec3 hot = mix(mix(tint, vec3(1., .42, .16), .82), vec3(1., .95, .85), smoothstep(4.6, 2.4, r));
-        float solid = edge * (.25 + bands * .8) * (.72 + .5 * text);
-        light += through * hot * solid * heading * heading * 1.5;
-        through *= 1. - solid * .55;
-      }
-    }
-  }
-  return light + through * stars(normalize(way));
-}
-
 void main(){
   vec2 uv = (gl_FragCoord.xy * 2. - size) / min(size.x, size.y);
-  if (hole >= 1.) { gl_FragColor = vec4(pow(blackHole(uv), vec3(.85)), 1.); return; }
   vec3 colour = stars(normalize(vec3(uv, 1.6)));
-  float R = .5 * (1. + bump * .03);
-  // On the way in, everything leans towards the middle.
-  float d = length(uv);
-  float squeeze = 1. + hole * 5.;
-  vec2 q = uv * squeeze;
-  float a = hole * 6. * (1. - smoothstep(0., .8, d));
-  q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
+  float R = .56 * (1. + bump * .02);
+  // Coming up off the ground: at first all there is to see is the edge of it.
+  vec2 q = (uv + vec2(0., near * .5)) / (1. + near * 5.) + vec2(0., near * .47);
   float r = length(q);
   vec3 sun = normalize(vec3(-.62, .5, .62));
 
@@ -123,98 +78,175 @@ void main(){
     ground += tint * rim * air * (.25 + lit) * 1.1;
     float wisps = noise(at * vec2(9., 14.) + time * .03) * noise(at * vec2(26., 30.) - time * .02);
     ground = mix(ground, vec3(1.) * lit, smoothstep(.3, .62, wisps) * air * .5);
-    float soft = smoothstep(R, R - .006 * squeeze, r);
+    // What he's been burning, going round and round.
+    float murk = noise(at * vec2(7., 9.) + vec2(time * .02, 0.)) * .6 + noise(at * vec2(19., 22.) - time * .03) * .4;
+    ground = mix(ground, vec3(.3, .17, .1) * (.12 + lit), smoothstep(.36, .72, murk) * smoke * .85);
+    // And what's still on fire.
+    float embers = smoothstep(.79, .9, noise(at * vec2(70., 44.))) * smoothstep(.45, .7, noise(at * vec2(8., 6.) + 4.));
+    ground += vec3(1., .33, .08) * embers * smoke * (1.2 - lit) * (.7 + .3 * sin(time * 4. + at.x * 90.));
+    float soft = smoothstep(R, R - .006, r);
     colour = mix(colour, ground, soft);
   } else {
     float glow = exp(-(r - R) * 13.) * air;
     colour += tint * glow * .75 * smoothstep(-.9, .7, dot(normalize(q), sun.xy));
   }
   if (front) colour = mix(colour, ringColour, ringSolid);
-  colour *= 1. - smoothstep(.75, 1., hole) * .0;
   gl_FragColor = vec4(colour, 1.);
 }`
 
-/** The colours the site was in when it went round: the ground, its darkest colour, and its boxes. */
-export type Paints = { ground: string; dark: string; boxes: string[] }
+/** What's on the ground. All of these go from 1 to 0 as it's put right. */
+export type Ground = {
+  /** How much of it is covered in his pages. */
+  pages: number
+  /** How many of the lights are on. */
+  lamps: number
+  oil: number
+  /** The colours the site was in when it went round. */
+  paints: [ground: string, ink: string, pop: string]
+}
 
-/** The site, wrapped round a ball. Where people live is cut out, so the light can come through. */
-const drawPage = (cities: number, { ground, dark: night, boxes }: Paints) => {
+const noise = (() => {
+  const hash = (x: number, y: number) => {
+    const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+    return value - Math.floor(value)
+  }
+  // It has to meet itself round the back, so it repeats every `wide`.
+  const at = (x: number, y: number, wide: number) => {
+    const [ix, iy] = [Math.floor(x), Math.floor(y)]
+    const [fx, fy] = [x - ix, y - iy]
+    const ease = (part: number) => part * part * (3 - 2 * part)
+    const top = hash(ix % wide, iy) + (hash((ix + 1) % wide, iy) - hash(ix % wide, iy)) * ease(fx)
+    const low =
+      hash(ix % wide, iy + 1) + (hash((ix + 1) % wide, iy + 1) - hash(ix % wide, iy + 1)) * ease(fx)
+    return top + (low - top) * ease(fy)
+  }
+  return (u: number, v: number) => {
+    let sum = 0
+    let part = 0.5
+    let wide = 8
+    for (let more = 0; more < 5; more++) {
+      sum += at(u * wide, v * wide * 0.5 + more * 9, wide) * part
+      part /= 2
+      wide *= 2
+    }
+    return sum
+  }
+})()
+
+let bare: HTMLCanvasElement | null = null
+/** The earth, before he got to it. */
+const drawEarth = () => {
+  if (bare) return bare
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 512
+  const pen = canvas.getContext('2d')!
+  const image = pen.createImageData(1024, 512)
+  const mix = (a: number[], b: number[], part: number) =>
+    a.map((one, at) => one + (b[at] - one) * Math.max(0, Math.min(1, part)))
+  for (let y = 0; y < 512; y++)
+    for (let x = 0; x < 1024; x++) {
+      const v = y / 512
+      const high = noise(x / 1024, v)
+      const cold = Math.abs(v - 0.5) * 2
+      const land = high - 0.485
+      let colour =
+        land < 0
+          ? mix([26, 74, 122], [9, 30, 66], -land * 9)
+          : mix([88, 128, 66], [168, 142, 92], land * 7 + noise(x / 1024 + 0.31, v) - 0.45)
+      if (land > 0.11) colour = mix(colour, [226, 224, 218], (land - 0.11) * 14)
+      if (cold > 0.8) colour = mix(colour, [238, 243, 247], (cold - 0.8) * 9)
+      image.data.set([colour[0], colour[1], colour[2], 255], (y * 1024 + x) * 4)
+    }
+  pen.putImageData(image, 0, 0)
+  bare = canvas
+  return canvas
+}
+
+/** The earth with his website all over it. Where the lamps are is cut out, so light gets through. */
+const drawGround = ({ pages, lamps, oil, paints: [ground, ink, pop] }: Ground) => {
   const canvas = document.createElement('canvas')
   canvas.width = 2048
   canvas.height = 1024
   const pen = canvas.getContext('2d')!
   let seed = 7
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  pen.fillStyle = ground
-  pen.fillRect(0, 0, 2048, 1024)
-  pen.fillStyle = 'rgba(0,0,0,.06)'
-  for (let y = 40; y < 1000; y += 13) pen.fillRect(0, y, 2048, 2)
+  pen.imageSmoothingQuality = 'high'
+  pen.drawImage(drawEarth(), 0, 0, 2048, 1024)
 
-  const papers = [...boxes, '#ffffff', ...boxes, night]
-  const accents = [ground, ...boxes]
+  const papers = [ground, '#f4efe6', ink, '#ffffff', pop]
   const spots: [number, number][] = []
   const sheet = (x: number, y: number, w: number, h: number) => {
     const paper = papers[Math.floor(random() * papers.length)]
-    const dark = paper === night
-    pen.fillStyle = 'rgba(0,0,0,.28)'
-    pen.fillRect(x + 5, y + 6, w, h)
+    const dark = paper === ground
+    pen.fillStyle = 'rgba(0,0,0,.35)'
+    pen.fillRect(x + 4, y + 5, w, h)
     pen.fillStyle = paper
     pen.fillRect(x, y, w, h)
-    pen.fillStyle = dark ? ground : night
-    pen.fillRect(x, y, w, 12)
-    let line = y + 24
-    if (random() < 0.6) {
-      const wide = w * 0.4
-      const tall = Math.min(h * 0.4, 60)
+    let line = y + 7
+    if (random() < 0.72) {
+      const tall = Math.min(h * 0.62, w * 1.1)
       // It's the raccoon's website, so it's the raccoon.
       pen.save()
       pen.beginPath()
-      pen.rect(x + 8, line, wide, tall)
+      pen.rect(x + 5, line, w - 10, tall)
       pen.clip()
-      pen.translate(x + 8, line - wide * 0.12)
-      pen.scale(wide / 100, wide / 100)
+      pen.translate(x + 5, line)
+      pen.scale((w - 10) / 100, (w - 10) / 100)
       drawPhoto(pen, `shot/${Math.floor(random() * 16)}`, LATE)
       pen.restore()
-      line += tall + 9
+      line += tall + 7
     }
-    pen.fillStyle = dark ? '#9a9490' : 'rgba(0,0,0,.62)'
-    while (line < y + h - 22) {
-      pen.fillRect(x + 8, line, (w - 16) * (0.55 + random() * 0.45), 3)
-      line += 8
+    pen.fillStyle = dark ? '#f4efe6' : ground
+    pen.fillRect(x + 5, line, (w - 10) * 0.8, 6)
+    pen.globalAlpha = 0.6
+    line += 12
+    while (line < y + h - 5) {
+      pen.fillRect(x + 5, line, (w - 10) * (0.55 + random() * 0.45), 2)
+      line += 6
     }
-    if (random() < 0.5) {
-      pen.fillStyle = accents[Math.floor(random() * accents.length)]
-      pen.fillRect(x + 8, y + h - 17, w * 0.32, 10)
-    }
-    spots.push([x + w * random(), y + h * random()], [x + w * random(), y + h * random()])
+    pen.globalAlpha = 1
   }
-  // Pages pile up into continents.
-  for (let land = 0; land < 11; land++) {
-    const cx = random() * 2048
-    const cy = 190 + random() * 640
-    const many = 5 + Math.floor(random() * 9)
-    for (let one = 0; one < many; one++) {
-      const w = 60 + random() * 120
-      const h = 60 + random() * 130
-      const x = cx + (random() - 0.5) * 330
-      const y = Math.max(110, Math.min(1024 - h - 110, cy + (random() - 0.5) * 250))
-      for (const over of [0, -2048, 2048])
-        if (x + over < 2048 && x + over + w > 0) sheet(x + over, y, w, h)
+  // The same pages every time, so that it's the last ones up that come down first.
+  const most = 620
+  for (let one = 0; one < most; one++) {
+    const w = 44 + random() * 82
+    const h = w * (0.9 + random() * 0.7)
+    const x = random() * 2048
+    const y = 60 + random() * (900 - h)
+    const kept = seed
+    if (one < most * pages)
+      for (const over of [0, -2048])
+        if (over === 0 || x + w > 2048) {
+          seed = kept
+          sheet(x + over, y, w, h)
+        }
+    seed = (kept * 48271) % 2147483647
+    spots.push([x + w * random(), y + h * random()])
+  }
+  if (oil > 0) {
+    pen.strokeStyle = `rgba(8,6,8,${0.85 * oil})`
+    pen.lineCap = 'round'
+    for (let river = 0; river < 26; river++) {
+      let x = random() * 2048
+      let y = 200 + random() * 620
+      pen.lineWidth = 5 + random() * 12
+      pen.beginPath()
+      pen.moveTo(x, y)
+      for (let bend = 0; bend < 7; bend++) {
+        x += (random() - 0.5) * 90
+        y += (random() - 0.4) * 60
+        pen.lineTo(x, y)
+      }
+      pen.stroke()
     }
   }
-  pen.font = '600 44px Archivo, sans-serif'
-  pen.fillStyle = 'rgba(255,255,255,.5)'
-  for (const [index, name] of WEBSITES[0].slice(0, 5).entries())
-    pen.fillText(name, 80 + index * 400, 90 + ((index * 577) % 850))
-
-  // The lamps, as gaps.
   pen.globalCompositeOperation = 'destination-out'
-  const lamps = Math.min(40 + cities * 14, 900)
-  for (let lamp = 0; lamp < lamps; lamp++) {
+  for (let lamp = 0; lamp < lamps * 1300; lamp++) {
     const [x, y] = spots[Math.floor(random() * spots.length)]
     pen.globalAlpha = 0.35 + random() * 0.5
     pen.beginPath()
-    pen.arc(x + (random() - 0.5) * 90, y + (random() - 0.5) * 60, 1 + random() * 2.6, 0, 7)
+    pen.arc(x + (random() - 0.5) * 70, y + (random() - 0.5) * 50, 0.8 + random() * 2.2, 0, 7)
     pen.fill()
   }
   return canvas
@@ -245,13 +277,15 @@ export type PlanetLook = {
   air: number
   night: number
   ring: number
-  hole: number
+  smoke: number
   bump: number
+  /** 1 is standing on it, 0 is well away. */
+  near: number
   tint: [number, number, number]
 }
 
-/** Draws the planet, and what is left after it. Null where there is no WebGL to do it with. */
-export const makePlanet = (canvas: HTMLCanvasElement, paints: Paints) => {
+/** Draws the planet. Null where there is no WebGL to do it with. */
+export const makePlanet = (canvas: HTMLCanvasElement, first: Ground) => {
   const gl = canvas.getContext('webgl', {
     alpha: false,
     antialias: false,
@@ -276,9 +310,20 @@ export const makePlanet = (canvas: HTMLCanvasElement, paints: Paints) => {
   gl.enableVertexAttribArray(place)
   gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0)
   const spots = Object.fromEntries(
-    ['size', 'time', 'turn', 'air', 'night', 'ring', 'hole', 'bump', 'tint', 'page', 'photos'].map(
-      (name) => [name, gl.getUniformLocation(program, name)]
-    )
+    [
+      'size',
+      'time',
+      'turn',
+      'air',
+      'night',
+      'ring',
+      'smoke',
+      'bump',
+      'near',
+      'tint',
+      'page',
+      'photos',
+    ].map((name) => [name, gl.getUniformLocation(program, name)])
   )
   const picture = (unit: number, source: HTMLCanvasElement, across: number) => {
     gl.activeTexture(gl.TEXTURE0 + unit)
@@ -291,7 +336,7 @@ export const makePlanet = (canvas: HTMLCanvasElement, paints: Paints) => {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   }
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
-  picture(0, drawPage(0, paints), gl.REPEAT)
+  picture(0, drawGround(first), gl.REPEAT)
   picture(1, drawPhotos(), gl.REPEAT)
   gl.uniform1i(spots.page, 0)
   gl.uniform1i(spots.photos, 1)
@@ -300,10 +345,9 @@ export const makePlanet = (canvas: HTMLCanvasElement, paints: Paints) => {
   let slow = 0
   let then = 0
   return {
-    /** More cities, more lamps. */
-    settle(cities: number) {
+    settle(ground: Ground) {
       gl.activeTexture(gl.TEXTURE0)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawPage(cities, paints))
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawGround(ground))
     },
     draw(now: number, look: PlanetLook) {
       // Anything that can't keep up gets fewer pixels, not fewer frames.
@@ -316,7 +360,7 @@ export const makePlanet = (canvas: HTMLCanvasElement, paints: Paints) => {
         slow = 0
       }
       const box = canvas.getBoundingClientRect()
-      const most = look.hole >= 1 ? 900 : 1500
+      const most = 1500
       const ratio =
         Math.min(window.devicePixelRatio || 1, 2, most / Math.max(box.width, box.height, 1)) *
         quality
@@ -333,7 +377,8 @@ export const makePlanet = (canvas: HTMLCanvasElement, paints: Paints) => {
       gl.uniform1f(spots.air, look.air)
       gl.uniform1f(spots.night, look.night)
       gl.uniform1f(spots.ring, look.ring)
-      gl.uniform1f(spots.hole, look.hole)
+      gl.uniform1f(spots.smoke, look.smoke)
+      gl.uniform1f(spots.near, look.near)
       gl.uniform1f(spots.bump, look.bump)
       gl.uniform3f(spots.tint, ...look.tint)
       gl.drawArrays(gl.TRIANGLES, 0, 3)

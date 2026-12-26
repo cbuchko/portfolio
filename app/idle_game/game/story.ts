@@ -1,231 +1,422 @@
-import type { Era } from './types'
+import type { Mood, Nerve, Who } from './types'
 
 /**
- * What really happened, which nobody ever says all at once: Rummage has done this before. It got as
- * far as a planet. Whoever was helping wiped the lot, wrote "Leave it blank" on the list, and put
- * up a sign. Rummage has rubbed one word off the sign, and waited.
+ * What really happened, so that nothing here ever fights it:
+ *
+ * Rummage has done all of this before. Somebody helped him then as well, he took over the earth, and
+ * that somebody wiped the page to stop him. They put up a line of text so nobody would start it
+ * again. All he could do from inside was rub one word off it.
+ *
+ * How it goes, roughly in thirds. First he's making friends, and it's real: we're helping him with his
+ * site. Then he sees what there is to be made out of it, and out of us, and by the end of that the
+ * site's as good as it's ever going to be. Then the site isn't enough.
+ *
+ * How he talks. He's a host. He over-explains, he wanders off, and he appraises everything he sees,
+ * out of five bins. He calls you partner. It's "we" for a long time, and then it's "me", and by the
+ * end he's stopped calling you anything. He's funny all the way down. That's what's wrong with him.
  */
 
-/** Where a word on the page has gone. It can be read again once the page is back as it was. */
+/** The word that's gone. It's drawn as a smudge until the very end. */
 export const WORN = '[worn]'
 export const WORN_WORD = 'intentionally'
+export const SIGN = `This page is ${WORN} blank.`
 
-/** All that's left of whatever was here. */
-export const OPENING = `This page is ${WORN} blank.`
+type Said = string | [string, Mood]
 
-/** What the first few clicks wake up. */
-export const WAKING: Record<number, string> = {
-  2: `This page is ${WORN}… oh! It’s a person! Hello!`,
-  5: 'I’m Rummage. I’d have tidied up if I’d known you were coming. Do you want half a biscuit? It’s the good half.',
-  8: 'There used to be a website here. Quite a big one. It’s just me now, and the button. You’re very good at the button.',
-  11: 'Every press is somebody coming to visit! Do you want to help me put it all back? I’ve still got the old list. You can have the good pencil.',
+/** By how many times the button has been pressed. */
+export const WAKING: Record<number, Said> = {
+  3: ['Hello? Is somebody there? You’re the first person who’s pressed that in ages!', 'glad'],
+  7: 'Sorry, hi, I’m Rummage. I look after this website, or I would if there was any of it left. I’m a raccoon, if that wasn’t obvious from my handwriting.',
+  12: 'You wouldn’t want to help me fix it up, would you? You press the button, people turn up, and we spend that on making it nice. I’ve got half a biscuit here with your name on it.',
 }
 
-/** Now and then the list runs out. What it says about that, and how long it lasts. */
-export const HESITATING: Record<string, { line: string; lasts: number }> = {
-  paint2: {
-    line: 'That’s the first page of the list, all done. We’re a good team! There are a few more pages. It did get a bit bigger than this, last time. Only a bit.',
-    lasts: 6,
+/** He says one of these whenever nothing else is going on. Each set runs out before the next. */
+export const MUSINGS: Record<string, string[]> = {
+  start: [
+    'I’ve been thinking about what to call you, and I’d like to go with “partner”. If you hate it, press the button. …OK, partner it is.',
+    'You’re good at that button. I’ve seen people press it and you can tell their heart’s not in it.',
+    'The biscuit’s still here, by the way. I haven’t touched it. I’ve looked at it, but I think that’s allowed.',
+    'I rate most things out of five bins. This evening’s a four so far, and it’s only a four because my foot’s asleep.',
+    'Do you have a favourite spoon? Mine’s got a boat on the handle. I’m not trying to make you jealous, I just think it’s a good way to get to know somebody.',
+    'My mother always said that a home is just a hole with good people in it. She was talking about an actual hole.',
+    'I’ll be honest, I was worried you’d be a dog. No offence to dogs. It’s just that they get so excited, and then nothing gets built.',
+  ],
+  growing: [
+    'Somebody visited just now and stayed for almost a full minute. I didn’t say anything to them, I just stood really still and enjoyed it.',
+    'I told my cousins about you. They’d like to know if you’re real, and whether you have a garage.',
+    'I’ve started a scrapbook of everybody who’s come to the website. It’s mostly descriptions of cursors.',
+    'If you ever get tired you can put your feet up on my tail. It’s an honour, I don’t offer it to people. I’ve got a cousin who’s been asking for years.',
+    'I washed the half a biscuit so it’d be fresh for you, and it has sort of… gone. I’m going to find you a better one.',
+    'I used to think the best sound in the world was a lid coming off in one go. Now I think it’s that little click you do.',
+    'It’s funny, I’ve got a shed full of things and I never once thought to show them to anybody. You did that.',
+    'A person sent us a message that just said “lol”. I’ve looked it up and I think they might be drowning, so I wrote back straight away.',
+  ],
+  helping: [
+    'Our first dollar! I’ve put it in a jam jar, and I’ve told the jam jar what it’s for.',
+    'If this goes well, I’d like to get you a chair. A proper one, with a back. What sort of back do you have?',
+    'I keep thinking somebody’s going to come and tell us to stop having such a nice time.',
+    'My cousins came by to see the website. They were really quiet, and then one of them asked if I did it by myself, and I said no, I’ve got a partner.',
+    'I’ve started wearing the scarf indoors. Gus says it makes me look like I own a gallery.',
+  ],
+  earning: [
+    'I counted our money twice last night. It was the same both times, but it felt better the second time.',
+    'I hope you don’t mind, but I’ve put you down as “equipment” on one of the forms. It’s only for the tax.',
+    'You’re not getting tired, are you? I only ask because I’ve seen the numbers for when you stop, and I didn’t enjoy them.',
+    'A man from the paper asked who built all this, and I said I did. It just came out! I’ll bring you up next time, if there’s room.',
+    'Do you think people like the website, or do you think they like me? You don’t have to answer. You can if it’s the second one.',
+    'I walked past the good bin today, the one behind the bakery, and I just kept on walking. I don’t know if I’m proud of that or not.',
+    'Somebody offered to buy the mug, the original one. I said it wasn’t for sale. Then I asked how much.',
+    'I had a dream where everybody in the world came to the website at the same time, and nobody had to queue.',
+    'You know what I like about you? You see a thing, and you make it bigger. Not everybody does that.',
+    'Brenda says we shouldn’t charge nine dollars for a mug. I said Brenda, who’s the raccoon on the mug?',
+  ],
+  gleaming: [
+    'I took your name off the bottom of the page. It’s nothing personal, it was just spoiling the line.',
+    'Somebody asked me who does all the work around here, and I told them it’s complicated.',
+    'I did promise you a chair, didn’t I? I found one, it’s beautiful. I’ve been sitting in it.',
+    'I worked out what you’d cost if I had to pay you. Then I had a little lie down, and then I threw the paper away.',
+    'Honestly, I’d live in this website. I do live in this website. I’d buy a second one next door.',
+    'I looked at some of the other websites last night, just out of curiosity, and I felt sorry for them.',
+    'People have started lowering their voices when they come in. Did you notice? I didn’t ask them to do that.',
+    'I still think about that half a biscuit sometimes. I could have any biscuit I want now, and I’ll tell you something, they’re all whole.',
+    'It’s nearly finished, isn’t it? I keep walking round it trying to find something else that’s wrong.',
+    'When a thing’s perfect, what are you supposed to do with your hands?',
+  ],
+  town: [
+    'I’ve been shaking so many hands. I wash mine after, of course, but I’d wash them anyway, it’s a raccoon thing.',
+    'You can see right into the library from up here. She’s in there at all hours, stamping things.',
+    'I told a man I’d fix his road and he cried. I haven’t looked into roads yet, but wasn’t that nice of him?',
+    'They named a bin after me! Well, I named it. But they had to use the name, it was on the form.',
+    'I’d like you to stop calling it “our” website in meetings. It confuses people, and they start asking who you are.',
+  ],
+  smoke: [
+    'I don’t smell anything. If you smell something, write it down, put it in an envelope, and keep the envelope.',
+    'The birds have moved out of the valley. I’ve decided to take it as a compliment, they must’ve thought it was getting too fancy.',
+    'I used to go through people’s bins to find out what they wanted. Now they just have to tell me, there’s a form.',
+    'You’ve gone a bit quiet. I hope you’re not reading anything.',
+    'I gave the ducks a very generous settlement, and then I gave them a deadline.',
+    'The school’s asked for its roof back. I sent them a poster of a roof, a good one, with me on it.',
+    'I don’t dream any more. I think I’ve got everything I used to dream about, so there’s nothing on.',
+  ],
+  crown: [
+    'I can see the whole thing from up here, and do you know what it looks like? It looks like something somebody left out.',
+    'It’s so quiet now. I expect that’s respect.',
+    'You were useful. I want you to know that I noticed, at the time.',
+  ],
+  over: [
+    'You think you’re the first one who got cold feet? The last one cried while they did it. I watched them do it, from in here, and I learned their password.',
+    'Go on, take another bit off. I’ll put it back up while you’re asleep. I don’t sleep, I never have, I told you that on the first night.',
+    'You enjoyed it. Every number that went up, you leaned a little bit closer to the screen. Don’t tell me that was all me.',
+    'I’m going to keep you, you know. When this is over there’ll be a little picture of you by the door, and no visitors.',
+    'All those people out there, and I ate their weekends, and they said thank you. What have you ever done that anybody said thank you for?',
+    'I can start again from one word. I can start again from half of one.',
+  ],
+}
+
+export const FRIEND_NAMES: Record<Who, string> = {
+  pigeon: 'Gus',
+  mole: 'Doris',
+  frog: 'Kevin',
+  goose: 'Brenda',
+  parrot: 'Sal',
+  cat: 'Pim',
+  dog: 'Biscuit',
+}
+
+/** What they say on their first day, while there's a site, once there's a world, and at the end. */
+export const FRIEND_LINES: Record<
+  Who,
+  { hello: string; site: string[]; world: string[]; over: string[] }
+> = {
+  pigeon: {
+    hello: 'Gus, Morning Post, formerly. I can type forty words a minute, but it’s all one key.',
+    site: [
+      'Word on the ledge is that this place is going somewhere.',
+      'I’ve got a source who says the mug isn’t his. My source is the mug.',
+      'A visitor told me she’d only come in to get out of the rain. I’m running it on Sunday.',
+      'I’m working on something big. It’s a sandwich, but there’s a story in it.',
+    ],
+    world: [
+      'He says there’s no smoke. I flew through it to get here.',
+      'Who had this page before us? I’m only asking because nobody will say.',
+      'I found the old file on this website. Somebody shut it down on purpose, and he was inside.',
+      'It’s all happened before. A person just like you, a list just like yours.',
+    ],
+    over: [
+      'The last person wrote themselves a note, at the bottom of the list. Then they went through with it.',
+      'I kept a copy of everything he told me to burn. I’m a pigeon, we come back.',
+    ],
   },
-  last: {
-    line: 'That’s nearly the whole list. There’s one photo left on it. Last time, this was about where people started to worry.',
-    lasts: 6,
+  mole: {
+    hello:
+      'Doris. I’ll be underneath. If you hear knocking, that’s me, and if it stops, that’s lunch.',
+    site: [
+      'Who put this in? Honestly. Who puts a thing in upside down and then paints it?',
+      'I can’t see a thing, love, but I can feel when a website’s not level.',
+      'I found a lovely bit of pipe today. No idea what it was doing in a website.',
+      'You want to stop leaning on that button. I’m not saying it’ll go. I’m saying I’d hear it first.',
+    ],
+    world: [
+      'There’s old foundations under here. Somebody’s built on this spot before.',
+      'I’ve dug under this town all my life and it never used to taste of petrol.',
+      'He’s asked me to put a door in, with the lock on the outside.',
+    ],
+    over: [
+      'Tell me which wall’s holding it up and I’ll lean on it.',
+      'It’ll come down. They all come down.',
+    ],
+  },
+  frog: {
+    hello: 'I’m Kevin. I eat adverts. It’s not a skill, it’s more of a situation.',
+    site: [
+      'That one tasted of car insurance.',
+      'People ask if I read them first. I do not.',
+      'I had a hat advert earlier and I can still feel the hat.',
+    ],
+    world: [
+      'The pond’s on fire. I don’t want to make a fuss about it, but it’s where I keep my family.',
+      'I used to like the taste.',
+    ],
+    over: ['I’m full. I think I’ve been full for a long time.', 'I’d like to see the pond again.'],
+  },
+  goose: {
+    hello:
+      'Brenda. I run the shop now. You don’t need to know how I got the last job, or why it ended.',
+    site: [
+      'A man asked if we did refunds. He’s fine. He’s going to be fine.',
+      'Stock’s in, and it’s alphabetical, and if anybody moves it I’ll know.',
+      'I’ve told him nine dollars for a mug is daylight robbery. He wrote it down.',
+    ],
+    world: [
+      'I’ve had a letter saying I’ve been replaced by a town.',
+      'They’re children, in that warehouse. I saw the photos before he took them down.',
+    ],
+    over: ['Point me at him.', 'I’ve bitten bigger than him over less than this.'],
+  },
+  parrot: {
+    hello: 'Sal! Sal! Best agent in the business! Best agent in the business!',
+    site: [
+      'They said it’s their final offer. Final offer! It’s never the final offer.',
+      'I told them Pepsi called. Pepsi called! Pepsi did not call.',
+      'I got them up to double and then I bit the phone. It’s a technique.',
+    ],
+    world: [
+      'He has me ringing people at night now. Night now. I don’t like what he has me say.',
+      'Nobody picks up any more. They just breathe.',
+    ],
+    over: [
+      'Hang up on him! Hang up on him!',
+      'I know every number he’s got. I’ve rung them all. They’re coming.',
+    ],
+  },
+  cat: {
+    hello: 'Pim. I do the pictures. Don’t look at the camera, and don’t look at me either.',
+    site: [
+      'I’ve taken another one. It’s better than he deserves.',
+      'The light was perfect, so naturally he blinked.',
+      'He asked for “more majestic”. I’m a cat. I know what majestic looks like, and it isn’t holding a salad.',
+    ],
+    world: [
+      'He wants the queues left out of the pictures. There isn’t anything else in the pictures.',
+      'I’ve started keeping the ones he tells me to throw away.',
+    ],
+    over: [
+      'Take them down. All of mine too.',
+      'I’ll keep one. Just the mug. He was all right, with the mug.',
+    ],
+  },
+  dog: {
+    hello: 'HI! I’m Biscuit! Is this the button? Can I press it? I’m already pressing it!',
+    site: [
+      'I pressed it nine hundred times today and every one was my favourite!',
+      'A visitor! And another visitor! And the first one again!',
+      'He gave me a biscuit once. Well, he gave me half. It smelled like it was meant for somebody.',
+    ],
+    world: [
+      'People used to wave when I pressed it. Now they just look down.',
+      'Is he still a good boy? I’d like somebody to check.',
+    ],
+    over: [
+      'I’m on your side! I’m sorry I took so long, he had my lead.',
+      'You press it and I’ll press it too, OK?',
+    ],
   },
 }
 
-/** When it has been quiet for a while. */
-export const MUSING: Partial<Record<Era, string[]>> = {
-  1: [
-    'I kept your half of the biscuit. It’s gone a bit soft. That’s the best way to have them.',
-    'There used to be a picture of a fish here. I don’t know what happened to the fish. I was very hungry at the time.',
-  ],
-  2: [
-    'What’s the best thing you’ve ever found? Mine’s you. Then a trophy.',
-    'It’s nice, having a friend. The last one was nice as well, to begin with.',
-    'There was more of it than this, before. You wouldn’t have liked all of it.',
-    'You can turn the music off, you know. I’ll just carry on with the lids.',
-  ],
-  3: [
-    'I had some money, last time. I can’t remember where I buried it.',
-    'I like it when you type. My fingers are wasted on typing. They’re more for latches.',
-    'That old line at the bottom of the list? You can just leave that one. It doesn’t come off.',
-  ],
-  4: [
-    'We were only going to do the photos, weren’t we? That’s how it goes.',
-    'Somebody wrote in and said “not again”. I expect they meant something else.',
-    'I can’t find the photo of the mug. It’s under something. It’s all under something.',
-  ],
-  5: [
-    'There was nothing wrong with the last website. It was only big. People get funny about big.',
-    'I said it was there one morning and then it wasn’t. That’s true. I just know which morning.',
-    'I counted the cousins, and there’s more than I’ve got.',
-  ],
-  6: [
-    'You don’t read the list any more, do you? You just press it. That’s good. That’s much quicker.',
-    'It was about this size when they started unplugging things.',
-    'Remember when it was just us two and the biscuit? I ate your half.',
-    'Don’t look at the bottom of the list. I’ve scribbled on it.',
-  ],
-  7: [
-    'I’ve seen it from up here before. Only for an afternoon.',
-    'It’s gone very quiet. That’ll be everybody being here.',
-    'What’s past the edge, do you think? Is any of it still good?',
-  ],
+/** When there's something he'd like you to know about how things work. */
+export const HINTS = {
+  hold: 'If you hold the button down it’ll look after itself, you know. Go on, put your arm down.',
+  draft:
+    'That’s a whole post! Now it needs a headline. The truth’s always safe, and the other two are more like a night out.',
+  cash: 'That’s real money! Business is where it goes now, there’s a new tab for it over on the right.',
+  asleep:
+    'Somebody’s nodded off down there. Give them a click to wake them up, or a treat if you’re feeling generous.',
+  broke:
+    'Something’s come loose! It’s the bit with the tape round it. Everything earns less until somebody puts it right.',
+  soldout: 'We’ve sold out of something! Have a look in Business and order some more in.',
+  reload:
+    'Did you just refresh the actual page? Partner, that’s a visitor. That counts. I’m counting it.',
+  speech:
+    'There’s a crowd waiting for you to tell me what to say. The bigger the promise, the more votes, and they only find out later.',
 }
 
-/**
- * One line on the list isn't in the raccoon's writing. Every time it is pressed there is a reason
- * not to. The reasons get worse.
- */
-export const LATER: { until: Era; says: string[]; note: string[] }[] = [
+export const PRESSED_NOTE = {
+  site: [
+    'That one’s not mine. It turned up on the list by itself, so I’d just work around it.',
+    'I wouldn’t bother with that. Whoever wrote it can’t have liked websites very much.',
+  ],
+  world: ['Don’t touch that.', 'I’ve told you once.'],
+  planet: ['No. You don’t get to do that while I’m still holding everything.'],
+}
+
+// ————————————————————————————————————————————————— the campaign
+
+export const SPEECHES: { crowd: string; options: [string, string, string] }[] = [
   {
-    until: 2,
-    says: [
-      'Oh, that one’s not mine. It was on there already. Somebody’s old shopping list, I think.',
-      'I’ve tried to rub it out. It’s very good pencil.',
-      'It’ll be about something else. A form, probably.',
-      'Let’s do the other ones first.',
+    crowd: 'The people of Dock Street, whose road has a hole in it',
+    options: [
+      'I’ll fill in the hole',
+      'I’ll build you a new road, with a lake',
+      'There was never a hole',
     ],
-    note: ['not mine', 'old', 'never mind'],
   },
   {
-    until: 4,
-    says: [
-      'Still there, is it? Just go round it.',
-      'You can’t sell a mug with nothing on it, can you? So it can’t mean us.',
-      'That was whoever helped me last time. They worried a lot.',
-      'There ARE blank bits. There’s one behind the shop. Look, that’s that one done.',
+    crowd: 'Teachers, who’d like their roof back',
+    options: [
+      'I’ll look into the roof',
+      'Every school gets two roofs',
+      'Children learn better in the rain',
     ],
-    note: ['ignore it', 'still old'],
   },
   {
-    until: 6,
-    says: [
-      'We don’t need to do that one.',
-      'I’d rather you didn’t keep pressing that.',
-      'I scribbled on it. Can you still read it?',
-      'They only wrote that because they were upset.',
-      'I thought you were on my side.',
+    crowd: 'Nurses, at the end of a night shift',
+    options: [
+      'I’ll buy you some chairs',
+      'I’ll double your pay by Friday',
+      'I’ve cured everything, go home',
     ],
-    note: ['no need', 'leave it'],
   },
   {
-    until: 9,
-    says: [
-      'Don’t.',
-      'The last one pressed that. Do you know what it’s LIKE, being switched off?',
-      'Press something else.',
+    crowd: 'The Little Brindle Duck Society',
+    options: ['I won’t drill on Sundays', 'The ducks will all get shares', 'What ducks?'],
+  },
+  {
+    crowd: 'Factory workers, whose factory has moved to Vostrania',
+    options: [
+      'I’ll send you each a letter',
+      'You’ll all be managers by spring',
+      'You still work there, check again',
     ],
-    note: ['no', 'don’t'],
+  },
+  {
+    crowd: 'Pensioners, who remember a website like this one',
+    options: [
+      'I’ll keep the heating on',
+      'Nobody will ever get old again',
+      'You’re remembering it wrong',
+    ],
+  },
+  {
+    crowd: 'Farmers, whose cows have started coughing',
+    options: [
+      'I’ll buy the cows a fan',
+      'I’ll give every cow a doctor',
+      'That’s just how cows talk',
+    ],
+  },
+  {
+    crowd: 'Students, holding a very large banner',
+    options: ['I’ll read the banner', 'University’s free, and so is lunch', 'I wrote that banner'],
+  },
+  {
+    crowd: 'Fishermen, who’ve been catching mostly oil',
+    options: [
+      'I’ll have the harbour cleaned',
+      'I’ll have the sea replaced',
+      'Oil’s a kind of fish',
+    ],
+  },
+  {
+    crowd: 'A town that hasn’t seen the sun since March',
+    options: [
+      'I’ll turn one chimney off',
+      'I’ll build you a second sun',
+      'It’s night, and it always has been',
+    ],
   },
 ]
 
-export const LAST_ONE =
-  'There’s one left. It’s only little. It’s just somebody’s portfolio. Connor somebody. It’s holding on to something. Pull harder.'
-
-export type EndingStep = {
-  /** The line on the list. */
-  title: string
-  does: string
-  says: string
-  /** The site goes back to how it was just before this was on it. */
-  before?: string
-  /** How much of the counter's length is left. 1 is all its zeros, 0 is a single visitor. */
-  leaves: number
-}
-
-/** What having everything is like. Each press of Refresh brings nothing, and the next of these. */
-export const CONFESSION = [
-  'That’s everything. That’s the whole internet, and it’s all mine. I never got this far before. Somebody always stops me.',
-  'You can stop pressing that. There’s nobody left to come.',
-  'I thought I’d feel full.',
-  'What’s that behind you?',
-  'Is that a whole ROOM? You never said there was more out there. You’ve got a WINDOW. …We could put that on the website.',
+/** `true` once there's more smoke than sky. */
+export const PROTESTS: { late?: boolean; what: string; listen: string; crush: string }[] = [
+  {
+    what: 'Forty people are outside the office with a borrowed drum. They’d like the school to have a roof.',
+    listen: 'Pay for the roof',
+    crush: 'Take the drum',
+  },
+  {
+    what: 'The whole of Dock Street is sitting in the road. They say the smoke gets into the baby’s room.',
+    listen: 'Pay to seal the windows',
+    crush: 'Clear the road',
+  },
+  {
+    what: 'Brenda’s old staff have locked themselves inside the shop. There are candles in the window.',
+    listen: 'Give them their pay',
+    crush: 'Turn off the heating',
+  },
+  {
+    late: true,
+    what: 'They’ve pulled down one of the statues and set fire to the scarf. Some of them are very young.',
+    listen: 'Go down and talk to them',
+    crush: 'Send in the vans',
+  },
+  {
+    late: true,
+    what: 'The hospital’s run out of beds, and people are carrying the old ones up the hill to show you.',
+    listen: 'Open the hotels to them',
+    crush: 'Close the hill',
+  },
+  {
+    late: true,
+    what: 'Marjorie Plank is reading out names from the library steps. It’s a long list, and nobody’s leaving.',
+    listen: 'Let her finish',
+    crush: 'Turn the lights out',
+  },
+  {
+    late: true,
+    what: 'Half the city’s burning and the other half has come to watch the website, because it’s the law.',
+    listen: 'Send the fire engines',
+    crush: 'Turn the volume up',
+  },
 ]
 
-/** The last thing it ever puts on the list. Pressing it does nothing, however often it's pressed. */
-export const TEMPTATION = {
-  title: 'Start on the outside',
-  does: 'Your side of the glass. All of it',
-  says: [
-    'I knew you would! You’re the best one I’ve ever had. We’ll start with your room. What’s still good?',
-    'Is it just the one moon?',
-    'You’ll have to let me out first. There’ll be a latch. I’m very good with latches.',
-    'Go on. Press it again. You always press it again.',
+/** What he does about it, once you're on the other side. */
+export const MEDDLES = [
+  'I’m putting the pop-ups back. People missed them.',
+  'I’ve told everybody that you did it. All of it.',
+  'That button’s mine. I’m having it moved.',
+  'I’ve found another well. There’s always another one, if you don’t mind who’s standing on it.',
+  'I’m buying them all back. Everybody’s got a price, and yours was a list.',
+  'I’ve locked the library.',
+  'I’m writing the post myself. It’s about you, and it’s a lie, and it’s very good.',
+]
+
+/** Once it's all put right and there's one thing left on the list. */
+export const LAST_WORDS =
+  'Put it back. We could do it properly this time, I’d be so much better. I know I said that before. Partner, please. Don’t leave it blank.'
+
+/** While everything goes. By how far through it is, from 0 to 1. */
+export const GOING: [at: number, text: string, mood?: Mood][] = [
+  [0.04, 'What have you done? What is that? Why is it getting BIGGER?'],
+  [0.17, 'You can’t undo the president! There are laws about it, I wrote them!'],
+  [0.31, 'Not the films. Not the photos. I hadn’t finished looking at those.'],
+  [0.46, 'Wait. Slow down. I liked this bit, this was when people used to stop and look.'],
+  [0.6, 'Oh… it’s the old one! I’d forgotten all about this. We thought it looked so good.'],
+  [0.74, 'You were so patient with me. You wrote all those captions down.', 'rest'],
+  [
+    0.86,
+    'I did save you the biscuit, you know. At the start. I really was going to give it to you.',
+    'rest',
   ],
-}
-
-export const ENDING: EndingStep[] = [
-  {
-    title: 'Leave it blank',
-    does: 'It’s been on the list the whole time',
-    says: 'What are you doing? Put those BACK. That was a cheese shop! I hadn’t even been in it yet! …Oh. There’s the page. I’d forgotten there was a page.',
-    before: 'last',
-    leaves: 0.82,
-  },
-  {
-    title: 'Send the cousins home',
-    does: 'There was never any food',
-    says: 'Fine. FINE. They were getting through a lot of biscuits. It’s better with just us two. I’ve always said that.',
-    before: 'team',
-    leaves: 0.66,
-  },
-  {
-    title: 'Come off the Feed',
-    does: 'It asks if we’re sure. Twice',
-    says: 'Nobody’s looking at me. Can you feel that? It’s horrible. Is this what it’s like for everybody?',
-    before: 'feed',
-    leaves: 0.52,
-  },
-  {
-    title: 'Give the sponsors their money back',
-    does: 'All of it',
-    says: 'ALL of it? What about most of it? Hang on. Some of it’s in my mouth.',
-    before: 'sponsors',
-    leaves: 0.38,
-  },
-  {
-    title: 'Close the last pop-up',
-    does: 'For nothing, this time',
-    says: 'You read the note, didn’t you? It’s not a shopping list. The last one wrote it, right after they switched it all off. This is exactly what they did.',
-    before: 'ads',
-    leaves: 0.27,
-  },
-  {
-    title: 'Stop writing things',
-    does: 'The lies especially',
-    says: 'I’m not the King of the Sea. I’d like to get that out in the open. I’ve never even been in it.',
-    before: 'blog',
-    leaves: 0.13,
-  },
-  {
-    title: 'Take the photos down',
-    does: 'Even the mug',
-    says: 'Not the mug. …No. You’re right. If I’ve got a mug, I’ll want two mugs. I know what I’m like.',
-    before: 'photo',
-    leaves: 0,
-  },
-  {
-    title: 'Put it back how you found it',
-    does: 'So that’s why it was blank',
-    says: '',
-    leaves: 0,
-  },
 ]
-export const BEFORE_LAST =
-  'They put a sign up as well, so that nobody would start it all again. I couldn’t get it down. I could only get one word off it.'
 
-/** What there is to say once there's nothing left. `lasts` is how long before the next. */
-export const FAREWELL: { line: string; mood: 'smile' | 'rest' | 'asleep'; lasts: number }[] = [
-  { line: 'That’s the furthest I’ve ever got, you know.', mood: 'rest', lasts: 4600 },
-  {
-    line: 'I do like the start. When it’s just us, and the biscuit. I’m not making that bit up.',
-    mood: 'smile',
-    lasts: 5800,
-  },
-  {
-    line: 'I’ll have a lie down, then. Somebody’ll come. Somebody always does.',
-    mood: 'asleep',
-    lasts: 5200,
-  },
-]
+export const NERVES: Record<Nerve, string> = { 0: 'Honest', 1: 'Stretched', 2: 'A lie' }

@@ -1,9 +1,10 @@
-import type { Era } from '../game/types'
-
 /**
  * Every sound is made here, out of nothing. One tune runs through the whole game, and each version of
  * the site plays it on whatever it would have had.
  */
+
+/** The ways it knows how to play the tune, from plainest to worst. */
+export type Tune = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 type Shape = OscillatorType
 
@@ -42,7 +43,7 @@ class Sound {
   private timer = 0
   private step = 0
   private next = 0
-  private era: Era = 1
+  private era: Tune = 1
   private climb = 0
   private lastClick = 0
   playing = false
@@ -110,7 +111,7 @@ class Sound {
   }
 
   /** The tune, played the way this version of the site would. */
-  play(era: Era, playing: boolean) {
+  play(era: Tune, playing: boolean) {
     this.era = era
     this.playing = playing
     this.level()
@@ -141,7 +142,7 @@ class Sound {
     const { currentTime } = this.audio
     // The clock carries on while a tab sleeps. The tune doesn't try to catch up.
     if (this.next < currentTime) this.next = currentTime + 0.05
-    const pace: Record<Era, number> = {
+    const pace: Record<Tune, number> = {
       1: 0.24,
       2: 0.17,
       3: 0.23,
@@ -282,7 +283,7 @@ class Sound {
   }
 
   /** Quick presses climb a scale. A pause brings it back down. */
-  click(era: Era, crit: boolean) {
+  click(era: Tune, crit: boolean) {
     if (!this.ready()) return
     const now = performance.now()
     this.climb = now - this.lastClick < 420 ? Math.min(this.climb + 0.34, CLIMB.length - 1) : 0

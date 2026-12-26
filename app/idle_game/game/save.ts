@@ -7,8 +7,7 @@ export const load = (): GameState | null => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as GameState | null
     if (saved?.version !== SAVE_VERSION) return null
-    // JSON has no Infinity, which is how long a bug stays.
-    saved.bugs.list = saved.bugs.list.map((bug) => ({ ...bug, left: bug.left ?? Infinity }))
+
     // Anything added since the save was made starts out fresh.
     return { ...freshState(), ...saved }
   } catch {

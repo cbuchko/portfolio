@@ -1,0 +1,133 @@
+import type { Game } from '../engine'
+import { HINTS } from '../story'
+import { GOODS_NAMES } from '../words'
+import type { Price, Product } from '../types'
+import { between, pick } from '../random'
+
+/** Cheap, fair and cheeky: what each does to the price, and to how many people want one. */
+export const PRICES = [
+  { name: 'Cheap', price: 0.6, wants: 2 },
+  { name: 'Fair', price: 1, wants: 1 },
+  { name: 'Cheeky', price: 2.4, wants: 0.35 },
+] as const
+/** People will pay anything for whatever everybody else has. */
+const CRAZE = { times: 4, cheeky: 0.9 }
+const CRAZE_LASTS = 50
+const RATE = 0.22
+
+export const holds = (game: Game) => (game.has('boxes') ? 180 : 60)
+const customers = (game: Game) => (game.has('shelf') ? 2 : 1) * (game.has('flagship') ? 4 : 1)
+
+/** What one of them sells for. */
+export const price = (game: Game, index: number, { level, price: at }: Product) =>
+  game.cash() *
+  0.8 *
+  1.55 ** index *
+  1.3 ** (level - 1) *
+  PRICES[at].price *
+  (game.has('window') ? 2 : 1) *
+  game.pays('shop')
+
+/** How many of them go in a second. */
+export const selling = (game: Game, index: number, { price: at, stock }: Product) => {
+  if (stock <= 0) return 0
+  const craze = game.state.shop.trend === index
+  const wants = craze && at === 2 ? CRAZE.cheeky : PRICES[at].wants
+  return RATE * customers(game) * wants * (craze ? CRAZE.times : 1)
+}
+
+export const takes = (game: Game) => {
+  if (game.has('crown')) return 0
+  let sum = 0
+  const { products } = game.state.shop
+  for (const id in products)
+    sum += selling(game, +id, products[id]) * price(game, +id, products[id])
+  return sum
+}
+
+export const stockCost = (game: Game, index: number, product: Product) =>
+  game.has('overseas')
+    ? 0
+    : (holds(game) - product.stock) * price(game, index, { ...product, price: 1 }) * 0.22
+
+/** The next thing to sell, or one more grade of something that's already on sale. */
+export const levelCost = (index: number, level: number) =>
+  22 * 3.6 ** index * (level ? 0.8 * 1.62 ** level : 1)
+
+export const nextProduct = (game: Game) => {
+  const many = Object.keys(game.state.shop.products).length
+  return many < GOODS_NAMES.length ? many : -1
+}
+
+export const buyLevel = (game: Game, index: number) => {
+  const { state } = game
+  const before = state.shop.products[index]
+  const cost = levelCost(index, before?.level ?? 0)
+  if (!game.has('giftshop') || state.money < cost || (!before && nextProduct(game) !== index))
+    return false
+  state.money -= cost
+  const product = before
+    ? { ...before, level: before.level + 1 }
+    : { level: 1, stock: holds(game), price: 1 as Price, sold: 0 }
+  state.shop.products = { ...state.shop.products, [index]: product }
+  game.work()
+  game.emit({ type: 'bought', id: `product-${index}`, first: !before })
+  return true
+}
+
+const change = (game: Game, index: number, by: Partial<Product>) => {
+  const { shop } = game.state
+  shop.products = { ...shop.products, [index]: { ...shop.products[index], ...by } }
+}
+
+export const setPrice = (game: Game, index: number, at: Price) => {
+  change(game, index, { price: at })
+  game.work()
+}
+
+export const restock = (game: Game, index: number) => {
+  const { state } = game
+  const product = state.shop.products[index]
+  if (!product) return false
+  const cost = stockCost(game, index, product)
+  // Whatever can be afforded. An empty shelf nobody can fill would be the end of the shop.
+  const part = cost > 0 ? Math.min(1, state.money / cost) : 1
+  if (part <= 0.02) return false
+  state.money -= cost * part
+  change(game, index, { stock: product.stock + (holds(game) - product.stock) * part })
+  game.work()
+  return true
+}
+
+export const tick = (game: Game, dt: number) => {
+  const { shop, stage } = game.state
+  if (!game.has('giftshop') || (stage !== 'site' && stage !== 'world')) return
+  const ids = Object.keys(shop.products).map(Number)
+  if (!ids.length) return
+  shop.trendLeft -= dt
+  if (shop.trendLeft <= 0) {
+    const others = ids.filter((id) => id !== shop.trend)
+    shop.trend = shop.trend < 0 && others.length ? pick(others) : -1
+    shop.trendLeft = CRAZE_LASTS * (shop.trend < 0 ? between(0.6, 1) : 1)
+    game.work()
+  }
+  let out = false
+  for (const id of ids) {
+    const product = shop.products[id]
+    if (product.stock <= 0) continue
+    const sold = Math.min(product.stock, selling(game, id, product) * dt)
+    const amount = sold * price(game, id, product)
+    game.bank('', amount)
+    if (Math.floor(product.sold + sold) > Math.floor(product.sold)) {
+      shop.sold += 1
+      game.emit({ type: 'sold', product: id, amount: price(game, id, product) })
+    }
+    change(game, id, { stock: product.stock - sold, sold: product.sold + sold })
+    if (product.stock - sold <= 0) {
+      out = true
+      game.emit({ type: 'soldout', product: id })
+      game.hint('soldout', HINTS.soldout)
+    }
+  }
+  if (out) game.work()
+}

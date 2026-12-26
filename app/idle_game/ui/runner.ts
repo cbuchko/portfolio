@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useEffectEvent, useSyncExternalStore } from 'react'
-import { flushSync } from 'react-dom'
 import { Game } from '../game/engine'
 import { forget, load, save } from '../game/save'
 import type { GameEvent } from '../game/types'
@@ -17,6 +16,8 @@ export class Runner {
   game: Game
   /** What came in while they were gone, until it has been read. */
   welcome = 0
+  /** What refreshing the real page was worth, until it's been shown. */
+  reloaded = 0
   private frame = 0
   private then = 0
   private sinceDraw = 0
@@ -27,7 +28,17 @@ export class Runner {
   constructor() {
     const saved = load()
     this.game = new Game(saved ?? undefined)
-    if (saved) this.comeBack((Date.now() - saved.savedAt) / 1000)
+    if (!saved) return
+    this.comeBack((Date.now() - saved.savedAt) / 1000)
+    this.noticeReload()
+  }
+
+  /** Refreshing the browser counts. It's a visitor, isn't it? */
+  private noticeReload() {
+    const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+    // Starting over refreshes the page as well, and there's nobody here yet to notice that.
+    if (entry?.type !== 'reload' || this.game.state.clicks < 13) return
+    this.reloaded = this.game.reloaded()
   }
 
   private comeBack(seconds: number) {
@@ -35,8 +46,14 @@ export class Runner {
     this.welcome = this.game.away(seconds)
   }
 
+  private fit = () => {
+    this.game.small = innerWidth < 860
+  }
+
   start() {
     this.then = performance.now()
+    this.fit()
+    window.addEventListener('resize', this.fit)
     this.frame = requestAnimationFrame(this.step)
     const hidden = () => {
       if (document.hidden) save(this.game.state)
@@ -47,6 +64,7 @@ export class Runner {
       cancelAnimationFrame(this.frame)
       document.removeEventListener('visibilitychange', hidden)
       window.removeEventListener('pagehide', hidden)
+      window.removeEventListener('resize', this.fit)
       save(this.game.state)
     }
   }
@@ -82,21 +100,6 @@ export class Runner {
   act = (what: (game: Game) => void) => {
     what(this.game)
     this.draw()
-  }
-
-  /** The same, with the whole page changing over from the old one to the new one. */
-  change = (kind: string, what: (game: Game) => void) => {
-    const root = document.documentElement
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!document.startViewTransition || still) {
-      this.act(what)
-      return
-    }
-    root.dataset.pcReveal = kind
-    const transition = document.startViewTransition(() => flushSync(() => this.act(what)))
-    // One that is skipped still made its change.
-    transition.ready.catch(() => {})
-    transition.finished.catch(() => {}).finally(() => delete root.dataset.pcReveal)
   }
 
   onDraw = (drawer: () => void) => {

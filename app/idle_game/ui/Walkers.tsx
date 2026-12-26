@@ -1,0 +1,264 @@
+import { useRef } from 'react'
+import { EVERYBODY } from '../game/jobs/friends'
+import * as friends from '../game/jobs/friends'
+import { FRIEND_NAMES } from '../game/story'
+import type { Who } from '../game/types'
+import { doing } from './Panel'
+import { Friendly } from './parts'
+import { useFrame, useGame, useGameEvent, useRunner } from './runner'
+
+/**
+ * Everybody who works here. They potter about along the bottom of the page until there's something
+ * to do, and then they go to wherever it is and do it there, where it can be seen.
+ */
+
+const FLIES: Partial<Record<Who, true>> = { pigeon: true, parrot: true }
+const PACE: Record<Who, number> = {
+  pigeon: 260,
+  parrot: 280,
+  mole: 210,
+  frog: 230,
+  goose: 150,
+  cat: 170,
+  dog: 250,
+}
+
+/** How each of them gets about: how far off the ground, how squashed, and how far over. */
+const gait = (
+  who: Who,
+  t: number,
+  moving: boolean
+): [lift: number, squash: number, lean: number] => {
+  if (!moving) return [0, 1 + Math.sin(t * 2.4) * 0.018, 0]
+  const beat = Math.abs(Math.sin(t * 9))
+  switch (who) {
+    case 'frog': {
+      const hop = Math.abs(Math.sin(t * 5.4))
+      return [hop * 34, 0.9 + hop * 0.2, 0]
+    }
+    case 'goose':
+      return [beat * 3, 1, Math.sin(t * 9) * 7]
+    case 'dog':
+      return [beat * 13, 0.95 + beat * 0.1, Math.sin(t * 18) * 3]
+    case 'cat':
+      return [beat * 2, 1, 0]
+    case 'pigeon':
+    case 'parrot':
+      return [10 + Math.sin(t * 13) * 5, 1, Math.sin(t * 13) * 4]
+    case 'mole':
+      return [0, 1, 0]
+  }
+}
+
+const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) => {
+  const { act, game } = useRunner()
+  const me = useRef<HTMLButtonElement>(null)
+  const body = useRef<HTMLSpanElement>(null)
+  const bar = useRef<HTMLElement>(null)
+  const tongue = useRef<HTMLElement>(null)
+  const now = useRef({
+    x: 60 + at * 90,
+    y: 0,
+    toX: 0,
+    toY: 0,
+    wait: 0,
+    look: 0,
+    face: 1,
+    pop: 0,
+    there: false,
+  })
+  const asleep = useGame(({ state }) => !!state.friends[who]?.asleep)
+  const target = useGame(({ state }) => state.friends[who]?.work?.target)
+  useGameEvent((event) => {
+    if (event.type === 'click' && !event.byHand && who === 'dog') now.current.pop = 1
+    if (event.type === 'woke' && event.who === who) now.current.pop = 1.6
+  })
+  useFrame((dt, time) => {
+    const layer = me.current?.parentElement?.getBoundingClientRect()
+    if (!me.current || !body.current || !layer) return
+    const one = now.current
+    const size = me.current.offsetWidth
+    const friend = game.state.friends[who]
+    const t = time / 1000 + at * 1.7
+    one.wait -= dt
+    one.look -= dt
+    if (one.look <= 0) {
+      // Where everything is only gets looked up a few times a second.
+      one.look = 0.15
+      const floor =
+        Math.min(
+          layer.bottom,
+          ...[...document.querySelectorAll('.pc .dock, .pc .cards-left > *')].map(
+            (box) => box.getBoundingClientRect().top
+          )
+        ) - layer.top
+      const ground = floor - size * 1.2
+      const spot = whereIs(
+        who,
+        asleep ? undefined : friend?.work?.target,
+        layer,
+        size,
+        ground,
+        small
+      )
+      one.there = !!spot
+      if (spot) {
+        one.toX = spot.x
+        one.toY = spot.y
+      } else {
+        one.toY = ground
+        if (asleep) one.toX = one.x
+        else if (one.wait <= 0 || one.toX > layer.width - size) {
+          one.wait = 3 + Math.random() * 7
+          one.toX = 10 + Math.random() * (layer.width - size - 20)
+          // Nobody stands in front of the button. It's the one rule they've got.
+          const button = document.querySelector('.pc .site .refresh')?.getBoundingClientRect()
+          if (button && button.top < layer.top + floor && button.bottom > layer.top + ground) {
+            const left = button.left - layer.left - size
+            const right = button.right - layer.left
+            if (one.toX > left && one.toX < right)
+              one.toX = left > size ? left * Math.random() : right
+          }
+        }
+      }
+      if (!one.y) one.y = ground
+    }
+    const dx = one.toX - one.x
+    const dy = one.toY - one.y
+    const far = Math.hypot(dx, dy)
+    const moving = far > 3
+    if (moving) {
+      const pace = PACE[who] * (one.there ? 1.7 : 0.4) * (small ? 0.8 : 1)
+      const step = Math.min(far, pace * dt)
+      one.x += (dx / far) * step
+      one.y += (dy / far) * step
+      if (Math.abs(dx) > 2) one.face = dx < 0 ? -1 : 1
+    }
+    one.pop = Math.max(0, one.pop - dt * 5)
+    const work = one.there && !moving
+    const [lift, squash, lean] = gait(who, t, moving)
+    const busy = work ? Math.abs(Math.sin(t * 11)) : 0
+    const over = asleep ? 84 : lean + (work && who !== 'cat' ? Math.sin(t * 11) * 6 : 0)
+    me.current.style.transform = `translate(${one.x}px, ${one.y - lift - one.pop * 10}px)`
+    body.current.style.transform = `scale(${one.face}, 1) rotate(${over}deg) scale(1, ${(squash - busy * 0.05).toFixed(3)})`
+    // Doris goes underneath, and all anybody sees is the earth moving.
+    me.current.dataset.dig = who === 'mole' && moving && one.there ? '' : 'no'
+    if (bar.current) {
+      const done = friend?.work?.done ?? 0
+      const shows = work && who !== 'pigeon' && who !== 'dog'
+      bar.current.style.opacity = shows ? '1' : '0'
+      bar.current.style.setProperty('--part', String(done))
+    }
+    if (tongue.current) {
+      const ad =
+        friend?.work &&
+        document.querySelector(`[data-ad="${friend.work.id}"]`)?.getBoundingClientRect()
+      const out = work && ad ? Math.sin(Math.min(1, friend!.work!.done) * Math.PI) : 0
+      tongue.current.style.opacity = out ? '1' : '0'
+      if (ad && out) {
+        const x = ad.left + ad.width / 2 - layer.left - (one.x + size / 2)
+        const y = ad.top + ad.height / 2 - layer.top - (one.y + size * 0.5)
+        tongue.current.style.transform = `rotate(${Math.atan2(y, x)}rad) scaleX(${(Math.hypot(x, y) * out) / 100})`
+      }
+    }
+  })
+  return (
+    <button
+      ref={me}
+      className="walker"
+      data-who={who}
+      data-asleep={asleep || undefined}
+      aria-label={asleep ? `Wake ${FRIEND_NAMES[who]}` : FRIEND_NAMES[who]}
+      onClick={() => {
+        now.current.pop = 1.4
+        if (asleep) act((state) => friends.wake(state, who))
+      }}
+    >
+      {who === 'frog' && <i ref={tongue} className="tongue" />}
+      <span ref={body} className="walker-body">
+        <Friendly who={who} sharp={72} />
+      </span>
+      <span className="mound" />
+      <span className="walker-says">
+        {asleep ? (
+          <>
+            <b className="zzz">Z</b> Click to wake {FRIEND_NAMES[who]}
+          </>
+        ) : target && who !== 'dog' && who !== 'pigeon' ? (
+          doing(who, target)
+        ) : (
+          FRIEND_NAMES[who]
+        )}
+        <i ref={bar} className="walker-bar" />
+      </span>
+    </button>
+  )
+}
+
+/** Where on the screen somebody has to be to do what they're doing. Nowhere, if it can't be seen. */
+const whereIs = (
+  who: Who,
+  target: string | undefined,
+  layer: DOMRect,
+  size: number,
+  ground: number,
+  small: boolean
+) => {
+  if (!target) return null
+  const find = (selector: string) =>
+    document.querySelector(`.pc ${selector}`)?.getBoundingClientRect()
+  const place = (x: number, y: number) => ({
+    x: Math.max(4, Math.min(layer.width - size - 4, x - layer.left)),
+    y: Math.max(8, Math.min(ground, y - layer.top)),
+  })
+  if (target === 'button') {
+    const page = small ? undefined : find('.site .refresh')
+    const on = page && page.top - layer.top < ground + size * 0.7 && page.bottom > layer.top + 20
+    const box = on ? page : find('.dock .refresh')
+    return box
+      ? {
+          x: box.left - layer.left - size * (on ? 1.02 : 0.3),
+          y: on ? box.bottom - layer.top - size * 1.2 : ground,
+        }
+      : null
+  }
+  if (target.startsWith('ad-')) {
+    const box = find(`[data-ad="${target.slice(3)}"]`)
+    return box ? place(box.left - size * 0.7, box.bottom - size * 0.8) : null
+  }
+  if (target === 'call') {
+    const box = find('.call')
+    return box ? place(box.right - size * 1.2, box.top - size * 1.12) : null
+  }
+  if (small) return null
+  const box = find(`.site #${target}`)
+  if (!box) return null
+  const top = Math.max(box.top, layer.top + 60)
+  const bottom = Math.min(box.bottom, layer.top + ground + size)
+  if (bottom - top < 70) return null
+  // Up against the thing itself, and never all in the same spot.
+  const across = { pigeon: 0.86, goose: 0.7, cat: 0.08, mole: 0.42 }[who as 'mole'] ?? 0.5
+  return place(
+    box.left + box.width * across,
+    FLIES[who] ? top + 20 : (top + bottom) / 2 - size * 0.4
+  )
+}
+
+export const Walkers = ({ small }: { small: boolean }) => {
+  const here = useGame((game) => {
+    const { state } = game
+    // They've got no say in it once he's king, until somebody gives them one.
+    if (state.stage === 'planet' && !game.has('u-friends')) return ''
+    return EVERYBODY.filter((who) => state.friends[who]).join(' ')
+  })
+  return (
+    <div className="walkers">
+      {here
+        .split(' ')
+        .filter(Boolean)
+        .map((who, at) => (
+          <Walker key={who} who={who as Who} at={at} small={small} />
+        ))}
+    </div>
+  )
+}
