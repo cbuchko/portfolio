@@ -6,11 +6,12 @@ import * as bugs from '../game/jobs/bugs'
 import { short } from '../game/numbers'
 import type { Nerve } from '../game/types'
 import type { Stage } from '../fx/stage'
+import { BossView, useControls } from './Boss'
 import { Dock } from './Dock'
 import { Effects } from './Effects'
-import { Blank, Ending } from './Ending'
 import { Panel } from './Panel'
 import { PopUps } from './PopUps'
+import { Rewind } from './Rewind'
 import { Runner, RunnerContext, useGame, useRunner } from './runner'
 import { Pinned, Site } from './Site'
 import { Tab } from './Tab'
@@ -54,6 +55,7 @@ const Game = () => {
   const hot = useGame(({ state }) => state.frenzy > 0)
   const confetti = useGame((game) => game.shows('confetti'))
 
+  useControls()
   useEffect(() => runner.start(), [runner])
   useEffect(() => {
     const site = root.current?.querySelector('.site')
@@ -108,32 +110,31 @@ const Game = () => {
       data-hot={hot || undefined}
       data-confetti={confetti || undefined}
     >
-      {stage === 'blank' ? (
-        <Blank />
-      ) : (
-        <>
-          <div
-            className="view"
-            data-small={small || stage === 'planet' || undefined}
-            onPointerDown={({ button, target }) => {
-              // From far enough back the whole view's a button.
-              if (!button && (target as HTMLElement).matches('.view[data-small] .land'))
-                runner.act((game) => game.press())
-            }}
-          >
-            <World>
-              <Site />
-              {!over && <PopUps />}
-            </World>
-            {!over && <Walkers small={small || stage === 'planet'} />}
-            {!over && <Pinned small={small || stage === 'planet'} />}
-            <Dock small={small || stage === 'planet'} />
-            <Welcome />
-          </div>
-          {!over && <Panel />}
-        </>
-      )}
-      {over && <Ending />}
+      <div
+        className="view"
+        data-small={small || stage === 'planet' || undefined}
+        onPointerDown={({ button, target }) => {
+          // From far enough back the whole view's a button.
+          if (!button && (target as HTMLElement).matches('.view[data-small] .land'))
+            runner.act((game) => game.press())
+        }}
+      >
+        <World>
+          <Site />
+          {!over && <PopUps />}
+        </World>
+        {stage === 'planet' && <BossView />}
+        {over && <Rewind />}
+        {!over && stage !== 'planet' && (
+          <>
+            <Walkers small={small} />
+            <Pinned small={small} />
+          </>
+        )}
+        <Dock small={small || stage === 'planet'} />
+        <Welcome />
+      </div>
+      <Panel />
       <Tab />
       <Effects root={root} stageRef={stageRef} />
     </div>
@@ -147,11 +148,12 @@ export const PortfolioClicker = () => {
     () => true,
     () => false
   )
-  return here ? <Start /> : <div className="pc" />
+  const [go, setGo] = useState(0)
+  return here ? <Start key={go} again={() => setGo(go + 1)} /> : <div className="pc" />
 }
 
-const Start = () => {
-  const [runner] = useState(() => new Runner())
+const Start = ({ again }: { again: () => void }) => {
+  const [runner] = useState(() => new Runner(again))
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development') return
     // For trying things out from the console.

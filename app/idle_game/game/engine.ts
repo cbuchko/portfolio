@@ -1,19 +1,12 @@
-import {
-  CAUSES,
-  FRIEND_LINES,
-  HINTS,
-  LAST_WORDS,
-  MUSINGS,
-  PRESSED_NOTE,
-  SIGN,
-  WAKING,
-} from './story'
+import { CAUSES, FRIEND_LINES, HINTS, MUSINGS, PRESSED_NOTE, SIGN, WAKING } from './story'
 import type { Aside, Care, GameEvent, GameState, Job, Mood, Stage, Tab, Who, Purse } from './types'
-import { baseCost, MORE, UNDOING, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+import { baseCost, MORE, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
 import * as ads from './jobs/ads'
 import * as blog from './jobs/blog'
 import * as queue from './jobs/queue'
+import * as boss from './jobs/boss'
 import * as bugs from './jobs/bugs'
+import { UNDOING } from './fight'
 import * as friends from './jobs/friends'
 import * as rivals from './jobs/rivals'
 import * as shop from './jobs/shop'
@@ -68,7 +61,6 @@ export const freshState = (): GameState => ({
   money: 0,
   earned: 0,
   votes: 0,
-  allies: 0,
   clicks: 0,
   stage: 'site',
   looks: {},
@@ -137,7 +129,7 @@ export const freshState = (): GameState => ({
   town: { lots: [], next: 0, listed: 0, sold: 0 },
   asked: {},
   stuck: {},
-  planet: { meddle: null, nextMeddle: 14, pushed: 0, since: 0 },
+  planet: boss.fresh(),
 })
 
 /** The camera's come this far back, and the page is under two thirds of the size it was. */
@@ -178,7 +170,7 @@ export class Game {
       state.asides,
       state.rivals.sites,
       [state.line, ...state.queue],
-      [state.sponsors.call, state.world.speech, state.world.protest, state.planet.meddle].filter(
+      [state.sponsors.call, state.world.speech, state.world.protest, state.planet.attack].filter(
         (one) => one !== null
       ),
     ])
@@ -372,17 +364,6 @@ export class Game {
     if (from) this.emit({ type: 'gain', from, amount, purse: 'cash' })
   }
 
-  /** People coming over to our side, by how many presses' worth. */
-  gather(presses: number) {
-    this.state.allies += presses * this.allyClick()
-  }
-
-  allyClick() {
-    const { listened } = this.state.world
-    const doubled = (this.has('u-ads') ? 2 : 1) * (this.has('u-posts') ? 2 : 1)
-    return (1 + Math.min(listened, 10) * 0.15) * doubled * 1.35 ** this.undone()
-  }
-
   // ————————————————————————————————————————————————— what gets said
 
   /** Something Rummage says. What matters goes to the front, and nothing gets cut off. */
@@ -426,7 +407,6 @@ export class Game {
   }
 
   private mood() {
-    if (this.state.stage === 'planet') return this.has('u-ads') ? 'over' : 'crown'
     if (this.has('oil')) return 'smoke'
     if (this.has('screen')) return 'town'
     if (this.has('dark')) return 'gleaming'
@@ -446,7 +426,8 @@ export class Game {
       s.asides = kept
     }
     if (s.queue.length && s.lineAge > this.reads(s.line.text)) return this.speak()
-    if (s.clicks < 13 || s.queue.length) return
+    // Once he's king, everything he says is about whatever's happening.
+    if (s.clicks < 13 || s.queue.length || s.stage === 'planet') return
     s.nextMusing -= dt
     if (s.nextMusing <= 0) {
       s.nextMusing = between(...MUSES)
@@ -460,20 +441,11 @@ export class Game {
     s.nextAside -= dt
     if (s.nextAside > 0) return
     s.nextAside = between(...ASIDES)
-    const awake = friends.EVERYBODY.filter(
-      (who) => s.friends[who] && (!s.friends[who].asleep || s.stage === 'planet')
-    )
+    const awake = friends.EVERYBODY.filter((who) => s.friends[who] && !s.friends[who].asleep)
     if (!awake.length) return
     const said = (who: Who) => {
       const lines = FRIEND_LINES[who]
-      const from =
-        s.stage === 'planet'
-          ? this.has('u-ads')
-            ? lines.over
-            : []
-          : this.has('techco')
-            ? lines.world
-            : lines.site
+      const from = this.has('techco') ? lines.world : lines.site
       return from.filter((text) => !s.said[text])
     }
     const talkers = awake.filter((who) => said(who).length)
@@ -521,7 +493,7 @@ export class Game {
 
   purse({ purse }: Upgrade) {
     const s = this.state
-    return { visits: s.visits, cash: s.money, votes: s.votes, allies: s.allies }[purse]
+    return { visits: s.visits, cash: s.money, votes: s.votes }[purse]
   }
 
   /** How many can be bought at once, and at least one so there's a price to show. */
@@ -544,8 +516,7 @@ export class Game {
     if (one.tab === 'site' && s.clicks < 13) return false
     if (one.posts && s.blog.posts.length < one.posts) return false
     if (one.sites && s.rivals.sites.length < one.sites) return false
-    if (s.stage === 'planet') return one.purse === 'allies'
-    return true
+    return s.stage !== 'planet'
   }
 
   private near(one: Upgrade) {
@@ -559,7 +530,7 @@ export class Game {
   open(tab: Tab) {
     const once: Upgrade[] = []
     const again: Upgrade[] = []
-    if (this.state.stage === 'ending' || this.state.stage === 'blank') return { once, again }
+    if (this.state.stage === 'ending') return { once, again }
     for (const one of UPGRADES) {
       if (one.tab !== tab || one.brings || !this.seen(one)) continue
       if (one.votes || this.count(one.id)) again.push(one)
@@ -592,7 +563,6 @@ export class Game {
   }
 
   tabs(): Tab[] {
-    if (this.state.stage === 'planet') return ['world']
     const tabs: Tab[] = ['site']
     if (this.has('ads')) tabs.push('shop')
     if (this.has('help')) tabs.push('friends')
@@ -621,8 +591,7 @@ export class Game {
     const cost = this.cost(one, many)
     if (one.purse === 'visits') s.visits = Math.max(0, s.visits - cost)
     else if (one.purse === 'cash') s.money = Math.max(0, s.money - cost)
-    else if (one.purse === 'votes') s.votes = Math.max(0, s.votes - cost)
-    else s.allies = Math.max(0, s.allies - cost)
+    else s.votes = Math.max(0, s.votes - cost)
 
     const before = this.count(id)
     const first = !one.grows || !before
@@ -661,10 +630,10 @@ export class Game {
       s.rivals.deciding = null
       s.world.speech = null
       s.world.protest = null
-      s.allies = 0
-      s.planet.since = s.playedFor
+      s.asides = []
+      s.planet = boss.fresh()
       this.go('planet')
-    } else if (id === 'u-photos') this.say(LAST_WORDS, 'rest', true)
+    }
     if (id in CAUSES) world.upset(this, id)
     else if (id === 'mayor') this.hint('votes', HINTS.votes)
     else if (id === 'treasury') this.hint('tax', HINTS.tax)
@@ -683,24 +652,28 @@ export class Game {
     return sum
   }
 
-  /** Whether the last thing on the list is one that can be done. */
+  /** Whether there's nothing left of it but him, and everybody's had a moment. */
   ready() {
-    return this.state.stage === 'planet' && this.has('u-photos')
+    return (
+      this.state.stage === 'planet' &&
+      this.state.planet.phase === 'beaten' &&
+      this.state.planet.time > boss.LEAVES
+    )
   }
 
   pressNote() {
     const s = this.state
-    if (this.ready()) return this.leaveBlank()
-    if (s.stage === 'ending' || s.stage === 'blank') return
+    if (s.stage !== 'site' && s.stage !== 'world') return
     const lines = PRESSED_NOTE[s.stage]
     const text = lines.find((one) => !s.said[one]) ?? lines[lines.length - 1]
     s.said[text] = true
     this.say(text, undefined, true)
   }
 
-  private leaveBlank() {
+  /** The very last thing anybody does. */
+  leaveBlank() {
     const s = this.state
-    s.planet.meddle = null
+    if (!this.ready()) return
     s.asides = []
     s.queue = []
     s.finishedIn = s.playedFor
@@ -721,9 +694,11 @@ export class Game {
     s.lineAge = 0
   }
 
-  finish() {
-    this.visiting = 0
-    this.go('blank')
+  /** What a number was, at whichever moment is being looked at. They grew by multiplying, mostly. */
+  then(value: number, from = 0) {
+    if (this.visiting < 0) return value
+    const part = Math.max(0, Math.min(1, this.visiting / Math.max(1, this.state.finishedIn)))
+    return from + Math.max(0, (Math.max(0, value - from) + 1) ** (part ** 0.6) - 1)
   }
 
   // ————————————————————————————————————————————————— what the page looks like
@@ -836,13 +811,8 @@ export class Game {
   /** One press of the button. */
   press(byHand = true) {
     const s = this.state
-    if (s.stage === 'ending' || s.stage === 'blank') return
+    if (s.stage !== 'site' && s.stage !== 'world') return
     if (byHand) s.clicks += 1
-    if (s.stage === 'planet') {
-      this.gather(1)
-      this.emit({ type: 'click', amount: this.allyClick(), crit: false, byHand })
-      return
-    }
     if (byHand && this.has('warm')) s.heat = Math.min(1, s.heat + WARMS)
     const party = byHand || friends.perk(this, 'party')
     const crit = party && this.has('confetti') && chance(CONFETTI.odds)
@@ -864,7 +834,7 @@ export class Game {
 
   tick(dt: number) {
     const s = this.state
-    if (s.stage === 'ending' || s.stage === 'blank') return void (s.lineAge += dt)
+    if (s.stage === 'ending') return void (s.lineAge += dt)
     s.playedFor += dt
     if (this.has('warm')) s.heat = Math.max(friends.warmth(this), s.heat - COOLS * dt)
     if (s.frenzy > 0) {
@@ -884,6 +854,7 @@ export class Game {
     rivals.tick(this, dt)
     friends.tick(this, dt)
     world.tick(this, dt)
+    boss.tick(this, dt)
     town.tick(this, dt)
     this.settle()
     this.shopping(dt)

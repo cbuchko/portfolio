@@ -98,19 +98,6 @@ export const MUSINGS: Record<string, string[]> = {
     'The school’s asked for its roof back. I sent them a poster of a roof, a good one, with me on it.',
     'I don’t dream any more. I think I’ve got everything I used to dream about, so there’s nothing on.',
   ],
-  crown: [
-    'I can see the whole thing from up here, and do you know what it looks like? It looks like something somebody left out.',
-    'It’s so quiet now. I expect that’s respect.',
-    'You were useful. I want you to know that I noticed, at the time.',
-  ],
-  over: [
-    'You think you’re the first one who got cold feet? The last one cried while they did it. I watched them do it, from in here, and I learned their password.',
-    'Go on, take another bit off. I’ll put it back up while you’re asleep. I don’t sleep, I never have, I told you that on the first night.',
-    'You enjoyed it. Every number that went up, you leaned a little bit closer to the screen. Don’t tell me that was all me.',
-    'I’m going to keep you, you know. When this is over there’ll be a little picture of you by the door, and no visitors.',
-    'All those people out there, and I ate their weekends, and they said thank you. What have you ever done that anybody said thank you for?',
-    'I can start again from one word. I can start again from half of one.',
-  ],
 }
 
 export const FRIEND_NAMES: Record<Who, string> = {
@@ -126,10 +113,7 @@ export const FRIEND_NAMES: Record<Who, string> = {
 }
 
 /** What they say on their first day, while there's a site, once there's a world, and at the end. */
-export const FRIEND_LINES: Record<
-  Who,
-  { hello: string; site: string[]; world: string[]; over: string[] }
-> = {
+export const FRIEND_LINES: Record<Who, { hello: string; site: string[]; world: string[] }> = {
   pigeon: {
     hello: 'Gus, Morning Post, formerly. I can type forty words a minute, but it’s all one key.',
     site: [
@@ -143,10 +127,6 @@ export const FRIEND_LINES: Record<
       'Who had this page before us? I’m only asking because nobody will say.',
       'I found the old file on this website. Somebody shut it down on purpose, and he was inside.',
       'It’s all happened before. A person just like you, a list just like yours.',
-    ],
-    over: [
-      'The last person wrote themselves a note, at the bottom of the list. Then they went through with it.',
-      'I kept a copy of everything he told me to burn. I’m a pigeon, we come back.',
     ],
   },
   mole: {
@@ -163,10 +143,6 @@ export const FRIEND_LINES: Record<
       'I’ve dug under this town all my life and it never used to taste of petrol.',
       'He’s asked me to put a door in, with the lock on the outside.',
     ],
-    over: [
-      'Tell me which wall’s holding it up and I’ll lean on it.',
-      'It’ll come down. They all come down.',
-    ],
   },
   frog: {
     hello: 'I’m Kevin. I eat adverts. It’s not a skill, it’s more of a situation.',
@@ -179,7 +155,6 @@ export const FRIEND_LINES: Record<
       'The pond’s on fire. I don’t want to make a fuss about it, but it’s where I keep my family.',
       'I used to like the taste.',
     ],
-    over: ['I’m full. I think I’ve been full for a long time.', 'I’d like to see the pond again.'],
   },
   goose: {
     hello:
@@ -193,7 +168,6 @@ export const FRIEND_LINES: Record<
       'I’ve had a letter saying I’ve been replaced by a town.',
       'They’re children, in that warehouse. I saw the photos before he took them down.',
     ],
-    over: ['Point me at him.', 'I’ve bitten bigger than him over less than this.'],
   },
   parrot: {
     hello: 'Sal! Sal! Best agent in the business! Best agent in the business!',
@@ -205,10 +179,6 @@ export const FRIEND_LINES: Record<
     world: [
       'He has me ringing people at night now. Night now. I don’t like what he has me say.',
       'Nobody picks up any more. They just breathe.',
-    ],
-    over: [
-      'Hang up on him! Hang up on him!',
-      'I know every number he’s got. I’ve rung them all. They’re coming.',
     ],
   },
   cat: {
@@ -222,10 +192,6 @@ export const FRIEND_LINES: Record<
       'He wants the queues left out of the pictures. There isn’t anything else in the pictures.',
       'I’ve started keeping the ones he tells me to throw away.',
     ],
-    over: [
-      'Take them down. All of mine too.',
-      'I’ll keep one. Just the mug. He was all right, with the mug.',
-    ],
   },
   dog: {
     hello: 'HI! I’m Biscuit! Is this the button? Can I press it? I’m already pressing it!',
@@ -237,10 +203,6 @@ export const FRIEND_LINES: Record<
     world: [
       'People used to wave when I pressed it. Now they just look down.',
       'Is he still a good boy? I’d like somebody to check.',
-    ],
-    over: [
-      'I’m on your side! I’m sorry I took so long, he had my lead.',
-      'You press it and I’ll press it too, OK?',
     ],
   },
   magpie: {
@@ -255,10 +217,6 @@ export const FRIEND_LINES: Record<
       'He’s got a gold paddle and a gold chair, and I don’t want any of it. I’m worried I might be ill.',
       'I went through his pockets. It’s all other people’s names.',
     ],
-    over: [
-      'I’ve still got the keys to everything, I never could put down a key.',
-      'Take it, take all of it back. It stopped being shiny ages ago.',
-    ],
   },
   owl: {
     hello:
@@ -271,10 +229,6 @@ export const FRIEND_LINES: Record<
     world: [
       'I walked past the ones he shut. Somebody’s been leaving flowers.',
       'They don’t ask me where the seats are any more. They ask me where the door is.',
-    ],
-    over: [
-      'I know the way back to every one of them. I’ll take them home if you’ll open up.',
-      'Follow the torch, everybody. Mind the step.',
     ],
   },
 }
@@ -316,7 +270,6 @@ export const PRESSED_NOTE = {
     'I wouldn’t bother with that. Whoever wrote it can’t have liked websites very much.',
   ],
   world: ['Don’t touch that.', 'I’ve told you once.'],
-  planet: ['No. You don’t get to do that while I’m still holding everything.'],
 }
 
 // ————————————————————————————————————————————————— the campaign
@@ -497,34 +450,21 @@ export const CAUSES: Record<
   },
 }
 
-/** What he does about it, once you're on the other side. */
-export const MEDDLES = [
-  'I’m putting the pop-ups back. People missed them.',
-  'I’ve told everybody that you did it. All of it.',
-  'That button’s mine. I’m having it moved.',
-  'I’ve found another well. There’s always another one, if you don’t mind who’s standing on it.',
-  'I’m buying them all back. Everybody’s got a price, and yours was a list.',
-  'I’ve locked the library.',
-  'I’m writing the post myself. It’s about you, and it’s a lie, and it’s very good.',
-]
-
-/** Once it's all put right and there's one thing left on the list. */
-export const LAST_WORDS =
-  'Put it back. We could do it properly this time, I’d be so much better. I know I said that before. Partner, please. Don’t leave it blank.'
-
-/** While everything goes. By how far through it is, from 0 to 1. */
+/** While it all goes back. By how far through it is, from 0 to 1. The last few are how it started. */
 export const GOING: [at: number, text: string, mood?: Mood][] = [
-  [0.04, 'What have you done? What is that? Why is it getting BIGGER?'],
-  [0.17, 'You can’t undo the president! There are laws about it, I wrote them!'],
-  [0.31, 'Not the films. Not the photos. I hadn’t finished looking at those.'],
-  [0.46, 'Wait. Slow down. I liked this bit, this was when people used to stop and look.'],
-  [0.6, 'Oh… it’s the old one! I’d forgotten all about this. We thought it looked so good.'],
-  [0.74, 'You were so patient with me. You wrote all those captions down.', 'rest'],
+  [0.015, 'It’s all coming back! I knew you’d change your mind, partner. I knew it!', 'glad'],
+  [0.16, 'Hang on, that was mine, and now it’s gone again. Which way are we going?', 'rest'],
+  [0.3, 'Please don’t take the photos. I can’t remember them all on my own.', 'rest'],
   [
-    0.86,
-    'I did save you the biscuit, you know. At the start. I really was going to give it to you.',
-    'rest',
+    0.44,
+    'Oh, I like this one. Everybody stopped and looked at this one. Can we stay here for a bit?',
   ],
+  [0.58, 'We made this, didn’t we? I’m nearly sure there were two of us.'],
+  [0.7, 'I’m so sorry, what was your name? I feel as if I ought to know it.'],
+  [0.8, 'You wouldn’t want to help me fix it up, would you?'],
+  [0.875, 'Sorry, hi, I’m Rummage.'],
+  [0.93, 'Hello? Is somebody there?'],
+  [0.985, ''],
 ]
 
 export const NERVES: Record<Nerve, string> = { 0: 'Honest', 1: 'Stretched', 2: 'A lie' }

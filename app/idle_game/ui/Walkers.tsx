@@ -261,12 +261,7 @@ const whereIs = (
 }
 
 export const Walkers = ({ small }: { small: boolean }) => {
-  const here = useGame((game) => {
-    const { state } = game
-    // They've got no say in it once he's king, until somebody gives them one.
-    if (state.stage === 'planet' && !game.has('u-friends')) return ''
-    return EVERYBODY.filter((who) => state.friends[who]).join(' ')
-  })
+  const here = useGame(({ state }) => EVERYBODY.filter((who) => state.friends[who]).join(' '))
   return (
     <div className="walkers">
       {here

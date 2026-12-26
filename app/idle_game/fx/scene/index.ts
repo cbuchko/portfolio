@@ -2,7 +2,8 @@ import { at, EDGE, groundMesh, land, POND, rand, ROUND, smooth } from './land'
 import { moving, smoking, standing, type Look, type Puff, type Thing } from './town'
 import { build, MODELS, type Model } from './models'
 import { CELL, drawPrints } from './prints'
-import { GROUND, NOTHING, PUFFS, SKY, THINGS } from './shaders'
+import { picture, place, type Giant } from './giant'
+import { CARD, GROUND, NOTHING, PUFFS, SKY, THINGS } from './shaders'
 import { FLOATS } from './shapes'
 
 /**
@@ -71,13 +72,18 @@ export type Camera = {
   far: number
 }
 
+/** The whole view, moved over and turned. How far across, how far up, and how far round. */
+export type Nudge = readonly [x: number, y: number, turn: number]
+const STILL: Nudge = [0, 0, 0]
+
 /** Where the camera is. `zoom` goes from 0, at the page, to 1, with the whole world in view. */
 export const cameraAt = (
   zoom: number,
   scale: number,
   aspect: number,
   lean: number,
-  low = 0
+  low = 0,
+  nudge: Nudge = STILL
 ): Camera => {
   const curl = (1 / ROUND) * Math.max(0.012, zoom ** 3.2)
   const around = Math.PI / curl
@@ -102,8 +108,17 @@ export const cameraAt = (
     0, 0, (end + near) / (near - end), -1,
     0, 0, (2 * end * near) / (near - end), 0,
   ]) // prettier-ignore
+  const [x, y, turned] = nudge
+  const [c, s] = [Math.cos(turned), Math.sin(turned)]
+  const moved = new Float32Array([
+    c, s * aspect, 0, 0,
+    -s / aspect, c, 0, 0,
+    0, 0, 1, 0,
+    x, y, 0, 1,
+  ]) // prettier-ignore
+  const view = times(lens, looking(eye, right, up, back))
   return {
-    view: times(lens, looking(eye, right, up, back)),
+    view: x || y || turned ? times(moved, view) : view,
     eye,
     right,
     up,
@@ -112,6 +127,17 @@ export const cameraAt = (
     space: smooth(0.62, 0.97, zoom),
     far,
   }
+}
+
+/** How far it is on the screen from the middle of the planet to the edge of it. */
+export const edgeOf = ({ eye, curl }: Camera) => {
+  const far = Math.hypot(eye[0], eye[1] + 1 / curl, eye[2])
+  return Math.tan(Math.asin(Math.min(0.999, 1 / curl / far))) / HALF
+}
+/** And where the middle of it is. */
+export const middleOf = ({ view, curl }: Camera, aspect: number) => {
+  const [x, y, w] = [0, 1, 3].map((row) => view[4 + row] * (-1 / curl) + view[12 + row])
+  return { x: (x / w) * aspect, y: y / w }
 }
 
 /** The page has to go exactly where the big screen is, so this is that, for the browser to use. */
@@ -157,7 +183,12 @@ export type Sight = {
   zoom: number
   scale: number
   lean: number
+  /** Seconds to add for whatever's on its way somewhere. It goes below nothing when time does. */
+  drift: number
   low?: number
+  nudge?: Nudge
+  /** Him, once he's king. */
+  giant?: Giant | null
   /** From 0 to 1: how bad the air is, how much of the town's paved, and so on. */
   smog: number
   bare: number
@@ -192,6 +223,25 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   const sky = compile(gl, SKY.vertex, SKY.fragment)
   const puffing = compile(gl, PUFFS.vertex, PUFFS.fragment)
   const empty = gl.createVertexArray()
+  const card = compile(gl, CARD.vertex, CARD.fragment)
+  const cards = new Map<string, WebGLTexture>()
+  /** One of his pictures, on the graphics card. */
+  const cardOf = (name: string) => {
+    const before = cards.get(name)
+    if (before) return before
+    const made = texture(gl.CLAMP_TO_EDGE, true)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture(name, small))
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    if (cards.size > 9) {
+      const old = [...cards.keys()].find((key) => key.startsWith('him'))!
+      gl.deleteTexture(cards.get(old)!)
+      cards.delete(old)
+    }
+    cards.set(name, made)
+    return made
+  }
 
   // ————————————————————————————— the ground
   const ground = (() => {
@@ -444,7 +494,14 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       canvas.width = w
       canvas.height = h
     }
-    const camera = cameraAt(sight.zoom, sight.scale, wide / tall, sight.lean, sight.low)
+    const camera = cameraAt(
+      sight.zoom,
+      sight.scale,
+      wide / tall,
+      sight.lean,
+      sight.low,
+      sight.nudge
+    )
     const { eye, curl, spread, space } = camera
     const middle: Vec = [0, -1 / curl, 0]
     turns += 1
@@ -452,7 +509,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     // ————— everything that's moved
     for (const kind of kinds.values()) kind.loose = []
     let nth = 0
-    moving(look, now, (thing) => {
+    moving(look, now + sight.drift, (thing) => {
       // On something slow, there's less traffic.
       if (people < 1 && MOVERS.has(thing.model) && rand(nth++) > people) return
       pack(kindOf(thing.model).loose, thing, -100, 0)
@@ -561,10 +618,16 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     gl.depthMask(false)
     const aspect = wide / tall
     const ahead = cross(camera.right, camera.up).map((one) => -one)
+    const [aside, above, turned] = sight.nudge ?? STILL
+    const [c, s] = [Math.cos(turned), Math.sin(turned)]
+    const across_ = camera.right.map(
+      (one, at) => HALF * (one * aspect * c - camera.up[at] * aspect * s)
+    )
+    const upwards = camera.up.map((one, at) => HALF * (one * c + camera.right[at] * s))
     gl.uniformMatrix3fv(sky.uniform('lens'), false, [
-      ...camera.right.map((one) => one * HALF * aspect),
-      ...camera.up.map((one) => one * HALF),
-      ...ahead,
+      ...across_,
+      ...upwards,
+      ...ahead.map((one, at) => one - across_[at] * aside - upwards[at] * above),
     ])
     gl.uniform3fv(sky.uniform('eye'), eye)
     gl.uniform3fv(sky.uniform('middle'), middle)
@@ -574,6 +637,38 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     gl.uniform1f(sky.uniform('now'), now)
     gl.bindVertexArray(empty)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+    // Him, in between the sky and the world. Anything that's round the front goes on at the very end.
+    const puts = sight.giant ? place(sight.giant, { x: 0, y: 0 }, edgeOf(camera), aspect, now) : []
+    const standUp = (front: boolean) => {
+      const some = puts.filter((one) => one.front === front)
+      if (!some.length) return
+      gl.useProgram(card.program)
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      if (front) gl.disable(gl.DEPTH_TEST)
+      gl.bindVertexArray(empty)
+      const at = middleOf(camera, aspect)
+      for (const { what, x, y, wide: w, tall: h, turn, flip, dim } of some) {
+        gl.bindTexture(gl.TEXTURE_2D, cardOf(what))
+        gl.uniform4f(card.uniform('box'), at.x + x * c - y * s, at.y + x * s + y * c, w, h)
+        gl.uniform4f(
+          card.uniform('lean'),
+          Math.cos(turn + turned),
+          Math.sin(turn + turned),
+          aspect,
+          flip ? 1 : 0
+        )
+        gl.uniform1f(card.uniform('depth'), 0.99999)
+        gl.uniform1f(card.uniform('dim'), dim)
+        gl.uniform1f(card.uniform('behind'), front ? 0 : 1)
+        gl.uniform1i(card.uniform('card'), 0)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      }
+      gl.disable(gl.BLEND)
+      gl.enable(gl.DEPTH_TEST)
+    }
+    standUp(false)
 
     if (puffs.many) {
       gl.useProgram(puffing.program)
@@ -589,6 +684,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, puffs.many)
       gl.disable(gl.BLEND)
     }
+    standUp(true)
     gl.depthMask(true)
     gl.bindVertexArray(null)
     return camera
@@ -609,6 +705,8 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     settle,
     draw,
     ready,
+    /** Gets one of his pictures ready before it's wanted. */
+    pose: (name: string) => void cardOf(name),
     /** How it's getting on, for anybody who wants to know. */
     grade: () => grade,
     regrade: (to: number) => {

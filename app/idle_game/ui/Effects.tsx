@@ -104,14 +104,14 @@ export const Effects = ({
   const pressing = useRef({ amount: 0, at: 0 })
   // The tune's played better as the page is, and then it's played by somebody else.
   const tune = useGame((now): Tune => {
-    if (now.state.stage === 'ending' || now.state.stage === 'blank') return 9
-    if (now.state.stage === 'planet') return now.undone() > 3 ? 7 : 8
-    if (now.has('oil')) return 6
+    if (now.shows('crown')) return 8
+    if (now.shows('oil')) return 6
     if (now.care().page > 3) return 5
     return Math.min(4, 1 + now.care().page) as Tune
   })
   const musical = useGame(
-    (now) => now.has('music') && now.state.stage !== 'ending' && now.state.stage !== 'blank'
+    (now) =>
+      now.shows('music') && (now.state.stage === 'ending' || now.state.planet.phase !== 'beaten')
   )
 
   useEffect(() => {
@@ -144,7 +144,9 @@ export const Effects = ({
     }
   }, [root, stageRef, game])
 
-  useEffect(() => sound.play(tune, musical), [tune, musical])
+  const back = useGame(({ state }) => state.stage === 'ending')
+
+  useEffect(() => sound.play(tune, musical, back), [tune, musical, back])
 
   useFrame((dt, now) => {
     const made = stageRef.current
@@ -421,16 +423,30 @@ export const Effects = ({
         if (event.listened) sound.good()
         else sound.impact(3)
         break
-      case 'meddling':
-        sound.snap()
-        break
-      case 'pushed': {
-        const spot = at('.meddle')
-        const { x, y } = spot ?? pointer.current
-        if (event.over) {
-          sound.milestone()
-          made.burst(x, y, 40, ['#ffffff', '#8fc4ff', '#ffd23e'], { speed: 380, size: 7 })
-        } else sound.impact(1)
+      case 'boss': {
+        const view = at('.view') ?? { x: innerWidth / 2, y: innerHeight / 2 }
+        const { x, y } = pointer.current
+        if (event.what === 'power') sound.idea()
+        if (event.what === 'attack' || event.what === 'power') {
+          if (event.sort === 'swipe') sound.reach()
+          else if (event.sort === 'windows') sound.popup()
+          else sound.roar()
+        } else if (event.what === 'landed') sound.impact(0.6)
+        else if (event.what === 'shut') sound.snap()
+        else if (event.what === 'early') sound.wrong()
+        else if (event.what === 'slipped' || event.what === 'putback') sound.impact(0.8)
+        else if (event.what === 'countered') {
+          sound.fixed()
+          made.burst(x, y, 18, ['#ffffff', '#8fc4ff'], { speed: 260, size: 6, life: 0.6 })
+        } else if (event.what === 'undone') {
+          sound.undone(game.undone())
+          made.burst(view.x, view.y * 0.9, 90, ['#ffffff', '#8fc4ff', '#ffd23e'], {
+            speed: 620,
+            fall: 60,
+            size: 7,
+            life: 1.5,
+          })
+        } else if (event.what === 'beaten') sound.gone()
         break
       }
       case 'wrong':

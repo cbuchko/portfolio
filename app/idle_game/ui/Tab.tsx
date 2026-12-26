@@ -16,7 +16,7 @@ const ALONE = {
 /** The bit of a website that's outside the website. It gets better along with the rest. */
 export const Tab = () => {
   const mood = useGame(({ state }): keyof typeof ALONE => {
-    if (state.stage === 'blank' || state.stage === 'ending') return 'blank'
+    if (state.stage === 'ending') return 'blank'
     if (state.stage === 'planet') return 'planet'
     if (state.stage === 'world') return 'world'
     return 'blog' in state.done ? 'site' : 'start'

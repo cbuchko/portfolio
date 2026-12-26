@@ -1,7 +1,7 @@
 import type { Kind } from './websites'
 
-/** What the player is looking at: the site, the world round it, the planet, the ending, nothing. */
-export type Stage = 'site' | 'world' | 'planet' | 'ending' | 'blank'
+/** What the player is looking at: the site, the world round it, the planet, or all of it going back. */
+export type Stage = 'site' | 'world' | 'planet' | 'ending'
 
 /** The parts of the page. Each gets better by itself, one upgrade at a time. */
 export type Part =
@@ -27,11 +27,11 @@ export type Part =
 export type Care = Record<Part, number>
 
 export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop'
-export type Purse = 'visits' | 'cash' | 'votes' | 'allies'
+export type Purse = 'visits' | 'cash' | 'votes'
 export type Tab = 'site' | 'shop' | 'friends' | 'rivals' | 'world'
 
 export type Who = 'pigeon' | 'mole' | 'frog' | 'goose' | 'parrot' | 'cat' | 'dog' | 'magpie' | 'owl'
-export type Mood = 'smile' | 'glad' | 'rest' | 'asleep'
+export type Mood = 'smile' | 'glad' | 'rest' | 'asleep' | 'cross'
 export type Line = { id: number; text: string; mood?: Mood }
 export type Aside = { id: number; who: Who; text: string; age: number }
 
@@ -100,8 +100,47 @@ export type Wants = 'call' | 'auction' | 'speech' | 'protest'
 
 export type Speech = { id: number; crowd: number; options: number[]; left: number }
 export type Protest = { id: number; about: string; left: number }
-/** Rummage, putting something back. It takes a few presses to stop him. */
-export type Meddle = { id: number; what: string; line: number; left: number; pushes: number }
+/** What he tries at the end, and what there is to stop him with. */
+export type Sort = 'rant' | 'swipe' | 'windows' | 'shove' | 'size'
+export type Control = 'mute' | 'pause' | 'close' | 'drag' | 'settings' | 'undo'
+export type Attack = {
+  id: number
+  sort: Sort
+  /** Whether it's the first time he's tried it. */
+  fresh: boolean
+  line: string
+  left: number
+  lasts: number
+  /** How many more times he's got to be muted. */
+  needs: number
+  /** How long until he starts again, or until it can be pressed again. */
+  quiet: number
+  /** How far up the slider he's got, and where it's being held. */
+  at: number
+  to: number
+  /** How far everything's been moved, as a part of how big it is, and how far it's been turned. */
+  x: number
+  y: number
+  turn: number
+  windows: { id: number; x: number; y: number; picture: number }[]
+  /** Controls that he's made himself. */
+  fakes: string[]
+}
+export type Fight = {
+  phase: 'rising' | 'between' | 'attack' | 'stunned' | 'undoing' | 'beaten'
+  time: number
+  /** How many more tricks have to go wrong before he lets go. */
+  guard: number
+  attack: Attack | null
+  last: Sort | null
+  /** Everything he's tried so far, in order. */
+  met: Sort[]
+  /** How many have got through in a row, and whether he's had anything back. */
+  slips: number
+  lost: boolean
+  frozen: number
+  tries: number
+}
 
 export type GameState = {
   version: number
@@ -115,7 +154,6 @@ export type GameState = {
   money: number
   earned: number
   votes: number
-  allies: number
   clicks: number
 
   stage: Stage
@@ -211,7 +249,7 @@ export type GameState = {
   asked: Record<string, number>
   /** Where the stickers that have been moved were put. */
   stuck: Record<number, [x: number, y: number]>
-  planet: { meddle: Meddle | null; nextMeddle: number; pushed: number; since: number }
+  planet: Fight
 }
 
 /** Something that belongs to everybody, for the time being. */
@@ -251,6 +289,20 @@ export type GameEvent =
   | { type: 'cheered'; good: boolean }
   | { type: 'protest' }
   | { type: 'settled'; listened: boolean }
-  | { type: 'meddling' }
-  | { type: 'pushed'; over: boolean }
+  | {
+      type: 'boss'
+      what:
+        | 'power'
+        | 'attack'
+        | 'countered'
+        | 'hushed'
+        | 'early'
+        | 'shut'
+        | 'slipped'
+        | 'putback'
+        | 'undone'
+        | 'landed'
+        | 'beaten'
+      sort?: Sort
+    }
   | { type: 'wrong' }

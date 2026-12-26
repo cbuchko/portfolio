@@ -31,8 +31,6 @@ type Visitor = {
   colour: number
   name: string
   clicker: boolean
-  angle: number
-  far: number
   leaving: boolean
 }
 const MOST_MOTES = 420
@@ -110,8 +108,6 @@ export class Stage {
   crowd = 0
   clickers = 0
   calm = false
-  /** Where the planet is, once there is one. */
-  planet: { x: number; y: number; r: number } | null = null
   onVisitorClick?: (x: number, y: number) => void
 
   constructor(
@@ -323,7 +319,7 @@ export class Stage {
   }
 
   private moveVisitors(dt: number, now: number) {
-    const { pen, visitors, planet } = this
+    const { pen, visitors } = this
     this.lookAround(now)
     const staying = visitors.filter(({ leaving }) => !leaving).length
     if (staying < this.crowd && Math.random() < dt * 5) this.arrive()
@@ -338,19 +334,9 @@ export class Stage {
     let kept = 0
     let clicking = 0
     for (const visitor of visitors) {
-      if (planet && !visitor.leaving) {
-        visitor.angle += dt * (0.5 / visitor.far)
-        const to = {
-          x: planet.x + Math.cos(visitor.angle) * planet.r * visitor.far,
-          y: planet.y + Math.sin(visitor.angle) * planet.r * visitor.far * 0.92,
-        }
-        visitor.x += (to.x - visitor.x) * Math.min(1, dt * 3)
-        visitor.y += (to.y - visitor.y) * Math.min(1, dt * 3)
-      } else {
-        visitor.clicker = !visitor.leaving && clicking < this.clickers
-        if (visitor.clicker) clicking += 1
-        this.walk(visitor, dt)
-      }
+      visitor.clicker = !visitor.leaving && clicking < this.clickers
+      if (visitor.clicker) clicking += 1
+      this.walk(visitor, dt)
       if (visitor.leaving && (visitor.x < -30 || visitor.x > this.width + 30)) continue
       visitors[kept++] = visitor
       const { x, y } = visitor
@@ -363,14 +349,13 @@ export class Stage {
         continue
       const coats = COATS[this.coat]
       const colour = coats[visitor.colour % coats.length]
-      const size = planet ? 0.62 : 1 - visitor.press * 0.22
+      const size = 1 - visitor.press * 0.22
       pen.save()
       pen.translate(visitor.x, visitor.y)
-      if (planet) pen.rotate(visitor.angle + Math.PI)
       pen.scale(size, size)
       pen.globalAlpha = visitor.leaving ? 0.6 : 0.92
       pen.drawImage(this.arrowFor(colour), -2, -2, 16, 22)
-      if (this.coat > 2 && visitor.colour % 6 === 0 && !planet) {
+      if (this.coat > 2 && visitor.colour % 6 === 0) {
         pen.font = `600 10px ${FONTS[this.font]}`
         pen.textAlign = 'left'
         const wide = pen.measureText(visitor.name).width
@@ -401,8 +386,6 @@ export class Stage {
       colour: id,
       name: NAMES[Math.floor(Math.random() * NAMES.length)],
       clicker: false,
-      angle: Math.random() * Math.PI * 2,
-      far: 1.12 + Math.random() * 0.5,
       leaving: false,
     })
   }

@@ -1,4 +1,5 @@
-import { cameraAt, type Sight } from './index'
+import { picture, place as places, type Put } from './giant'
+import { cameraAt, edgeOf, middleOf, type Sight } from './index'
 import { EDGE, land, SEA, smooth } from './land'
 import { standing, type Look, type Thing } from './town'
 
@@ -37,13 +38,29 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
     things = []
     standing(look, (_, thing) => things.push(thing))
   }
-  const draw = (_now: number, _dt: number, sight: Sight) => {
+  const draw = (now: number, _dt: number, sight: Sight) => {
     const wide = canvas.clientWidth
     const tall = canvas.clientHeight
     if (!wide || !tall) return null
-    const camera = cameraAt(sight.zoom, sight.scale, wide / tall, sight.lean, sight.low)
+    const camera = cameraAt(
+      sight.zoom,
+      sight.scale,
+      wide / tall,
+      sight.lean,
+      sight.low,
+      sight.nudge
+    )
     // It's only worth doing again when something's different.
-    const key = [camera.eye.map((one) => one.toFixed(2)), wide, tall, sight.smog.toFixed(2)].join()
+    const puts = sight.giant
+      ? places(sight.giant, { x: 0, y: 0 }, edgeOf(camera), wide / tall, now)
+      : []
+    const key = [
+      camera.eye.map((one) => one.toFixed(2)),
+      wide,
+      tall,
+      sight.smog.toFixed(2),
+      sight.giant ? now : '',
+    ].join()
     if (key === drawn) return camera
     drawn = key
     if (canvas.width !== wide || canvas.height !== tall) {
@@ -71,6 +88,20 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
     sky.addColorStop(1, space > 0.5 ? '#0a0d1c' : dirty ? '#8a4a26' : '#f2a878')
     pen.fillStyle = sky
     pen.fillRect(0, 0, wide, tall)
+    const at = middleOf(camera, wide / tall)
+    const half = tall / 2
+    const stand = ({ what, x, y, wide: w, tall: h, turn, flip, dim }: Put) => {
+      const turned = sight.nudge?.[2] ?? 0
+      const [c, s] = [Math.cos(turned), Math.sin(turned)]
+      pen.save()
+      pen.translate(wide / 2 + (at.x + x * c - y * s) * half, half - (at.y + x * s + y * c) * half)
+      pen.rotate(-turn - turned)
+      pen.scale(flip ? -half : half, half)
+      pen.globalAlpha = dim
+      pen.drawImage(picture(what, true), -w / 2, -h / 2, w, h)
+      pen.restore()
+    }
+    for (const put of puts) if (!put.front) stand(put)
     // The ground, from the edge in, a ring at a time.
     for (let far = 34; far >= 0; far--)
       for (let one = 0; one < 72; one++) {
@@ -120,7 +151,14 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
         pen.fill()
       } else pen.fillRect(at.x - (w * size) / 2, at.y - h * size, w * size, h * size)
     }
+    for (const put of puts) if (put.front) stand(put)
     return camera
   }
-  return { settle, draw, ready: () => true, stop: () => {} }
+  return {
+    settle,
+    draw,
+    ready: () => true,
+    pose: (name: string) => void picture(name, true),
+    stop: () => {},
+  }
 }

@@ -1,5 +1,6 @@
 import './styles/panel.css'
 import './styles/dock.css'
+import './styles/boss.css'
 import './styles/wanted.css'
 import './styles/desk.css'
 import './styles/site.css'

@@ -110,9 +110,10 @@ const Broken = ({ small }: { small: boolean }) => {
 export const Dock = ({ small }: { small: boolean }) => {
   const talking = useGame(({ state }) => state.line.text !== '')
   // To begin with he's only some words at the top of the page. The box has to be bought.
-  const boxed = useGame((game) => game.has('box'))
+  const boxed = useGame((game) => game.shows('box'))
   const mood = useGame(({ state }) => state.line.mood)
-  const crowned = useGame((game) => game.state.stage === 'planet')
+  const crowned = useGame((game) => game.shows('crown') && !game.shows('u-election'))
+  const back = useGame(({ state }) => state.stage === 'ending')
   const [history, setHistory] = useState(false)
   if (!talking) return null
   return (
@@ -134,9 +135,11 @@ export const Dock = ({ small }: { small: boolean }) => {
           <div className="dock-words">
             <p className="dock-name">
               {crowned ? 'King Rummage' : 'Rummage'}
-              <button onClick={() => setHistory(!history)} aria-expanded={history}>
-                {history ? 'Close' : 'What was that?'}
-              </button>
+              {!back && (
+                <button onClick={() => setHistory(!history)} aria-expanded={history}>
+                  {history ? 'Close' : 'What was that?'}
+                </button>
+              )}
             </p>
             <Words />
           </div>

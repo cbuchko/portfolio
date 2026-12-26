@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { sound } from '../fx/sound'
-import { lastMilestone, nextMilestone } from '../game/engine'
+import { lastMilestone, nextMilestone, type Game } from '../game/engine'
 import { money, short } from '../game/numbers'
 import * as ads from '../game/jobs/ads'
 import * as bugs from '../game/jobs/bugs'
@@ -14,8 +14,10 @@ import { CAUSES, FRIEND_NAMES } from '../game/story'
 import type { Lot, Price as At, Purse, Tab, Who } from '../game/types'
 import { LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
+import { BossPanel } from './Boss'
 import { Icon } from './icons'
 import { Friendly, Goods } from './parts'
+import { Unbought } from './Rewind'
 import { RivalsTab } from './Rivals'
 import { useGame, useGameEvent, useRunner } from './runner'
 
@@ -29,44 +31,26 @@ const UNIT: Record<Purse, string> = {
   visits: 'visits',
   cash: 'cash',
   votes: 'votes',
-  allies: 'people',
 }
 
 // ————————————————————————————————————————————————— what there is
 
+/** On the way back there's no telling the halves of anything apart. */
+const whole = (game: Game, value: number) => (game.visiting < 0 ? value : Math.floor(value))
+
 const Figures = () => {
-  const planet = useGame(({ state }) => state.stage === 'planet')
-  const visits = useGame(({ state }) => short(state.visits))
-  const allies = useGame(({ state }) => short(Math.floor(state.allies)))
-  const second = useGame((game) => short(game.rates.perSecond))
+  const visits = useGame((game) => short(whole(game, game.then(game.state.visits))))
+  const second = useGame((game) => short(game.then(game.rates.perSecond)))
   const click = useGame((game) =>
-    short(planet ? game.allyClick() : game.rates.perClick * game.hotness())
+    short(whole(game, game.then(game.rates.perClick * game.hotness(), 1)))
   )
-  const joins = useGame((game) => short(world.joining(game) * game.allyClick()))
-  const rich = useGame((game) => (game.has('ads') && !planet ? money(game.state.money) : ''))
-  const takes = useGame((game) => (game.has('giftshop') ? money(game.takes()) : ''))
-  const votes = useGame((game) => (game.has('mayor') && !planet ? short(game.state.votes) : ''))
+  const rich = useGame((game) => (game.shows('ads') ? money(game.then(game.state.money)) : ''))
+  const takes = useGame((game) => (game.shows('giftshop') ? money(game.then(game.takes())) : ''))
+  const votes = useGame((game) => (game.shows('mayor') ? short(game.then(game.state.votes)) : ''))
   const wins = useGame((game) => {
-    const some = game.has('mayor') ? world.winning(game) : 0
+    const some = game.shows('mayor') ? game.then(world.winning(game)) : 0
     return some ? short(some) : ''
   })
-  if (planet)
-    return (
-      <dl className="figures">
-        <div className="figure purse-main">
-          <dt>people on our side</dt>
-          <dd>{allies}</dd>
-        </div>
-        <div className="figure">
-          <dt>every second</dt>
-          <dd>+{joins}</dd>
-        </div>
-        <div className="figure">
-          <dt>every click</dt>
-          <dd>+{click}</dd>
-        </div>
-      </dl>
-    )
   return (
     <dl className="figures">
       <div className="figure purse-main">
@@ -99,7 +83,7 @@ const Figures = () => {
 
 /** How things are going right now. It has its own line, so nothing moves when it changes. */
 const Going = () => {
-  const warm = useGame((game) => game.has('warm') && game.state.stage !== 'planet')
+  const warm = useGame((game) => game.has('warm'))
   const heat = useGame(({ state }) => Math.round(state.heat * 40) / 40)
   const times = useGame((game) => game.hotness().toFixed(1))
   const luck = useGame((game) => bugs.luck(game))
@@ -405,14 +389,9 @@ const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
 const Note = () => {
   const { act } = useRunner()
   const shown = useGame((game) => game.has('headlines'))
-  const ready = useGame((game) => game.ready())
   if (!shown) return null
   return (
-    <button
-      className="note"
-      data-ready={ready || undefined}
-      onClick={() => act((game) => game.pressNote())}
-    >
+    <button className="note" onClick={() => act((game) => game.pressNote())}>
       Leave it blank
     </button>
   )
@@ -934,19 +913,10 @@ const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
   const again = every.filter((id) => !UPGRADE[id].votes && UPGRADE[id].purse !== 'votes')
   const laws = every.filter((id) => UPGRADE[id].purse === 'votes')
   const taxing = useGame((game) => game.has('treasury'))
-  const planet = useGame(({ state }) => state.stage === 'planet')
-  const ready = useGame((game) => game.ready())
   return (
     <>
-      {planet && (
-        <p className="about">
-          {ready
-            ? 'That’s all of it put back. There’s only him left now.'
-            : 'He’s got everything. Press the button to bring people over to our side, and use them to put things right.'}
-        </p>
-      )}
       <Once ids={once} />
-      {!planet && taxing && (
+      {taxing && (
         <>
           <div className="heading">
             <h2>Spend votes</h2>
@@ -957,14 +927,11 @@ const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
           </button>
         </>
       )}
-      {!planet && <Votes />}
-      {!planet && (
-        <More tab="world">
-          <Once ids={again} />
-        </More>
-      )}
-      {!planet && <Unrest />}
-      {planet && <Note />}
+      <Votes />
+      <More tab="world">
+        <Once ids={again} />
+      </More>
+      <Unrest />
     </>
   )
 }
@@ -1005,7 +972,7 @@ const Badge = ({ tab }: { tab: Tab }) => {
 
 const Foot = () => {
   const { startOver } = useRunner()
-  const musical = useGame((game) => game.has('music'))
+  const musical = useGame((game) => game.shows('music'))
   const [effects, setEffects] = useState(sound.effectsOn)
   const [music, setMusic] = useState(sound.musicOn)
   const [asking, setAsking] = useState(false)
@@ -1047,6 +1014,8 @@ const Foot = () => {
 }
 
 export const Panel = () => {
+  const planet = useGame(({ state }) => state.stage === 'planet')
+  const back = useGame(({ state }) => state.stage === 'ending')
   const list = useGame((game) => game.tabs().join(' '))
   const tabs = list.split(' ') as Tab[]
   const [picked, setTab] = useState<Tab>('site')
@@ -1064,6 +1033,25 @@ export const Panel = () => {
     const timer = setTimeout(() => setFresh(null), 9000)
     return () => clearTimeout(timer)
   }, [fresh])
+  if (planet)
+    return (
+      <aside className="panel boss-panel" aria-label="Your controls">
+        <BossPanel />
+        <Foot />
+      </aside>
+    )
+  if (back)
+    return (
+      <aside className="panel" aria-label="The list">
+        <header className="hud">
+          <Figures />
+        </header>
+        <div className="list">
+          <Unbought />
+        </div>
+        <Foot />
+      </aside>
+    )
   return (
     <aside className="panel" aria-label="The list">
       <header className="hud">

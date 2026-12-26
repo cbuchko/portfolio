@@ -154,12 +154,4 @@ export const COSTS: Record<string, number> = {
   spaceads: 1.2e58,
   nightshow: 4.1e61,
   beams: 3.0000000000000004e62,
-  'u-ads': 1500,
-  'u-wells': 2200,
-  'u-sponsors': 2600,
-  'u-friends': 3500,
-  'u-posts': 7800,
-  'u-sites': 10000,
-  'u-election': 18000,
-  'u-photos': 57000,
 }

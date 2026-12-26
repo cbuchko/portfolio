@@ -193,21 +193,6 @@
 .worn > span {
   user-select: none;
 }
-.sign[data-whole] .worn {
-  animation: whole 5s 1.4s both cubic-bezier(0.3, 0, 0.2, 1);
-}
-@keyframes whole {
-  from {
-    filter: blur(3.4px) contrast(0.8);
-    opacity: 0.32;
-    transform: skewX(-9deg);
-  }
-  to {
-    filter: none;
-    opacity: 1;
-    transform: none;
-  }
-}
 .count {
   margin: 12px 0;
 }

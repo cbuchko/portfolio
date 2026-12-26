@@ -18,6 +18,8 @@ export class Runner {
   welcome = 0
   /** What refreshing the real page was worth, until it's been shown. */
   reloaded = 0
+  /** There's nothing to keep after this. */
+  private over = false
   private frame = 0
   private then = 0
   private sinceDraw = 0
@@ -25,7 +27,8 @@ export class Runner {
   private drawers = new Set<() => void>()
   private movers = new Set<(dt: number, now: number) => void>()
 
-  constructor() {
+  /** `again` puts a new game where this one is. */
+  constructor(private again: () => void) {
     const saved = load()
     this.game = new Game(saved ?? undefined)
     if (!saved) return
@@ -36,7 +39,7 @@ export class Runner {
   /** Refreshing the browser counts. It's a visitor, isn't it? */
   private noticeReload() {
     const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
-    // Starting over refreshes the page as well, and there's nobody here yet to notice that.
+    // To begin with there's nobody here yet to notice.
     if (entry?.type !== 'reload' || this.game.state.clicks < 13) return
     this.reloaded = this.game.reloaded()
   }
@@ -56,7 +59,7 @@ export class Runner {
     window.addEventListener('resize', this.fit)
     this.frame = requestAnimationFrame(this.step)
     const hidden = () => {
-      if (document.hidden) save(this.game.state)
+      if (document.hidden) this.keep()
     }
     document.addEventListener('visibilitychange', hidden)
     window.addEventListener('pagehide', hidden)
@@ -65,7 +68,7 @@ export class Runner {
       document.removeEventListener('visibilitychange', hidden)
       window.removeEventListener('pagehide', hidden)
       window.removeEventListener('resize', this.fit)
-      save(this.game.state)
+      this.keep()
     }
   }
 
@@ -84,11 +87,15 @@ export class Runner {
     if (this.sinceDraw >= DRAW_EVERY) this.draw()
     if (this.sinceSave >= SAVE_EVERY) {
       this.sinceSave = 0
-      save(this.game.state)
+      this.keep()
     }
     const small = Math.min(dt, 0.1)
     for (const move of this.movers) move(small, now)
-    this.frame = requestAnimationFrame(this.step)
+    if (!this.over) this.frame = requestAnimationFrame(this.step)
+  }
+
+  private keep() {
+    if (!this.over) save(this.game.state)
   }
 
   draw = () => {
@@ -112,12 +119,12 @@ export class Runner {
     return () => void this.movers.delete(mover)
   }
 
+  /** It isn't a new page, it's this one with a new game on it. */
   startOver = () => {
-    // Or the new game gets one last frame of what the old one was earning.
     cancelAnimationFrame(this.frame)
+    this.over = true
     forget()
-    this.game.state = new Game().state
-    location.reload()
+    this.again()
   }
 }
 

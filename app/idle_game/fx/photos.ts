@@ -518,6 +518,7 @@ export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
         }
       }
       if (mood === 'rest') line(pen, `M${x - side * 6} 41 L${x + side * 5} 44.5`, DARK, 2.4)
+      if (mood === 'cross') line(pen, `M${x - side * 7} 47 L${x + side * 6} 41`, INK, 3.4)
     })
   }
   if (level > 2)
@@ -539,6 +540,12 @@ export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
     if (mood === 'glad') {
       shape(pen, 'M43.5 65.5 C47 67.5 53 67.5 56.5 65.5 C56 75 44 75 43.5 65.5 Z', INK)
       oval(pen, 50, 71, 3.2, 1.7, '#ee8d86')
+    } else if (mood === 'cross') {
+      // All of it, right up to the back.
+      shape(pen, 'M38 66 C44 63.5 56 63.5 62 66 C63 78 57 84 50 84 C43 84 37 78 38 66 Z', INK)
+      oval(pen, 50, 79.5, 6.4, 3.6, '#d9655f')
+      shape(pen, 'M40 66 L43.6 65 L42.6 70.4 Z M60 66 L56.4 65 L57.4 70.4 Z', '#fffaf0')
+      shape(pen, 'M45.5 82.6 L47 79.4 L48.5 83.4 Z M54.5 82.6 L53 79.4 L51.5 83.4 Z', '#fffaf0')
     } else if (mood === 'rest') line(pen, 'M46 71 Q50 67.6 54 71', INK, 2)
     else if (mood === 'asleep') line(pen, 'M47 69 Q50 71 53 69', INK, 2)
     else {

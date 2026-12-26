@@ -433,3 +433,35 @@ void main() {
   result = vec4(pow(tint.rgb, vec3(0.4545)) * strength, kind < 0.5 ? strength : strength * 0.12);
 }`,
 }
+
+/** A flat picture, standing up in the sky. It's him, or a paw. */
+export const CARD = {
+  vertex: `${HEAD}
+uniform vec4 box;
+uniform vec4 lean;
+uniform float depth;
+out vec2 spot;
+void main() {
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vec2 p = (corner - 0.5) * box.zw;
+  // How far round it's turned, how wide the screen is, and which way he's facing.
+  p = vec2(p.x * lean.x - p.y * lean.y, p.x * lean.y + p.y * lean.x);
+  spot = vec2(lean.w > 0.5 ? 1.0 - corner.x : corner.x, 1.0 - corner.y);
+  gl_Position = vec4((box.x + p.x) / lean.z, box.y + p.y, depth, 1.0);
+}`,
+  fragment: `${HEAD}
+in vec2 spot;
+uniform sampler2D card;
+uniform float dim;
+uniform float behind;
+out vec4 result;
+void main() {
+  vec4 ink = texture(card, spot);
+  if (ink.a < 0.004) discard;
+  // The planet lights him from underneath, and the top of him's further off into the dark.
+  vec3 air = mix(vec3(0.62, 0.63, 0.86), vec3(1.16, 0.98, 0.82), smoothstep(0.05, 0.7, spot.y));
+  vec3 lit = ink.rgb * mix(vec3(1.0), air, behind);
+  float seen = mix(1.0, dim, behind) * (behind > 0.5 ? 1.0 : dim);
+  result = vec4(lit * seen, ink.a * (behind > 0.5 ? 1.0 : dim));
+}`,
+}

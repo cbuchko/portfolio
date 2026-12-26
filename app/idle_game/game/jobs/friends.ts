@@ -294,7 +294,7 @@ const finish = (game: Game, who: Who, id: number, friend: Friend) => {
 
 export const tick = (game: Game, dt: number) => {
   const { state } = game
-  if (state.stage === 'ending' || state.stage === 'blank') return
+  if (state.stage === 'ending') return
   if (state.stage === 'planet') return
   for (const who of EVERYBODY) {
     const friend = state.friends[who]

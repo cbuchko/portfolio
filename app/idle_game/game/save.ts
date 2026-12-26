@@ -19,6 +19,8 @@ export const load = (): GameState | null => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as GameState | null
     if (saved?.version !== SAVE_VERSION) return null
+    // Closing it at the very end is as good as watching the rest of it.
+    if (saved.stage === 'ending' || (saved.stage as string) === 'blank') return null
 
     // Anything added since the save was made starts out fresh.
     const state = { ...freshState(), ...saved }
@@ -51,6 +53,13 @@ export const load = (): GameState | null => {
         protest: null,
         causes: Object.fromEntries(cross.map((id) => [id, CAUSES[id].size / 2])),
       }
+    }
+    // The end of it always starts from the beginning. It's only a few minutes.
+    state.planet = freshState().planet
+    if (state.stage === 'planet') {
+      state.done = Object.fromEntries(
+        Object.entries(state.done).filter(([id]) => !id.startsWith('u-'))
+      )
     }
     // He used to come with his box, so nobody who's got this far has it taken off them.
     if ('hold' in state.done && !('box' in state.done))

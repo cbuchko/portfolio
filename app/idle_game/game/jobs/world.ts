@@ -1,8 +1,7 @@
 import type { Game } from '../engine'
-import { CAUSES, HINTS, MEDDLES, SPEECHES } from '../story'
-import { UNDOING } from '../upgrades'
+import { CAUSES, HINTS, SPEECHES } from '../story'
 import { crowded, front } from './queue'
-import { between, deal, newId, pick } from '../random'
+import { between, deal, newId } from '../random'
 
 const SPEECH_EVERY = 17
 export const SPEECH_STAYS = 24
@@ -22,9 +21,6 @@ const IGNORED = 0.05
 const CRUSHED = 0.09
 /** What everybody being furious takes off the visits. */
 export const UNREST_COSTS = 0.45
-
-export const MEDDLE_LASTS = 9
-export const PUSHES = 6
 
 export const votesFor = (game: Game, option: number) =>
   10 * 1.16 ** game.state.world.speeches * PROMISES[option].votes * (game.has('lunch') ? 2 : 1)
@@ -173,58 +169,7 @@ const campaign = (game: Game, dt: number) => {
   game.emit({ type: 'protest' })
 }
 
-/** Once it's him against everybody. */
-const meddling = (game: Game, dt: number) => {
-  const { state } = game
-  const { planet } = state
-  if (game.undone() >= UNDOING.length) {
-    planet.meddle = null
-    return
-  }
-  if (planet.meddle) {
-    planet.meddle = { ...planet.meddle, left: planet.meddle.left - dt }
-    if (planet.meddle.left > 0) return
-    planet.meddle = null
-    planet.nextMeddle = between(9, 14)
-    state.allies *= 0.75
-    game.emit({ type: 'wrong' })
-    return
-  }
-  planet.nextMeddle -= dt
-  if (planet.nextMeddle > 0) return
-  const line = deal('meddles', MEDDLES.length)
-  planet.meddle = {
-    id: newId(),
-    what: pick(['left', 'right', 'top']),
-    line,
-    left: MEDDLE_LASTS,
-    pushes: PUSHES,
-  }
-  game.emit({ type: 'meddling' })
-}
-
-export const push = (game: Game) => {
-  const { planet } = game.state
-  if (!planet.meddle) return
-  const pushes = planet.meddle.pushes - 1
-  planet.meddle = pushes > 0 ? { ...planet.meddle, pushes } : null
-  if (!pushes) {
-    planet.pushed += 1
-    planet.nextMeddle = between(9, 14)
-    game.gather(20)
-  }
-  game.emit({ type: 'pushed', over: !pushes })
-}
-
-/** Presses a second from everybody who's already come over. Word gets about, slowly. */
-export const joining = (game: Game) =>
-  (game.has('u-friends') ? 7 : 1.5) + (game.has('u-sites') ? 4 : 0)
-
 export const tick = (game: Game, dt: number) => {
   const { stage } = game.state
   if (stage === 'world') campaign(game, dt)
-  else if (stage === 'planet') {
-    meddling(game, dt)
-    game.gather(dt * joining(game))
-  }
 }

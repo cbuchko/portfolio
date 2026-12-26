@@ -1,0 +1,483 @@
+/* The end of it. What's over the planet is his, and what's in the panel is theirs. */
+.boss {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+}
+.view:has(.boss-big) .land {
+  filter: grayscale(1) contrast(1.1) brightness(0.8);
+}
+.boss-bar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: min(560px, calc(100% - 32px));
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
+  transform: translateX(-50%);
+  animation: boss-in 0.8s both;
+}
+@keyframes boss-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -24px);
+  }
+}
+.boss-name {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 7px;
+  font: 700 25px/1 var(--display);
+}
+.boss-grip {
+  display: flex;
+  gap: 5px;
+}
+.boss-grip i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ffcf5a;
+  border-radius: 50%;
+  background: #ffcf5a;
+  transition: background-color 0.3s;
+}
+.boss-grip i[data-gone] {
+  background: transparent;
+}
+.boss-life {
+  display: flex;
+  gap: 4px;
+  height: 13px;
+}
+.boss-life i {
+  flex: 1;
+  background: linear-gradient(#ff7a4d, #d92f1c);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+  transition:
+    background-color 0.6s,
+    opacity 0.6s;
+}
+.boss-life i[data-gone] {
+  background: rgb(255 255 255 / 0.18);
+  opacity: 0.7;
+}
+.boss-now {
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  margin-top: 14px;
+  font-size: 20px;
+  animation: boss-now 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+@keyframes boss-now {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+.boss-open {
+  color: #a8e6ff;
+}
+.boss-left {
+  display: block;
+  width: 220px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.45);
+}
+.boss-left i {
+  display: block;
+  height: 100%;
+  background: #ffcf5a;
+  transform: scaleX(var(--part));
+  transform-origin: 0 0;
+  transition: transform 0.1s linear;
+}
+/* When to press it. */
+.boss-when {
+  position: relative;
+  display: block;
+  width: min(360px, 100%);
+  height: 26px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.55);
+}
+.boss-when em {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: #35c46c;
+  color: #04240f;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 26px;
+  text-shadow: none;
+}
+.boss-when i {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #fff;
+  transition: left 0.1s linear;
+}
+.boss-window {
+  position: absolute;
+  width: 168px;
+  border: 2px solid #15171c;
+  background: #fff;
+  color: #15171c;
+  box-shadow: 0 12px 34px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  animation: boss-now 0.2s both;
+}
+.boss-window .popup-bar button {
+  min-width: 34px;
+  background: #fff;
+  color: #15171c;
+  font-size: 20px;
+  line-height: 24px;
+}
+.boss-window .photo {
+  height: 128px;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.pc .boss-ok {
+  display: block;
+  margin: 8px auto;
+  padding: 4px 20px;
+  border: 1px solid #15171c;
+  background: #e8e8e8;
+  font-size: 14px;
+}
+.boss-handle {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.boss-handle:active {
+  cursor: grabbing;
+}
+.boss-frame {
+  position: absolute;
+  inset: 12%;
+  border: 3px dashed rgb(255 255 255 / 0.55);
+  border-radius: 14px;
+}
+.boss-frame b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 5px 14px;
+  border-radius: 7px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 15px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.boss-frame-loose {
+  inset: 0;
+  margin: 12%;
+  margin-block: 12%;
+  border: 3px solid #ffcf5a;
+}
+.boss-big {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  display: flex;
+  gap: 26px;
+  transform: translate(-50%, -50%);
+}
+.boss-big i {
+  width: 38px;
+  height: 128px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 6px 30px rgb(0 0 0 / 0.5);
+}
+.boss-hushed {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  padding: 8px 20px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+  transform: translate(-50%, -50%);
+}
+
+/* The panel. It's plain, and it's the same whatever he does, because it isn't part of his website. */
+.boss-hud h2 {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.boss-hud p {
+  margin-top: 3px;
+  color: var(--bar-soft);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.pc .control {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 2px solid var(--bar-line);
+  border-radius: 10px;
+  background: var(--card, transparent);
+  text-align: left;
+}
+.pc button.control {
+  border-color: color-mix(in srgb, var(--bar-ink) 40%, transparent);
+}
+.pc button.control:hover:not(:disabled) {
+  border-color: var(--bar-ink);
+}
+.pc button.control:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.pc button.control:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.control svg {
+  width: 30px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.control-in {
+  display: grid;
+  gap: 2px;
+}
+.control-in b {
+  font-size: 18px;
+  line-height: 1.25;
+}
+.control-in > span:not(.boss-slider) {
+  color: var(--bar-soft);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.control .new {
+  margin-left: 9px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #ffcf3d;
+  color: #15171c;
+  font-size: 12px;
+  font-style: normal;
+  vertical-align: 2px;
+}
+.control kbd {
+  padding: 4px 8px;
+  border: 1px solid var(--bar-line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  color: var(--bar-soft);
+  font: 600 13px/1.2 var(--sans);
+}
+.pc .control[data-fresh] {
+  border-color: #ffcf3d;
+  animation: control-new 0.9s ease-in-out infinite alternate;
+}
+.pc .control[data-fresh] .control-in > span {
+  color: var(--bar-ink);
+}
+@keyframes control-new {
+  to {
+    box-shadow: 0 0 0 6px rgb(255 207 61 / 0.3);
+  }
+}
+.pc button.control[data-open] {
+  border-color: transparent;
+  background: var(--go);
+  color: var(--go-ink, #fff);
+}
+.pc button.control[data-open] :is(.control-in > span, kbd) {
+  color: inherit;
+}
+.boss-slider {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-top: 6px;
+  color: var(--bar-soft);
+  font-size: 13px;
+}
+.boss-slider input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  accent-color: #ff6a3d;
+  touch-action: none;
+}
+
+/* The last thing on the list, and there's nothing else on it. */
+.leave {
+  padding: 8px 2px;
+  animation: leave 2.4s both;
+}
+@keyframes leave {
+  from {
+    opacity: 0;
+  }
+}
+.leave h2 {
+  font:
+    italic 32px/1.2 'Times New Roman',
+    Times,
+    serif;
+}
+.leave p {
+  margin: 10px 0 20px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.pc .leave button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 74px;
+  overflow: hidden;
+  border: 2px solid var(--bar-ink);
+  border-radius: 10px;
+  font-size: 19px;
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+}
+.leave button i {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  transform: scaleX(var(--part, 0));
+  transform-origin: 0 0;
+}
+.leave button span {
+  position: relative;
+  color: #fff;
+  mix-blend-mode: difference;
+}
+
+@media (max-width: 860px) {
+  .boss-bar {
+    top: 8px;
+  }
+  .boss-name {
+    font-size: 18px;
+    margin-bottom: 4px;
+  }
+  .boss-life {
+    height: 9px;
+  }
+  .boss-now {
+    gap: 4px;
+    margin-top: 7px;
+    font-size: 16px;
+  }
+  .boss-window {
+    width: 118px;
+  }
+  .boss-window .photo {
+    height: 74px;
+  }
+  .pc .boss-ok {
+    margin: 4px auto;
+    padding: 2px 14px;
+  }
+  .boss-hud h2 {
+    font-size: 18px;
+  }
+  .boss-hud p {
+    font-size: 13px;
+  }
+  .pc .control {
+    min-height: 54px;
+    margin-bottom: 7px;
+    padding: 7px 11px;
+  }
+  .control kbd {
+    display: none;
+  }
+  .control-in b {
+    font-size: 16px;
+  }
+  .leave p {
+    margin: 6px 0 12px;
+    font-size: 14px;
+  }
+  .pc .leave button {
+    height: 58px;
+  }
+}
+
+/* Going back. It's the same sort of sign as the other controls, because it's one of theirs. */
+.rewind {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 9px 15px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+  animation: rewind 29s linear both;
+}
+@keyframes rewind {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  2%,
+  95% {
+    opacity: 1;
+  }
+}
+.unbought li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--bar-line);
+}
+.unbought b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.unbought small {
+  color: var(--bar-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

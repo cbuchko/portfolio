@@ -1617,74 +1617,6 @@ const GRANDER = from('world', 'visits', [
   },
 ])
 
-/** What it takes to put everything right. None of it is Rummage's idea. */
-const UNDO = from('world', 'allies', [
-  {
-    id: 'u-ads',
-    at: 80.8,
-    title: 'Close the pop-ups',
-    does: 'People joining ×2',
-    needs: ['crown'],
-    says: 'You closed Dennis. He was a client. He was very nearly a friend.',
-  },
-  {
-    id: 'u-wells',
-    at: 81.5,
-    title: 'Close the oil wells',
-    does: 'Clears the smoke',
-    needs: ['u-ads'],
-    says: 'Do you have any idea how long that took to get dirty? I liked not being able to see the end of things.',
-  },
-  {
-    id: 'u-sponsors',
-    at: 82.1,
-    title: 'Free the sponsors',
-    does: 'Clears the sky',
-    needs: ['u-ads'],
-    says: 'Let them go, then. I have eaten bigger companies than those out of a bag.',
-  },
-  {
-    id: 'u-friends',
-    at: 82.7,
-    title: 'Free the friends',
-    does: 'They click for you',
-    needs: ['u-wells'],
-    says: 'They’re MY friends. I pay them to be. Biscuit, come here. Biscuit, sit. Biscuit?',
-  },
-  {
-    id: 'u-posts',
-    at: 83.3,
-    title: 'Correct the lies',
-    does: 'People joining ×2',
-    needs: ['u-friends'],
-    says: 'I was never in a volcano. Fine. Are you happy? You typed it, partner. Those are your fingerprints.',
-  },
-  {
-    id: 'u-sites',
-    at: 83.6,
-    title: 'Give the websites back',
-    does: 'Their owners join you',
-    needs: ['u-posts'],
-    says: 'Ruth’s put a new cloud up already. She didn’t even wait for the paint to dry on my face.',
-  },
-  {
-    id: 'u-election',
-    at: 83.9,
-    title: 'Hold the election',
-    does: 'Takes his crown',
-    needs: ['u-sites', 'u-sponsors'],
-    says: 'A librarian. They picked a librarian. I’ll remember every name on every one of those little papers.',
-  },
-  {
-    id: 'u-photos',
-    at: 84.6,
-    title: 'Take his photos down',
-    does: 'Uncovers the ground',
-    needs: ['u-election'],
-    says: 'Not the mug. You can have the statues and the films, I don’t care about the films. Please don’t take the one with the mug.',
-  },
-])
-
 /** In about the order they come up. */
 export const UPGRADES: Upgrade[] = [
   ...SITE,
@@ -1696,16 +1628,11 @@ export const UPGRADES: Upgrade[] = [
   ...RIVALS,
   ...WORLD,
   ...GRANDER,
-  ...UNDO,
 ]
 /** Everything there's always another one of that brings people in, in the order they come up. */
 export const MORE = UPGRADES.filter((one) => one.brings).sort((a, b) => a.at - b.at)
-/** Everything that has to be put right before there's nothing left to do. */
-export const UNDOING = UNDO.map(({ id }) => id)
 /** Everything there is to buy out in the world. */
-export const WORLDLY = UPGRADES.filter(
-  ({ tab, id }) => tab === 'world' && !id.startsWith('u-')
-).map(({ id }) => id)
+export const WORLDLY = UPGRADES.filter(({ tab }) => tab === 'world').map(({ id }) => id)
 export const UPGRADE = Object.fromEntries(UPGRADES.map((one) => [one.id, one]))
 export const baseCost = (one: Upgrade) => COSTS[one.id] ?? 1
 

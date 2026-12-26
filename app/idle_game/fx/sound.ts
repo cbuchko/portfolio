@@ -4,7 +4,7 @@
  */
 
 /** The ways it knows how to play the tune, from plainest to worst. */
-export type Tune = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+export type Tune = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 type Shape = OscillatorType
 
@@ -44,6 +44,8 @@ class Sound {
   private step = 0
   private next = 0
   private era: Tune = 1
+  /** While time's going the other way, so does the tune, and it's in more of a hurry. */
+  private back = false
   private climb = 0
   private lastClick = 0
   playing = false
@@ -110,9 +112,22 @@ class Sound {
     void this.audio?.suspend()
   }
 
+  /** They've muted him, so for a bit there really isn't anything. */
+  hush(seconds: number) {
+    if (!this.audio || !this.effects || !this.music) return
+    const { currentTime: now } = this.audio
+    const { gain } = this.effects
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(0, now, 0.012)
+    gain.setTargetAtTime(0.5, now + seconds, 0.05)
+    this.music.gain.setTargetAtTime(0, now, 0.012)
+    this.music.gain.setTargetAtTime(this.playing && this.musicOn ? 0.16 : 0, now + seconds, 0.12)
+  }
+
   /** The tune, played the way this version of the site would. */
-  play(era: Tune, playing: boolean) {
+  play(era: Tune, playing: boolean, back = false) {
     this.era = era
+    this.back = back
     this.playing = playing
     this.level()
   }
@@ -151,12 +166,11 @@ class Sound {
       6: 0.21,
       7: 0.42,
       8: 0.6,
-      9: 0.36,
     }
     while (this.next < currentTime + 0.3) {
       this.arrange(this.step, this.next)
-      this.step = (this.step + 1) % TUNE.length
-      this.next += pace[this.era]
+      this.step = (this.step + (this.back ? TUNE.length - 1 : 1)) % TUNE.length
+      this.next += this.back ? Math.min(0.26, pace[this.era] * 0.75) : pace[this.era]
     }
   }
 
@@ -169,7 +183,6 @@ class Sound {
       this.note(semitones(C4, steps), long, shape, loud, { at, to, soft })
     switch (this.era) {
       case 1:
-      case 9:
         if (note !== null) play(note + 12, 1.4, 'sine', 0.5)
         if (beat === 0) play(chord[0] - 12, 2.4, 'sine', 0.32)
         if (beat === 4) play(chord[2] - 12, 1.8, 'sine', 0.2)
@@ -427,31 +440,44 @@ class Sound {
     this.run([0, 7, 12, 16, 19, 24], 0.11, 0.9, 'triangle', 0.2)
   }
 
-  collapse() {
+  /** Him, when he's as big as this. */
+  roar() {
     if (!this.ready()) return
-    this.note(320, 2.4, 'sawtooth', 0.16, { slide: 24 })
-    this.noise(2.2, 3000, 0.5, { slide: 60 })
+    this.note(150, 1.1, 'sawtooth', 0.3, { slide: 62 })
+    this.note(97, 1.2, 'square', 0.16, { slide: 48 })
+    this.noise(0.9, 700, 0.5, { slide: 160 })
   }
 
-  goodbye(step: number) {
-    if (this.ready())
-      this.run(
-        [
-          [0, 4, 7],
-          [-3, 0, 4],
-          [-7, -3, 0],
-          [-5, -1, 2],
-        ][step % 4],
-        0.16,
-        1.6,
-        'sine',
-        0.3
-      )
+  /** An arm that size, coming this way. */
+  reach() {
+    if (!this.ready()) return
+    this.note(60, 2.6, 'sawtooth', 0.12, { slide: 210 })
+    this.noise(2.6, 200, 0.22, { slide: 1500 })
   }
 
-  /** The last note of the tune, whole this time. */
-  finish() {
-    if (this.ready()) this.run([-12, 0, 4, 7, 12, 16, 24], 0.2, 2.6, 'sine', 0.26)
+  /** Something going back to how it was. */
+  undone(step: number) {
+    if (!this.ready()) return
+    this.run(
+      [24, 19, 16, 12, 7, 4, 0].map((one) => one - 5 + step),
+      0.07,
+      0.7,
+      'triangle',
+      0.22
+    )
+    this.note(70, 1.4, 'sine', 0.6, { slide: 34 })
+  }
+
+  /** That's the last of it. */
+  gone() {
+    if (this.ready()) this.run([0, 4, 7], 0.16, 1.6, 'sine', 0.3)
+  }
+
+  /** Time stops, and then it goes the other way. */
+  rewind() {
+    if (!this.ready()) return
+    this.note(210, 1.1, 'sine', 0.2, { slide: 48 })
+    this.noise(1.5, 500, 0.2, { slide: 5200 })
   }
 }
 

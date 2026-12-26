@@ -94,3 +94,9 @@ export const playtime = (seconds: number) => {
     ? `${part(hours, 'hour')} and ${part(minutes % 60, 'minute')}`
     : part(minutes, 'minute')
 }
+
+/** So many seconds, as hours, minutes and seconds. */
+export const clock = (seconds: number) => {
+  const two = (value: number) => String(Math.floor(value)).padStart(2, '0')
+  return `${Math.floor(seconds / 3600)}:${two((seconds / 60) % 60)}:${two(seconds % 60)}`
+}

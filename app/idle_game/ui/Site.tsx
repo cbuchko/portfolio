@@ -14,13 +14,13 @@ import { Arcade, Asked, Cameras, Globe, Lenses, Pond, Records, Search, Stickers 
 import { useFrame, useGame, useRunner } from './runner'
 
 /** The line that was here before anybody was. One word of it's gone, until it isn't. */
-export const Sign = ({ whole }: { whole?: boolean }) => {
+const Sign = () => {
   const [before, after] = SIGN.split(WORN)
   return (
-    <p className="sign" data-whole={whole || undefined}>
+    <p className="sign">
       {before}
       <span className="worn">
-        <span aria-label={whole ? undefined : 'a word that’s been rubbed out'}>{WORN_WORD}</span>
+        <span aria-label="a word that’s been rubbed out">{WORN_WORD}</span>
       </span>
       {after}
     </p>
@@ -125,7 +125,7 @@ const Counter = () => {
   const number = useRef<HTMLElement>(null)
   useFrame(() => {
     if (!number.current) return
-    const count = game.state.lifetime * (game.visiting < 0 ? 1 : game.since() ** 6)
+    const count = Math.floor(game.then(game.state.lifetime))
     const text = count < 1e15 ? full(count) : long(count)
     if (number.current.textContent !== text) number.current.textContent = text
   })
@@ -213,8 +213,8 @@ const Hero = () => {
   const pictured = useGame((game) => game.shows('picture'))
   const centered = useGame((game) => game.shows('center'))
   // Until he's got a box to talk from, his words go in the page with everything else.
-  const plain = useGame((game) => !game.has('box') && game.state.line.text !== '')
-  const boxed = useGame((game) => game.has('box'))
+  const plain = useGame((game) => !game.shows('box') && game.state.line.text !== '')
+  const boxed = useGame((game) => game.shows('box'))
   const name = useName()
   const tagline = useTagline()
   return (

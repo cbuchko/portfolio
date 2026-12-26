@@ -1011,10 +1011,6 @@
     serif;
   opacity: 0.62;
 }
-.pc .note[data-ready] {
-  color: var(--bar-ink);
-  opacity: 1;
-}
 .panel-foot {
   display: flex;
   flex: none;
