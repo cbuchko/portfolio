@@ -200,8 +200,7 @@
 }
 
 /* ———————————————————————————————————————————————— a button worth pressing */
-.pc[data-button='3'] .site .refresh {
-  overflow: hidden;
+.pc[data-button='3'] :is(.site, .pinned) .refresh {
   padding: 21px 46px 22px;
   border: 1px solid rgb(var(--glow) / 0.55);
   border-radius: 999px;
@@ -219,12 +218,15 @@
     inset 0 1px 0 rgb(255 255 255 / 0.5),
     inset 0 -10px 24px rgb(var(--glow) / 0.22),
     0 18px 50px rgb(0 0 0 / 0.55),
-    0 0 calc(24px + var(--heat, 0) * 80px) rgb(var(--glow) / calc(0.2 + var(--heat, 0) * 0.5));
-  backdrop-filter: blur(9px) saturate(1.4);
-  filter: none;
+    0 0 30px rgb(var(--glow) / 0.25);
+  backdrop-filter: blur(9px);
   transition: transform 0.12s;
 }
-.pc[data-button='3'] .site .refresh:active {
+/* It can end up in front of anything, and it still has to be read. */
+.pc[data-button='3'] .pinned .refresh {
+  backdrop-filter: blur(9px) brightness(0.3);
+}
+.pc[data-button='3'] :is(.site, .pinned) .refresh:active {
   transform: scale(0.955);
 }
 

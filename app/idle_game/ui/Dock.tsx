@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { money, short } from '../game/numbers'
 import * as blogging from '../game/jobs/blog'
+import * as friends from '../game/jobs/friends'
 import * as sponsors from '../game/jobs/sponsors'
 import * as bugs from '../game/jobs/bugs'
 import * as world from '../game/jobs/world'
@@ -9,7 +10,7 @@ import type { Nerve } from '../game/types'
 import { draft, TEMPERS } from '../game/words'
 import { company, Friendly, Logo, Portrait, Words } from './parts'
 import { useFrame, useGame, useRunner } from './runner'
-import { goTo, Refresh } from './Site'
+import { goTo } from './Site'
 
 /**
  * Everything that's said, and everything that wants an answer. It stays put at the bottom of the
@@ -19,7 +20,11 @@ import { goTo, Refresh } from './Site'
 const History = ({ close }: { close: () => void }) => {
   const log = useGame(({ state }) => state.log)
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [log])
+  // Newer browsers give a promise back from this, and an effect mustn't.
+  useEffect(() => {
+    const list = end.current?.parentElement
+    if (list) list.scrollTop = list.scrollHeight
+  }, [log])
   return (
     <div className="history card">
       <button className="shut" onClick={close} aria-label="Close">
@@ -69,6 +74,7 @@ const PhoneCall = () => {
     game.state.sponsors.call ? money(sponsors.retainer(game, game.state.sponsors.call.offer)) : ''
   )
   const reads = useGame((game) => game.has('patter'))
+  const first = useGame((game) => sponsors.first(game))
   const selling = useGame(
     (game) => !!game.state.friends.parrot && !game.state.friends.parrot.asleep
   )
@@ -81,7 +87,12 @@ const PhoneCall = () => {
     reads ? <small>{Math.round(sponsors.risk(call, move) * 100)}% hang up</small> : null
   return (
     <div className="call card" role="dialog" aria-label="Phone call">
-      <Left part={call.left / 40} />
+      {!first && <Left part={call.left / 40} />}
+      {first && (
+        <p className="lesson">
+          Your first sponsor! Take the offer, or push for more. Push too far and they’ll hang up.
+        </p>
+      )}
       <div className="call-who">
         <Logo brand={call.brand} />
         <p>
@@ -95,21 +106,21 @@ const PhoneCall = () => {
         </span>
       </div>
       <p className="offer">
-        <b>{now}</b> now and <b>{later}</b> every second
+        <b>{now}</b> now, <b>+{later}</b> per second
         {selling && <small className="helping">Sal’s got this one, unless you want it</small>}
       </p>
       <div className="call-do">
         <button className="btn go" onClick={() => act((game) => sponsors.sign(game))}>
-          Shake on it
+          Accept
         </button>
         <button className="btn" onClick={() => act((game) => sponsors.haggle(game, 'ask'))}>
           Ask for more {risk('ask')}
         </button>
         <button className="btn" onClick={() => act((game) => sponsors.haggle(game, 'flatter'))}>
-          Admire the logo
+          Flatter them
         </button>
         <button className="btn" onClick={() => act((game) => sponsors.haggle(game, 'bluff'))}>
-          Say {rival} called {risk('bluff')}
+          Say {rival} offered more {risk('bluff')}
         </button>
       </div>
     </div>
@@ -117,20 +128,29 @@ const PhoneCall = () => {
 }
 
 const LIFT = ['+2%', '+3%', '+5%']
+/** How many times choosing a headline gets explained. */
+const EXPLAINED = 3
 const Headlines = () => {
   const { act } = useRunner()
   const choosing = useGame(({ state }) => state.blog.choosing)
   const at = useGame(({ state }) => state.blog.draft)
   const trust = useGame(({ state }) => Math.round(state.blog.trust * 100))
+  const learning = useGame(({ state }) => state.blog.chosen < EXPLAINED)
+  const gus = useGame((game) => friends.picksIn(game))
   const odds = useGame((game) =>
     ([0, 1, 2] as Nerve[]).map((nerve) => Math.round(blogging.odds(game, nerve) * 100)).join()
   ).split(',')
   if (!choosing) return null
   return (
-    <div className="headlines card" role="dialog" aria-label="Choose a headline">
+    <div className="headlines card" role="dialog" aria-label="Pick a headline">
       <p className="card-top">
-        <b>What shall we call it?</b>
-        <small>{trust}% of people trust the blog</small>
+        <b>Your post is written. Pick a headline!</b>
+        <span>
+          {learning
+            ? 'Bigger claims bring more visits, but if nobody believes it you get nothing.'
+            : `${trust}% of people trust the blog.`}
+          {gus >= 0 && ` Gus will pick the honest one in ${gus}s.`}
+        </span>
       </p>
       <div className="options">
         {draft(at).titles.map((title, nerve) => (
@@ -138,12 +158,14 @@ const Headlines = () => {
             key={title}
             className="option"
             data-nerve={nerve}
-            onClick={() => act((game) => blogging.publish(game, nerve as Nerve))}
+            onClick={() => act((game) => blogging.choose(game, nerve as Nerve))}
           >
+            <small>{NERVES[nerve as Nerve]}</small>
             <b>{title}</b>
-            <small>
-              {NERVES[nerve as Nerve]}. {LIFT[nerve]} visits, {odds[nerve]}% believe it
-            </small>
+            <span>
+              <em>{LIFT[nerve]} visits</em>
+              {nerve ? `${odds[nerve]}% chance` : 'Always works'}
+            </span>
           </button>
         ))}
       </div>
@@ -164,7 +186,7 @@ const Speech = () => {
       <Left part={speech.left / 24} />
       <p className="card-top">
         <b>{crowd}</b>
-        <small>What do I tell them?</small>
+        <span>Bigger promises win more votes, and cause more unrest later.</span>
       </p>
       <div className="options">
         {speech.options.map((option) => (
@@ -174,10 +196,10 @@ const Speech = () => {
             onClick={() => act((game) => world.speak(game, option))}
           >
             <b>“{options[option]}”</b>
-            <small>
-              +{votes[option]} votes
-              {['', ', and a few complaints later', ', and trouble later'][option]}
-            </small>
+            <span>
+              <em>+{votes[option]} votes</em>
+              {['No trouble', 'Some unrest', 'Lots of unrest'][option]}
+            </span>
           </button>
         ))}
       </div>
@@ -203,11 +225,15 @@ const Protest = () => {
           onClick={() => act((game) => world.settle(game, true))}
         >
           <b>{listen}</b>
-          <small>{money(cost)}. They’ll remember it</small>
+          <span>
+            <em>Costs {money(cost)}</em> Unrest goes down a lot
+          </span>
         </button>
         <button className="option bad" onClick={() => act((game) => world.settle(game, false))}>
           <b>{crush}</b>
-          <small>Costs nothing. They’ll remember it</small>
+          <span>
+            <em>Pays visits</em> Unrest goes down a little
+          </span>
         </button>
       </div>
     </div>
@@ -292,23 +318,6 @@ export const Dock = ({ small }: { small: boolean }) => {
   const mood = useGame(({ state }) => state.line.mood)
   const crowned = useGame((game) => game.state.stage === 'planet')
   const [history, setHistory] = useState(false)
-  const [away, setAway] = useState(false)
-  const next = useRef(0)
-  // The button's always to hand. When the one on the page is out of sight, there's one down here.
-  useFrame((_, now) => {
-    if (now < next.current) return
-    next.current = now + 200
-    const button = document.querySelector('.site .refresh')?.getBoundingClientRect()
-    const dock = document.querySelector('.pc .dock')?.getBoundingClientRect()
-    const view = document.querySelector('.pc .view')?.getBoundingClientRect()
-    if (!view) return
-    const gone =
-      small ||
-      !button ||
-      button.bottom < view.top + 24 ||
-      button.top + button.height / 2 > (dock?.top ?? view.bottom)
-    if (gone !== away) setAway(gone)
-  })
   if (!talking) return null
   return (
     <div className="lower">
@@ -333,9 +342,6 @@ export const Dock = ({ small }: { small: boolean }) => {
               </button>
             </p>
             <Words />
-          </div>
-          <div className="dock-button" data-out={away || undefined}>
-            {away && <Refresh small />}
           </div>
         </div>
       )}

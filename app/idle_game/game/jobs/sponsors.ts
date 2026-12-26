@@ -32,10 +32,15 @@ export const upfront = (game: Game, offer: number) =>
 export const retainer = (game: Game, offer: number) =>
   offer * game.cash() * 0.05 * game.pays('sponsors')
 
+/** Nobody's ever rung before, so there's nothing to go on yet. */
+export const first = ({ state: { sponsors } }: Game) => !sponsors.signed.length && !sponsors.lost
+
 export const tick = (game: Game, dt: number) => {
   const { sponsors, stage } = game.state
   if (!game.has('phone') || (stage !== 'site' && stage !== 'world')) return
   if (sponsors.call) {
+    // The first one to ring will hold for as long as it takes.
+    if (first(game)) return
     sponsors.call = { ...sponsors.call, left: sponsors.call.left - dt }
     if (sponsors.call.left <= 0) hangUp(game)
     return

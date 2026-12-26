@@ -53,11 +53,6 @@ export const full = (value: number) =>
 
 export const money = (value: number) => `$${short(value)}`
 
-export const wait = (seconds: number) => {
-  if (!Number.isFinite(seconds) || seconds > 5999) return ''
-  return seconds < 60 ? `${Math.ceil(seconds)}s` : `${Math.ceil(seconds / 60)}m`
-}
-
 export const playtime = (seconds: number) => {
   const minutes = Math.round(seconds / 60)
   const hours = Math.floor(minutes / 60)

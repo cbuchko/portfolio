@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { sound } from '../fx/sound'
 import { nextMilestone } from '../game/engine'
-import { money, short, wait } from '../game/numbers'
+import { money, short } from '../game/numbers'
 import * as ads from '../game/jobs/ads'
 import * as bugs from '../game/jobs/bugs'
 import * as friends from '../game/jobs/friends'
@@ -12,6 +12,7 @@ import { FRIEND_NAMES } from '../game/story'
 import type { Price as At, Purse, Tab, Who } from '../game/types'
 import { LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
+import { Icon } from './icons'
 import { Friendly, Goods } from './parts'
 import { useGame, useGameEvent, useRunner } from './runner'
 
@@ -121,15 +122,41 @@ const Going = () => {
 
 type Amount = 1 | 10 | 'max'
 
-const Cost = ({ id, many = 1 }: { id: string; many?: number }) => {
+/** How long something's on the list before it stops being pointed out. */
+const NOTICED = 25
+
+/** Marks something as new until it's been looked at. Anything never bought before stays marked. */
+const useNew = (id: string) => {
+  const { act } = useRunner()
+  const fresh = useGame((game) => !game.state.noticed[id])
+  useEffect(() => {
+    if (!fresh || UPGRADE[id].grows) return
+    const timer = setTimeout(() => act((game) => game.notice(id)), NOTICED * 1000)
+    return () => clearTimeout(timer)
+  }, [act, fresh, id])
+  return {
+    fresh: fresh || undefined,
+    notice: () => {
+      if (fresh && !UPGRADE[id].grows) act((game) => game.notice(id))
+    },
+  }
+}
+
+/** What it costs. It's filled in when there's enough, and fills up until there is. */
+const Price = ({ purse, cost, part }: { purse: Purse; cost: number; part: number }) => (
+  <span className="price-tag" data-purse={purse} style={{ '--part': part } as CSSProperties}>
+    {priced(purse, cost)}
+    <small>{UNIT[purse]}</small>
+  </span>
+)
+
+const useCost = (id: string, many = 1) => {
   const one = UPGRADE[id]
-  const cost = useGame((game) => priced(one.purse, game.cost(one, many)))
-  return (
-    <span className="cost" data-purse={one.purse}>
-      {cost}
-      <small>{UNIT[one.purse]}</small>
-    </span>
+  const cost = useGame((game) => game.cost(one, many))
+  const part = useGame((game) =>
+    Math.min(1, Math.round((game.purse(one) / game.cost(one, many)) * 50) / 50)
   )
+  return { purse: one.purse, cost, part }
 }
 
 const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
@@ -137,50 +164,36 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
   const one = UPGRADE[id]
   const many = useGame((game) => (!one.grows ? 1 : amount === 'max' ? game.most(one) : amount))
   const can = useGame((game) => game.canAfford(one, many))
-  const part = useGame((game) =>
-    Math.min(1, Math.round((game.purse(one) / game.cost(one, many)) * 50) / 50)
-  )
   const owned = useGame((game) => game.count(id))
-  const cheaper = useGame((game) => (!one.grows || !game.count(id)) && game.ease < 0.97)
+  const price = useCost(id, many)
+  const { fresh, notice } = useNew(id)
+  // The ones that bring people in say how many, and it's always the number you'd really get.
   const gain = useGame((game) => {
-    if (one.purse !== 'visits' && !one.each && !one.times) return ''
-    const { perSecond, perClick } = game.gain(one)
-    if (perSecond > 0.05) return `+${short(perSecond * (one.brings ? many : 1))}/s`
-    return perClick > 0 ? `+${short(perClick)}/click` : ''
-  })
-  const left = useGame((game) => {
-    if (one.purse !== 'visits' && one.purse !== 'cash') return ''
-    const comes = one.purse === 'visits' ? game.rates.perSecond : game.takes()
-    return comes > 0 ? wait((game.cost(one, many) - game.purse(one)) / comes) : ''
+    if (id === 'well') return `+${money(game.cash() * 3 * many)} per second`
+    return one.brings ? `+${short(game.gain(one, many).perSecond)} per second` : ''
   })
   return (
     <li>
       <button
         className="buy"
         data-can={can || undefined}
-        data-once={!one.grows || undefined}
+        data-again={one.grows ? '' : undefined}
         aria-disabled={!can}
-        style={{ '--part': part } as CSSProperties}
+        title={owned && one.brings ? `Doubles when you have ${nextMilestone(owned)}` : undefined}
+        onPointerEnter={notice}
         onClick={() => act((game) => game.buy(id, many))}
       >
+        {one.grows && <Icon id={id} />}
         <span className="what">
           <b>
             {one.title}
             {many > 1 && <em> ×{many}</em>}
+            {fresh && !owned && <i className="new">New</i>}
           </b>
-          <span>{one.does}</span>
-          {one.grows ? (
-            <small>
-              {owned > 0 ? `You have ${owned}. ` : ''}
-              {one.brings ? (owned > 0 ? `Doubles at ${nextMilestone(owned)}` : '') : ''}
-            </small>
-          ) : null}
+          <span>{gain || one.does}</span>
         </span>
-        <span className="deal">
-          <Cost id={id} many={many} />
-          <small>{can ? gain : left ? `in ${left}` : gain}</small>
-          {cheaper && <small className="cheaper">Getting cheaper</small>}
-        </span>
+        {owned > 0 && <span className="owned">{owned}</span>}
+        <Price {...price} />
       </button>
     </li>
   )
@@ -191,16 +204,19 @@ const Choose = ({ id }: { id: string }) => {
   const { act } = useRunner()
   const one = UPGRADE[id]
   const can = useGame((game) => game.canAfford(one))
+  const price = useCost(id)
+  const { fresh, notice } = useNew(id)
   return (
-    <li className="choose" data-can={can || undefined}>
+    <li className="choose" data-can={can || undefined} onPointerEnter={notice}>
       <div className="choose-top">
         <span className="what">
-          <b>{one.title}</b>
+          <b>
+            {one.title}
+            {fresh && <i className="new">New</i>}
+          </b>
           <span>{one.does}</span>
         </span>
-        <span className="deal">
-          <Cost id={id} />
-        </span>
+        <Price {...price} />
       </div>
       <div className="swatches">
         {LOOKS[one.picks!].map(({ name, does }, look) => (
@@ -237,8 +253,9 @@ const Once = ({ ids }: { ids: string[] }) =>
     </ul>
   )
 
-const SiteTab = () => {
+const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
   const { act } = useRunner()
+  const worldly = useGame((game) => game.has('screen'))
   const { once, again } = useOpen('site')
   const ten = useGame((game) => game.has('ten'))
   const shops = useGame((game) => game.has('autobuy'))
@@ -247,10 +264,15 @@ const SiteTab = () => {
   return (
     <>
       <Once ids={once} />
+      {!once.length && worldly && (
+        <button className="onward" onClick={() => go('world')}>
+          The site’s finished. <b>What’s next is in World</b>
+        </button>
+      )}
       {again.length > 0 && (
         <>
           <div className="heading amounts">
-            <h2>Keep adding</h2>
+            <h2>Buy more</h2>
             {shops && (
               <button
                 className="switch"
@@ -311,7 +333,6 @@ const ProductRow = ({ index }: { index: number }) => {
   const product = useGame(({ state }) => state.shop.products[index])
   const craze = useGame(({ state }) => state.shop.trend === index)
   const holds = useGame((game) => shopping.holds(game))
-  const each = useGame((game) => money(shopping.price(game, index, product)))
   const takes = useGame((game) =>
     money(shopping.selling(game, index, product) * shopping.price(game, index, product))
   )
@@ -327,10 +348,7 @@ const ProductRow = ({ index }: { index: number }) => {
       <div className="product-in">
         <p className="product-name">
           <b>{name}</b>
-          <span>
-            {craze ? 'Everybody wants one! ' : ''}
-            {empty ? 'Sold out' : `${each} each, ${takes}/s`}
-          </span>
+          <span>{empty ? 'Sold out' : craze ? `Craze! ${takes}/s` : `${takes}/s`}</span>
         </p>
         <div className="product-do">
           <span className="segments">
@@ -380,55 +398,32 @@ const NewProduct = () => {
       <button
         className="buy"
         data-can={can || undefined}
+        data-again=""
         aria-disabled={!can}
-        style={{ '--part': part } as CSSProperties}
         onClick={() => act((game) => shopping.buyLevel(game, next))}
       >
+        <Goods index={next} name="" />
         <span className="what">
-          <b>Start selling: {name}</b>
-          <span>Another thing with my face on it</span>
+          <b>Sell {name.toLowerCase()}</b>
         </span>
-        <span className="deal">
-          <span className="cost" data-purse="cash">
-            {money(cost)}
-            <small>cash</small>
-          </span>
-        </span>
+        <Price purse="cash" cost={cost} part={part} />
       </button>
     </li>
   )
 }
 
-/** What each part of the business is for, said where the money comes in. */
-const Ledger = () => {
-  const ad = useGame((game) => money(ads.pays(game)))
-  const shop = useGame((game) => (game.has('giftshop') ? money(shopping.takes(game)) : ''))
-  const phone = useGame((game) =>
-    game.has('phone') ? money(sponsors.retainer(game, game.state.sponsors.retainer)) : ''
+/** What each part of the business is making, next to its name. */
+const Makes = ({ group }: { group: string }) => {
+  const makes = useGame((game) =>
+    group === 'The shop'
+      ? `${money(shopping.takes(game))} per second`
+      : group === 'The phone'
+        ? `${money(sponsors.retainer(game, game.state.sponsors.retainer))} per second`
+        : group === 'Advertising'
+          ? `${money(ads.pays(game))} per pop-up`
+          : ''
   )
-  const signed = useGame(({ state }) => state.sponsors.signed.length)
-  return (
-    <dl className="ledger">
-      <div>
-        <dt>Closing a pop-up</dt>
-        <dd>{ad}</dd>
-      </div>
-      {shop && (
-        <div>
-          <dt>The shop</dt>
-          <dd>{shop}/s</dd>
-        </div>
-      )}
-      {phone && (
-        <div>
-          <dt>
-            {signed} {signed === 1 ? 'sponsor' : 'sponsors'}
-          </dt>
-          <dd>{phone}/s</dd>
-        </div>
-      )}
-    </dl>
-  )
+  return <span className="makes">{makes}</span>
 }
 
 const GROUPS = ['The shop', 'The phone', 'Advertising', 'The workshop']
@@ -438,10 +433,6 @@ const ShopTab = () => {
   const products = useGame(({ state }) => Object.keys(state.shop.products).join(' '))
   return (
     <>
-      <p className="about">
-        Cash comes from here. It pays for staff, stock and anything on this page.
-      </p>
-      <Ledger />
       {GROUPS.map((group) => {
         const mine = [...once, ...again].filter((id) => UPGRADE[id].group === group)
         const shop = group === 'The shop' && open
@@ -450,6 +441,7 @@ const ShopTab = () => {
           <section key={group}>
             <div className="heading">
               <h2>{group}</h2>
+              <Makes group={group} />
             </div>
             {shop && (
               <ul className="rows">
@@ -584,12 +576,12 @@ const FriendsTab = () => {
       {hires.length > 0 && (
         <>
           <div className="heading">
-            <h2>Looking for work</h2>
+            <h2>Hire</h2>
           </div>
           <ul className="rows hires">
             {hires.map((id) => (
               <div key={id} className="hire">
-                <Friendly who={id as Who} sharp={44} />
+                <Friendly who={id as Who} sharp={52} />
                 <Buy id={id} />
               </div>
             ))}
@@ -599,7 +591,7 @@ const FriendsTab = () => {
       {things.length > 0 && (
         <>
           <div className="heading">
-            <h2>For the staff room</h2>
+            <h2>Staff room</h2>
           </div>
           <Once ids={things} />
         </>
@@ -637,7 +629,7 @@ const WorldTab = () => {
       {again.length > 0 && (
         <>
           <div className="heading">
-            <h2>Keep adding</h2>
+            <h2>Buy more</h2>
           </div>
           <Once ids={again} />
         </>
@@ -751,7 +743,7 @@ export const Panel = () => {
         </nav>
       )}
       <div className="list" key={tab}>
-        {tab === 'site' && <SiteTab />}
+        {tab === 'site' && <SiteTab go={setTab} />}
         {tab === 'shop' && <ShopTab />}
         {tab === 'friends' && <FriendsTab />}
         {tab === 'world' && <WorldTab />}

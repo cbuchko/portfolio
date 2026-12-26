@@ -39,6 +39,13 @@ export const type = (game: Game, letters: number) => {
   game.emit({ type: 'idea' })
 }
 
+/** Somebody picking the headline themselves, and not leaving it to Gus. */
+export const choose = (game: Game, nerve: Nerve) => {
+  if (!game.state.blog.choosing) return
+  game.state.blog.chosen += 1
+  publish(game, nerve)
+}
+
 export const publish = (game: Game, nerve: Nerve) => {
   const { blog } = game.state
   const worked = chance(odds(game, nerve))

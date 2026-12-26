@@ -6,10 +6,12 @@ import type { Who } from '../game/types'
 import { doing } from './Panel'
 import { Friendly } from './parts'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
+import { buttonBox } from './Site'
 
 /**
- * Everybody who works here. They potter about along the bottom of the page until there's something
- * to do, and then they go to wherever it is and do it there, where it can be seen.
+ * Everybody who works here. They hang about on top of his box until there's something to do, and
+ * then they go to wherever it is and do it there. While they're at it they're on the page, so they
+ * go along with it when it's scrolled.
  */
 
 const FLIES: Partial<Record<Who, true>> = { pigeon: true, parrot: true }
@@ -66,6 +68,10 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
     face: 1,
     pop: 0,
     there: false,
+    /** Whether where they're going is on the page, and how far down that was last time. */
+    onPage: false,
+    arrived: false,
+    scrolled: 0,
   })
   const asleep = useGame(({ state }) => !!state.friends[who]?.asleep)
   const target = useGame(({ state }) => state.friends[who]?.work?.target)
@@ -80,6 +86,13 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
     const size = me.current.offsetWidth
     const friend = game.state.friends[who]
     const t = time / 1000 + at * 1.7
+    const scrolled = document.querySelector('.pc .site')?.scrollTop ?? 0
+    if (one.onPage) {
+      const by = scrolled - one.scrolled
+      one.toY -= by
+      if (one.arrived) one.y -= by
+    }
+    one.scrolled = scrolled
     one.wait -= dt
     one.look -= dt
     if (one.look <= 0) {
@@ -102,6 +115,7 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
         small
       )
       one.there = !!spot
+      one.onPage = !!spot?.onPage
       if (spot) {
         one.toX = spot.x
         one.toY = spot.y
@@ -112,7 +126,7 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
           one.wait = 3 + Math.random() * 7
           one.toX = 10 + Math.random() * (layer.width - size - 20)
           // Nobody stands in front of the button. It's the one rule they've got.
-          const button = document.querySelector('.pc .site .refresh')?.getBoundingClientRect()
+          const button = buttonBox()
           if (button && button.top < layer.top + floor && button.bottom > layer.top + ground) {
             const left = button.left - layer.left - size
             const right = button.right - layer.left
@@ -127,6 +141,7 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
     const dy = one.toY - one.y
     const far = Math.hypot(dx, dy)
     const moving = far > 3
+    one.arrived = one.there && !moving
     if (moving) {
       const pace = PACE[who] * (one.there ? 1.7 : 0.4) * (small ? 0.8 : 1)
       const step = Math.min(far, pace * dt)
@@ -203,7 +218,7 @@ const whereIs = (
   size: number,
   ground: number,
   small: boolean
-) => {
+): { x: number; y: number; onPage?: boolean } | null => {
   if (!target) return null
   const find = (selector: string) =>
     document.querySelector(`.pc ${selector}`)?.getBoundingClientRect()
@@ -212,15 +227,14 @@ const whereIs = (
     y: Math.max(8, Math.min(ground, y - layer.top)),
   })
   if (target === 'button') {
-    const page = small ? undefined : find('.site .refresh')
-    const on = page && page.top - layer.top < ground + size * 0.7 && page.bottom > layer.top + 20
-    const box = on ? page : find('.dock .refresh')
-    return box
-      ? {
-          x: box.left - layer.left - size * (on ? 1.02 : 0.3),
-          y: on ? box.bottom - layer.top - size * 1.2 : ground,
-        }
-      : null
+    const pinned = find('.pinned .refresh')
+    const box = pinned ?? find('.site .refresh')
+    if (!box || box.bottom - layer.top - size * 1.2 > ground) return null
+    return {
+      x: Math.max(4, box.left - layer.left - size * 1.02),
+      y: Math.max(8, box.bottom - layer.top - size * 1.2),
+      onPage: !pinned,
+    }
   }
   if (target.startsWith('ad-')) {
     const box = find(`[data-ad="${target.slice(3)}"]`)
@@ -233,15 +247,12 @@ const whereIs = (
   if (small) return null
   const box = find(`.site #${target}`)
   if (!box) return null
-  const top = Math.max(box.top, layer.top + 60)
-  const bottom = Math.min(box.bottom, layer.top + ground + size)
-  if (bottom - top < 70) return null
   // Up against the thing itself, and never all in the same spot.
   const across = { pigeon: 0.86, goose: 0.7, cat: 0.08, mole: 0.42 }[who as 'mole'] ?? 0.5
-  return place(
-    box.left + box.width * across,
-    FLIES[who] ? top + 20 : (top + bottom) / 2 - size * 0.4
-  )
+  const y = (FLIES[who] ? box.top + 20 : box.top + Math.min(box.height / 2, 260)) - layer.top
+  // Out of sight, or behind his box. They'll wait up here until it isn't.
+  if (y < 10 || y > ground - size * 0.3) return null
+  return { ...place(box.left + box.width * across, y + layer.top), onPage: true }
 }
 
 export const Walkers = ({ small }: { small: boolean }) => {

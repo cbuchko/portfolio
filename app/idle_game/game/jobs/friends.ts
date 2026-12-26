@@ -18,12 +18,20 @@ const TAKES: Partial<Record<Who, number>> = { mole: 5, frog: 1.4, goose: 3.5, pa
 const CAT_RESTS = 32
 /** There's only so fast anybody can hold still. */
 const CAT_QUICKEST = 7
-const LETTERS = 5
+const LETTERS = 4
+/** How long Gus leaves a headline alone, in case anybody would rather choose it themselves. */
+const GUS_WAITS = 30
 const PRESSES = 2.5
 
 export const speed = ({ level, treat }: Friend) => 1.25 ** (level - 1) * (treat > 0 ? 2 : 1)
 export const levelCost = (who: Who, level: number) => baseCost(UPGRADE[who]) * 0.7 * 1.75 ** level
 export const treatCost = (game: Game) => game.cash() * 12
+
+/** Seconds until Gus picks the headline himself, or -1 if he won't. */
+export const picksIn = ({ state }: Game) => {
+  const gus = state.friends.pigeon
+  return gus && !gus.asleep ? Math.max(0, Math.ceil(GUS_WAITS + gus.rest)) : -1
+}
 
 export const hire = (): Friend => ({
   level: 1,
@@ -148,8 +156,8 @@ export const tick = (game: Game, dt: number) => {
     if (who === 'pigeon') {
       const { blog: now } = state
       if (now.choosing) {
-        // It leaves the good ones for a while, in case anybody wants to choose.
-        if (next.rest! < -9) {
+        next.rest = friend.rest - dt
+        if (next.rest < -GUS_WAITS) {
           blog.publish(game, 0)
           next.jobs = friend.jobs + 1
           next.rest = 0

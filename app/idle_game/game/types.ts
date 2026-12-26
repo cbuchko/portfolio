@@ -102,6 +102,8 @@ export type GameState = {
   said: Record<string, boolean>
   nextMusing: number
   nextAside: number
+  /** What's been on the list long enough to have been seen. */
+  noticed: Record<string, boolean>
 
   /** How warm the button is, from 0 to 1. */
   heat: number
@@ -113,6 +115,8 @@ export type GameState = {
     rest: number
     posts: Post[]
     trust: number
+    /** How many headlines have been picked by hand. */
+    chosen: number
   }
   bugs: { list: Bug[]; next: number; nextLucky: number; fixed: number }
   ads: { list: PopUp[]; next: number; closed: number; missed: number }

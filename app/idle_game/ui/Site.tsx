@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { SIGN, WORN, WORN_WORD } from '../game/story'
 import { full, long, short } from '../game/numbers'
 import { answer, film } from '../game/captions'
@@ -28,7 +28,7 @@ export const Sign = ({ whole }: { whole?: boolean }) => {
 const HOLD_AFTER = 0.28
 const HOLD_EVERY = 0.12
 
-export const Refresh = ({ small }: { small?: boolean }) => {
+const Refresh = () => {
   const { act, game } = useRunner()
   const held = useRef(-1)
   const button = useRef<HTMLButtonElement>(null)
@@ -57,7 +57,7 @@ export const Refresh = ({ small }: { small?: boolean }) => {
   return (
     <button
       ref={button}
-      className={small ? 'refresh refresh-small' : 'refresh'}
+      className="refresh"
       data-bit
       onPointerDown={(event) => {
         if (event.button) return
@@ -82,6 +82,36 @@ export const Refresh = ({ small }: { small?: boolean }) => {
     >
       <span>Refresh</span>
     </button>
+  )
+}
+
+/** Whichever of the buttons can be seen right now. */
+export const buttonBox = () =>
+  (
+    document.querySelector('.pc .pinned .refresh') ?? document.querySelector('.pc .site .refresh')
+  )?.getBoundingClientRect()
+
+/**
+ * The same button, for when the one on the page has been scrolled past or the page is too far off to
+ * press. It stays at the top, so there's never any going back to look for it.
+ */
+export const Pinned = ({ small }: { small: boolean }) => {
+  const [away, setAway] = useState(false)
+  const next = useRef(0)
+  useFrame((_, now) => {
+    if (now < next.current) return
+    next.current = now + 100
+    const button = document.querySelector('.pc .site .refresh')?.getBoundingClientRect()
+    const view = document.querySelector('.pc .view')?.getBoundingClientRect()
+    if (!view) return
+    const gone = small || !button || button.bottom < view.top + 20 || button.top > view.bottom - 20
+    if (gone !== away) setAway(gone)
+  })
+  if (!away) return null
+  return (
+    <div className="pinned">
+      <Refresh />
+    </div>
   )
 }
 

@@ -11,7 +11,7 @@ import { Blank, Ending } from './Ending'
 import { Panel } from './Panel'
 import { PopUps } from './PopUps'
 import { Runner, RunnerContext, useGame, useRunner } from './runner'
-import { Site } from './Site'
+import { Pinned, Site } from './Site'
 import { Tab } from './Tab'
 import { Walkers } from './Walkers'
 import { scaleFor, World } from './World'
@@ -103,11 +103,20 @@ const Game = () => {
         <Blank />
       ) : (
         <>
-          <div className="view">
+          <div
+            className="view"
+            data-small={small || stage === 'planet' || undefined}
+            onPointerDown={({ button, target }) => {
+              // From far enough back the whole view's a button.
+              if (!button && (target as HTMLElement).matches('.view[data-small] .land'))
+                runner.act((game) => game.press())
+            }}
+          >
             <World>
               <Site />
             </World>
             {!over && <Walkers small={small || stage === 'planet'} />}
+            {!over && <Pinned small={small || stage === 'planet'} />}
             {!over && <PopUps />}
             <Dock small={small || stage === 'planet'} />
             <Welcome />

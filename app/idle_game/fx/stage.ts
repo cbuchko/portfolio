@@ -230,6 +230,12 @@ export class Stage {
     pen.globalAlpha = 1
   }
 
+  private covered(x: number, y: number) {
+    return this.covers.some(
+      ({ left, right, top, bottom }) => x > left && x < right && y > top && y < bottom + 20
+    )
+  }
+
   private moveWords(dt: number) {
     const { pen } = this
     let kept = 0
@@ -240,6 +246,8 @@ export class Stage {
       word.age += dt
       if (word.age >= 0.95) continue
       this.words[kept++] = word
+      // Never over something that's being read.
+      if (this.covered(word.x, word.y)) continue
       const done = word.age / 0.95
       const rise = 1 - (1 - done) ** 3
       pen.globalAlpha = done < 0.6 ? 1 : (1 - done) / 0.4
@@ -293,7 +301,10 @@ export class Stage {
   private lookAround(now: number) {
     if (now < this.look) return
     this.look = now + 300
-    this.button = this.root.querySelector('.site .refresh')?.getBoundingClientRect() ?? null
+    this.button =
+      (
+        this.root.querySelector('.pinned .refresh') ?? this.root.querySelector('.site .refresh')
+      )?.getBoundingClientRect() ?? null
     const view = this.root.querySelector('.view')?.getBoundingClientRect()
     if (view) this.bounds = { left: view.left, right: view.right, bottom: view.bottom }
     this.covers = [...this.root.querySelectorAll('.dock, .card, .popup')].map((one) =>

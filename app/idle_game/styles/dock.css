@@ -38,7 +38,7 @@
 .dock {
   position: relative;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) auto;
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
   height: 118px;
@@ -102,29 +102,13 @@
 .words {
   height: 4.2em;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.4;
   text-wrap: pretty;
 }
 .to-come {
   visibility: hidden;
 }
-.dock-button {
-  display: grid;
-  place-items: center;
-}
-.pc .refresh-small {
-  padding: 15px 24px;
-  border-radius: 9px;
-  background: var(--go);
-  color: var(--go-ink);
-  font: 700 17px/1 var(--sans);
-  transition: transform 0.08s;
-}
-.pc .refresh-small:active {
-  transform: translateY(2px) scale(0.98);
-}
-
 /* Low and wide, so whatever's being asked about can still be seen over the top of it. */
 .cards {
   display: flex;
@@ -197,7 +181,8 @@
   transform-origin: 0 0;
 }
 .pc .btn {
-  padding: 8px 13px;
+  padding: 10px 15px;
+  font-size: 15px;
   border: 1px solid var(--bar-line);
   border-radius: 8px;
   background: var(--bar);
@@ -275,12 +260,15 @@
 .offer {
   font-variant-numeric: tabular-nums;
 }
+.offer {
+  font-size: 15px;
+}
 .offer b {
   color: var(--cash);
-  font-size: 19px;
+  font-size: 20px;
 }
 .offer b + b {
-  font-size: 15px;
+  font-size: 17px;
 }
 .call-do {
   display: flex;
@@ -304,16 +292,22 @@
 }
 .card-top {
   display: grid;
-  gap: 1px;
+  gap: 2px;
+  font-size: 15px;
   line-height: 1.35;
 }
 .card-top b {
-  font-size: 16px;
+  font-size: 19px;
+  letter-spacing: -0.01em;
 }
-.card-top small,
-.option small {
+.card-top small {
   color: var(--bar-soft);
-  font-size: 13px;
+}
+.lesson {
+  grid-column: 1 / -1;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 .options {
   display: grid;
@@ -323,15 +317,37 @@
 }
 .pc .option {
   display: grid;
-  gap: 1px;
-  padding: 8px 12px 9px;
-  border: 1px solid var(--bar-line);
-  border-radius: 8px;
+  grid-template-rows: auto 1fr auto;
+  gap: 4px;
+  padding: 11px 14px 12px;
+  border: 1.5px solid var(--bar-line);
+  border-radius: 10px;
   text-align: left;
 }
 .pc .option b {
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
+}
+.option small {
+  font-size: 13px;
+  font-weight: 700;
+}
+.option span {
+  color: var(--bar-soft);
+  font-size: 14px;
+}
+.option em {
+  margin-right: 8px;
+  color: var(--cash);
+  font-style: normal;
+  font-weight: 700;
+}
+.option[data-nerve='1'] small {
+  color: var(--gold);
+}
+.option[data-nerve='2'] small {
+  color: var(--bad);
 }
 .pc .option:hover {
   border-color: var(--go);
@@ -741,8 +757,7 @@
   z-index: 45;
 }
 .pc[data-stage='ending'] .dock-name button,
-.pc[data-stage='ending'] .cards,
-.pc[data-stage='ending'] .dock .refresh {
+.pc[data-stage='ending'] .cards {
   display: none;
 }
 .pc[data-hushed] .dock {
@@ -778,7 +793,7 @@
     inset: auto 8px 8px;
   }
   .dock {
-    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-columns: 56px minmax(0, 1fr);
     gap: 10px;
     height: 104px;
     padding: 0 10px 0 8px;
@@ -813,16 +828,42 @@
     margin-bottom: 1px;
     font-size: 13px;
   }
-  .pc .refresh-small {
-    padding: 14px 12px;
-    font-size: 14px;
-  }
   .cards {
     gap: 6px;
     margin-bottom: 6px;
   }
   .options {
     grid-auto-flow: row;
+    gap: 6px;
+  }
+  .history,
+  .history-in {
+    max-height: 32vh;
+  }
+  .card-top {
+    font-size: 14px;
+  }
+  .card-top b {
+    font-size: 17px;
+  }
+  .lesson {
+    font-size: 15px;
+  }
+  .pc .option {
+    grid-template: auto auto / auto 1fr;
+    gap: 1px 8px;
+    padding: 7px 11px 8px;
+  }
+  .pc .option b {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-size: 15px;
+  }
+  .option span {
+    font-size: 13px;
+  }
+  .option span:nth-child(2) {
+    grid-column: 1 / -1;
   }
   .call {
     grid-template-columns: 1fr;
@@ -875,8 +916,4 @@
   .meddle-face {
     width: 150px;
   }
-}
-
-.cheaper {
-  color: var(--cash);
 }

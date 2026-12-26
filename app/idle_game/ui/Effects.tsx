@@ -166,7 +166,7 @@ export const Effects = ({
     /** The pointer if it is what did it, or else the button. */
     const hand = () => {
       const { x, y, at: when } = pointer.current
-      const button = document.activeElement?.matches('.refresh, .refresh-small')
+      const button = document.activeElement?.matches('.refresh')
         ? document.activeElement.getBoundingClientRect()
         : null
       if (
@@ -176,7 +176,7 @@ export const Effects = ({
         return { x, y }
       return button?.width
         ? { x: button.left + button.width / 2, y: button.top + 6 }
-        : (at('.refresh') ?? { x, y })
+        : (at('.pinned .refresh') ?? at('.refresh') ?? { x, y })
     }
     /** Whether it was them that did it, just now, and not somebody who works here. */
     const handled = () => performance.now() - pressed.current < 200

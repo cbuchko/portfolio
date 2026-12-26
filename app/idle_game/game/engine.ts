@@ -20,8 +20,6 @@ export const nextMilestone = (count: number) =>
   MILESTONES.find((mark) => count < mark) ?? (Math.floor(count / 50) + 1) * 50
 
 /** How many things to do once are on offer at the same time. More than this is a wall of text. */
-/** Seconds without anything new before the prices start coming down. */
-const EASES_AFTER = 110
 const MOST_ONCE = 4
 /** And never fewer than this, however far off they are, so there's something to save up for. */
 const LEAST_ONCE = 2
@@ -66,9 +64,10 @@ export const freshState = (): GameState => ({
   said: {},
   nextMusing: 20,
   nextAside: 15,
+  noticed: {},
   heat: 0,
   frenzy: 0,
-  blog: { draft: 0, typed: 0, choosing: false, rest: 0, posts: [], trust: 0.8 },
+  blog: { draft: 0, typed: 0, choosing: false, rest: 0, posts: [], trust: 0.8, chosen: 0 },
   bugs: { list: [], next: 6, nextLucky: 5, fixed: 0 },
   ads: { list: [], next: 1.5, closed: 0, missed: 0 },
   sponsors: { call: null, next: 2, signed: [], retainer: 0, lost: 0 },
@@ -247,11 +246,11 @@ export class Game {
   }
 
   /** What one more of something would do, so that it can be weighed against the rest. */
-  gain(one: Upgrade): Gain {
+  gain(one: Upgrade, many = 1): Gain {
     const { done, owned } = this.state
     const before = this.paid
     const next = one.grows
-      ? this.value(done, { ...owned, [one.id]: this.count(one.id) + 1 })
+      ? this.value(done, { ...owned, [one.id]: this.count(one.id) + many })
       : this.value({ ...done, [one.id]: 0 }, owned)
     this.paid = before
     return {
@@ -394,23 +393,13 @@ export class Game {
 
   // ————————————————————————————————————————————————— the list
 
-  /**
-   * What new things have come down to. If nothing's been bought for a good while they get cheaper
-   * until something is, so nobody can ever get stuck, however they'd rather play.
-   */
-  ease = 1
   /** On a small screen, where there isn't room for as much at once. */
   small = false
-  private easing() {
-    const newest = Math.max(0, ...Object.values(this.state.done))
-    this.ease = 0.5 ** Math.max(0, (this.state.playedFor - newest - EASES_AFTER) / 30)
-  }
 
   cost(one: Upgrade, many = 1) {
     const { grows } = one
-    if (!grows) return baseCost(one) * this.ease
-    const owned = this.count(one.id)
-    const first = baseCost(one) * (owned ? grows ** owned : this.ease)
+    if (!grows) return baseCost(one)
+    const first = baseCost(one) * grows ** this.count(one.id)
     return many === 1 ? first : (first * (grows ** many - 1)) / (grows - 1)
   }
 
@@ -435,26 +424,30 @@ export class Game {
     const s = this.state
     if (!(one.needs ?? []).every((id) => this.owns(id))) return false
     if (one.tab === 'site' && s.clicks < 13) return false
+    if (one.posts && s.blog.posts.length < one.posts) return false
     if (s.stage === 'planet') return one.purse === 'allies'
-    return one.purse !== 'visits' || !one.grows || this.owns(one.id) || this.near(one)
+    return true
   }
 
   private near(one: Upgrade) {
     return one.purse !== 'visits' || this.state.lifetime * SEEN_FROM >= baseCost(one)
   }
 
-  /** What's on a tab right now: the things to do once, then the things to keep doing. */
+  /**
+   * What's on a tab right now: what's new, then the things to keep doing. The first of anything is
+   * always with what's new, because there's more that comes after it.
+   */
   open(tab: Tab) {
     const once: Upgrade[] = []
     const again: Upgrade[] = []
     if (this.state.stage === 'ending' || this.state.stage === 'blank') return { once, again }
     for (const one of UPGRADES) {
       if (one.tab !== tab || !this.seen(one)) continue
-      if (one.grows) again.push(one)
+      if (this.count(one.id)) again.push(one)
       else if (!this.has(one.id)) once.push(one)
     }
     once.sort((a, b) => a.at - b.at)
-    if (tab === 'friends') return { once, again }
+    if (tab === 'friends') return { once: once.slice(0, MOST_ONCE), again }
     const near = once.filter((one, index) => index < LEAST_ONCE || this.near(one))
     return { once: near.slice(0, tab === 'shop' ? once.length : MOST_ONCE), again }
   }
@@ -466,6 +459,12 @@ export class Game {
     if (this.has('help')) tabs.push('friends')
     if (this.has('screen')) tabs.push('world')
     return tabs
+  }
+
+  /** They've had a look at it, so it isn't new any more. */
+  notice(id: string) {
+    const s = this.state
+    if (!s.noticed[id]) s.noticed = { ...s.noticed, [id]: true }
   }
 
   /** `look` is which colours, for the ones that ask. */
@@ -491,7 +490,6 @@ export class Game {
     if (one.picks) s.looks = { ...s.looks, [one.picks]: look }
     if (one.says && first) this.say(one.says, undefined, true)
     this.arrive(id)
-    this.easing()
     this.work()
     this.emit({ type: 'bought', id, first })
     return true
@@ -703,7 +701,6 @@ export class Game {
     const s = this.state
     if (s.stage === 'ending' || s.stage === 'blank') return void (s.lineAge += dt)
     s.playedFor += dt
-    this.easing()
     if (s.heat > 0) s.heat = Math.max(0, s.heat - COOLS * dt)
     if (s.frenzy > 0) {
       s.frenzy = Math.max(0, s.frenzy - dt)

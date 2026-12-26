@@ -4,6 +4,7 @@ import * as ads from '../game/jobs/ads'
 import { ADS } from '../game/words'
 import { Goods } from './parts'
 import { useGame, useRunner } from './runner'
+import { buttonBox } from './Site'
 
 /** Always the same place for the same one, and never over the dialogue or right on the button. */
 const spotFor = (id: number) => {
@@ -21,7 +22,7 @@ const PopUp = ({ id, ad }: { id: number; ad: number }) => {
   // It can land on anything it likes except the button.
   useLayoutEffect(() => {
     const me = box.current
-    const button = document.querySelector('.pc .site .refresh')?.getBoundingClientRect()
+    const button = buttonBox()
     if (!me || !button) return
     const { left, right, top, bottom, height } = me.getBoundingClientRect()
     if (left > button.right || right < button.left || top > button.bottom || bottom < button.top)
