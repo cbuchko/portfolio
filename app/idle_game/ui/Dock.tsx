@@ -7,7 +7,7 @@ import * as world from '../game/jobs/world'
 import { FRIEND_NAMES, NERVES, PROTESTS, SPEECHES } from '../game/story'
 import type { Nerve } from '../game/types'
 import { draft, TEMPERS } from '../game/words'
-import { company, Friendly, Logo, Portrait } from './parts'
+import { company, Friendly, Logo, Portrait, Words } from './parts'
 import { useFrame, useGame, useRunner } from './runner'
 import { goTo, Refresh } from './Site'
 
@@ -15,30 +15,6 @@ import { goTo, Refresh } from './Site'
  * Everything that's said, and everything that wants an answer. It stays put at the bottom of the
  * screen, whatever the website behind it is doing.
  */
-
-const TYPES = 42
-
-const Words = () => {
-  const { game } = useRunner()
-  const text = useGame(({ state }) => state.line.text)
-  const shown = useRef<HTMLSpanElement>(null)
-  const rest = useRef<HTMLSpanElement>(null)
-  useFrame(() => {
-    if (!shown.current || !rest.current) return
-    const { line, lineAge } = game.state
-    const at = Math.min(line.text.length, Math.floor(lineAge * TYPES))
-    if (shown.current.textContent?.length === at && at === line.text.length) return
-    // What's still to come takes up its room already, so the words don't jump about.
-    shown.current.textContent = line.text.slice(0, at)
-    rest.current.textContent = line.text.slice(at)
-  })
-  return (
-    <p className="words" aria-live="polite" aria-label={text}>
-      <span ref={shown} aria-hidden />
-      <span ref={rest} className="to-come" aria-hidden />
-    </p>
-  )
-}
 
 const History = ({ close }: { close: () => void }) => {
   const log = useGame(({ state }) => state.log)
@@ -311,6 +287,8 @@ const Wanted = () => {
 
 export const Dock = ({ small }: { small: boolean }) => {
   const talking = useGame(({ state }) => state.line.text !== '')
+  // To begin with he's only some words at the top of the page. The box has to be bought.
+  const boxed = useGame((game) => game.has('box'))
   const mood = useGame(({ state }) => state.line.mood)
   const crowned = useGame((game) => game.state.stage === 'planet')
   const [history, setHistory] = useState(false)
@@ -342,23 +320,25 @@ export const Dock = ({ small }: { small: boolean }) => {
         </div>
         <Asides />
       </div>
-      <div className="dock">
-        <div className="dock-face">
-          <Portrait mood={mood} sharp={320} />
+      {boxed && (
+        <div className="dock">
+          <div className="dock-face">
+            <Portrait mood={mood} sharp={320} />
+          </div>
+          <div className="dock-words">
+            <p className="dock-name">
+              {crowned ? 'King Rummage' : 'Rummage'}
+              <button onClick={() => setHistory(!history)} aria-expanded={history}>
+                {history ? 'Close' : 'What was that?'}
+              </button>
+            </p>
+            <Words />
+          </div>
+          <div className="dock-button" data-out={away || undefined}>
+            {away && <Refresh small />}
+          </div>
         </div>
-        <div className="dock-words">
-          <p className="dock-name">
-            {crowned ? 'King Rummage' : 'Rummage'}
-            <button onClick={() => setHistory(!history)} aria-expanded={history}>
-              {history ? 'Close' : 'What was that?'}
-            </button>
-          </p>
-          <Words />
-        </div>
-        <div className="dock-button" data-out={away || undefined}>
-          {away && <Refresh small />}
-        </div>
-      </div>
+      )}
     </div>
   )
 }

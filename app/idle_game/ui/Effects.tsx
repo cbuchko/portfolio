@@ -30,10 +30,19 @@ const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) => {
       const element = root.current?.querySelector(selector)
       const view = root.current?.querySelector('.view')?.getBoundingClientRect()
       const dock = root.current?.querySelector('.dock')?.getBoundingClientRect()
-      if (!element || !view) return
+      // He's always in view. There's nowhere to scroll to.
+      if (!element || !view || shows === '.dock') return
       const { top, bottom, height } = element.getBoundingClientRect()
       const floor = dock?.top ?? view.bottom
-      if (top < view.top || bottom > floor)
+      if (top >= view.top && bottom <= floor) return
+      const words = root.current?.querySelector('.site .plain')?.getBoundingClientRect()
+      // Until he's got his box, neither he nor the button gets scrolled out of sight.
+      if (words && top > words.top)
+        root.current?.querySelector('.site')?.scrollBy({
+          behavior: 'smooth',
+          top: words.top - view.top - 12,
+        })
+      else
         element.scrollIntoView({
           behavior: 'smooth',
           block: height > (floor - view.top) * 0.7 ? 'start' : 'center',

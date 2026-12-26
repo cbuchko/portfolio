@@ -9,7 +9,11 @@ export const load = (): GameState | null => {
     if (saved?.version !== SAVE_VERSION) return null
 
     // Anything added since the save was made starts out fresh.
-    return { ...freshState(), ...saved }
+    const state = { ...freshState(), ...saved }
+    // He used to come with his box, so nobody who's got this far has it taken off them.
+    if ('hold' in state.done && !('box' in state.done))
+      state.done = { ...state.done, box: state.done.hold }
+    return state
   } catch {
     return null
   }

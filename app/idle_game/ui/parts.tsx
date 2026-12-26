@@ -3,7 +3,7 @@ import { drawPortrait, friendSprite, goods, photo, thumb, type Art } from '../fx
 import { BRANDS } from '../game/brands'
 import { shot } from '../game/shots'
 import type { Mood, Who } from '../game/types'
-import { useFrame, useGame, useGameEvent } from './runner'
+import { useFrame, useGame, useGameEvent, useRunner } from './runner'
 
 /** How many dots across his photo is, the better it's been looked after. */
 const SHARP = [34, 34, 72, 320, 480, 640]
@@ -337,5 +337,31 @@ const Mend = ({ id, lucky }: { id: number; lucky: boolean }) => {
         {mending > 0 && <i style={{ width: `${mending * 100}%` }} />}
       </span>
     </button>
+  )
+}
+
+// ————————————————————————————————————————————————— what he's saying
+
+const TYPES = 42
+
+export const Words = () => {
+  const { game } = useRunner()
+  const text = useGame(({ state }) => state.line.text)
+  const shown = useRef<HTMLSpanElement>(null)
+  const rest = useRef<HTMLSpanElement>(null)
+  useFrame(() => {
+    if (!shown.current || !rest.current) return
+    const { line, lineAge } = game.state
+    const at = Math.min(line.text.length, Math.floor(lineAge * TYPES))
+    if (shown.current.textContent?.length === at && at === line.text.length) return
+    // What's still to come takes up its room already, so the words don't jump about.
+    shown.current.textContent = line.text.slice(0, at)
+    rest.current.textContent = line.text.slice(at)
+  })
+  return (
+    <p className="words" aria-live="polite" aria-label={text}>
+      <span ref={shown} aria-hidden />
+      <span ref={rest} className="to-come" aria-hidden />
+    </p>
   )
 }

@@ -59,6 +59,19 @@
     transform: translateY(40px);
   }
 }
+/* Until he's got a box he's only text in the page. There's always room for it, so that the button
+   stays where it is while it's being pressed. */
+.plain {
+  min-height: 2.8em;
+  max-width: 46em;
+  margin-bottom: 8px;
+}
+.centered .plain {
+  margin-inline: auto;
+}
+.plain .words {
+  height: auto;
+}
 .dock-face {
   align-self: end;
   overflow: hidden;
@@ -780,6 +793,21 @@
     font-size: 13.5px;
     line-height: 1.3;
     overflow-y: auto;
+  }
+  .plain {
+    min-height: 5.6em;
+  }
+  /* There's nowhere else for the button to be yet, so his photo makes room for it. */
+  .pc[data-page] .hero[data-care='0']:has(.plain) .me .photo {
+    width: 100px;
+  }
+  .pc[data-page] .hero:has(.plain) {
+    padding-top: 12px;
+    padding-bottom: 14px;
+  }
+  .plain .words {
+    font-size: 1em;
+    line-height: 1.4;
   }
   .dock-name {
     margin-bottom: 1px;

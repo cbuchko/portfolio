@@ -6,7 +6,7 @@ import { shot } from '../game/shots'
 import { draft, GOODS_NAMES, LANGUAGES, place } from '../game/words'
 import * as blogging from '../game/jobs/blog'
 import type { Post } from '../game/types'
-import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company } from './parts'
+import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
 import { useFrame, useGame, useRunner } from './runner'
 
 /** The line that was here before anybody was. One word of it's gone, until it isn't. */
@@ -175,11 +175,14 @@ const Hero = () => {
   const titled = useGame((game) => game.shows('title'))
   const pictured = useGame((game) => game.shows('picture'))
   const centered = useGame((game) => game.shows('center'))
+  // Until he's got a box to talk from, his words go in the page with everything else.
+  const plain = useGame((game) => !game.has('box') && game.state.line.text !== '')
+  const boxed = useGame((game) => game.has('box'))
   const name = useName()
   const tagline = useTagline()
   return (
     <Part id="hero" care={care} className={centered ? 'centered' : ''}>
-      {!titled && <Sign />}
+      {!titled && boxed && <Sign />}
       {pictured && (
         <div className="me" data-bit>
           <Portrait bare={care > 2} />
@@ -199,6 +202,7 @@ const Hero = () => {
             {tagline}
           </p>
         )}
+        {!boxed && <div className="plain">{plain ? <Words /> : <Sign />}</div>}
         <Counter />
         <Refresh />
       </div>
