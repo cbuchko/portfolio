@@ -2,6 +2,13 @@ import type { ReactNode } from 'react'
 
 /** A picture for each of the things you can keep buying, so they can be told apart at a glance. */
 const DRAWN: Record<string, ReactNode> = {
+  'm-cursor': <path d="M6 3v15l3.800-3.500L12.500 21l2.800-1.200-2.700-6.200H18z" />,
+  'm-tab': <path d="M3 19V9h5l1.500-4H19l1.500 4H21v10zM8 9h13" />,
+  'm-extension': <path d="M4 9h5a2.700 2.700 0 1 1 5.400 0H19v4.500a2.700 2.700 0 1 1 0 5V21H4z" />,
+  'm-program': (
+    <path d="M3.500 5h17v14h-17zM3.500 9h17M6.500 7v.100M9 7v.100M7 12.500l2.500 2-2.500 2M12 16.500h4" />
+  ),
+  'm-screen': <path d="M3 4h18v12H3zM12 16v4M8 20h8" />,
   photo: (
     <>
       <path d="M4 8h4l2-3h4l2 3h4v11H4z" />

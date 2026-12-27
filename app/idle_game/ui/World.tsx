@@ -94,21 +94,27 @@ const towards = (from: number, to: number, part: number) => from + (to - from) *
 const giantFor = ({ planet, stage }: GameState, undone: number): Giant => {
   // On the way back it's only how much of it there is that counts.
   if (stage === 'ending')
-    planet = { ...planet, phase: undone < UNDOING.length ? 'between' : 'beaten' }
+    planet = {
+      ...planet,
+      phase: undone < UNDOING.length ? 'on' : 'beaten',
+      attack: null,
+      reeling: 0,
+    }
   const { attack, phase, time } = planet
   const left = 1 - undone / UNDOING.length
   const beaten = phase === 'beaten'
-  const loose = phase === 'stunned' || phase === 'undoing'
-  const mood: Mood =
-    beaten || loose || (attack?.sort === 'rant' && attack.quiet > 0)
+  const loose = planet.reeling > 0
+  const mood: Mood = beaten
+    ? 'cross'
+    : loose
       ? 'rest'
       : attack && attack.sort !== 'swipe' && attack.sort !== 'windows'
         ? 'cross'
         : 'smile'
   return {
     mood,
-    wears: beaten ? 'scarf' : undone < 7 ? 'crown' : 'tie',
-    sly: beaten ? 0 : Math.round((0.35 + 0.6 * left) * 10) / 10,
+    wears: undone < 7 ? 'crown' : 'tie',
+    sly: 1,
     size: beaten ? 0.42 : 1.05 + 1.15 * left + (attack?.sort === 'size' ? attack.at * 1.5 : 0),
     up: phase === 'rising' ? Math.max(0, Math.min(1, (time - 0.9) / 4.5)) : 1,
     sits: beaten ? 1 : 0,
@@ -148,8 +154,7 @@ export const World = ({ children }: { children: ReactNode }) => {
   }, [])
   useGameEvent((event) => {
     if (event.type !== 'boss' || calm.current) return
-    if (event.what === 'landed' || event.what === 'slipped' || event.what === 'putback')
-      jolt.current = 1
+    if (event.what === 'landed' || event.what === 'slipped') jolt.current = 1
     if (event.what === 'undone') jolt.current = 0.7
   })
   // It's all made ready a bit before it's wanted, while there's nothing much else going on.

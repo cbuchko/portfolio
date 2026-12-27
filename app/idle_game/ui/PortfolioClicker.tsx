@@ -8,7 +8,8 @@ import type { Nerve } from '../game/types'
 import type { Stage } from '../fx/stage'
 import { BossView, useControls } from './Boss'
 import { Dock } from './Dock'
-import { Effects } from './Effects'
+import { Changed, Effects } from './Effects'
+import { Outside } from './Outside'
 import { Panel } from './Panel'
 import { PopUps } from './PopUps'
 import { Rewind } from './Rewind'
@@ -45,6 +46,7 @@ const Game = () => {
   const root = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage>(null)
   const stage = useGame(({ state }) => state.stage)
+  const beaten = useGame(({ state }) => state.planet.phase === 'beaten')
   const care = useGame((game) => {
     const { page, type, button, me, motion } = game.care()
     return [page, type, button, me, motion].join('')
@@ -96,48 +98,54 @@ const Game = () => {
 
   const over = stage === 'ending'
   return (
-    <div
-      ref={root}
-      className="pc"
-      data-stage={stage}
-      data-page={page}
-      data-type={type}
-      data-button={button}
-      data-me={me}
-      data-motion={motion}
-      data-look={looks[0]}
-      data-dark={looks[1]}
-      data-hot={hot || undefined}
-      data-confetti={confetti || undefined}
-    >
-      <div
-        className="view"
-        data-small={small || stage === 'planet' || undefined}
-        onPointerDown={({ button, target }) => {
-          // From far enough back the whole view's a button.
-          if (!button && (target as HTMLElement).matches('.view[data-small] .land'))
-            runner.act((game) => game.press())
-        }}
-      >
-        <World>
-          <Site />
-          {!over && <PopUps />}
-        </World>
-        {stage === 'planet' && <BossView />}
-        {over && <Rewind />}
-        {!over && stage !== 'planet' && (
-          <>
-            <Walkers small={small} />
-            <Pinned small={small} />
-          </>
-        )}
-        <Dock small={small || stage === 'planet'} />
-        <Welcome />
-      </div>
-      <Panel />
-      <Tab />
+    <>
+      <Outside>
+        <div
+          ref={root}
+          className="pc"
+          data-stage={stage}
+          data-page={page}
+          data-type={type}
+          data-button={button}
+          data-me={me}
+          data-motion={motion}
+          data-look={looks[0]}
+          data-dark={looks[1]}
+          data-hot={hot || undefined}
+          data-confetti={confetti || undefined}
+        >
+          <div
+            className="view"
+            data-small={small || stage === 'planet' || undefined}
+            onPointerDown={({ button, target }) => {
+              // From far enough back the whole view's a button.
+              if (!button && (target as HTMLElement).matches('.view[data-small] .land'))
+                runner.act((game) => game.press())
+            }}
+          >
+            <World>
+              <Site />
+              {!over && <PopUps />}
+            </World>
+            {stage === 'planet' && <BossView />}
+            {stage === 'planet' && !beaten && <Pinned small />}
+            {over && <Rewind />}
+            {!over && stage !== 'planet' && (
+              <>
+                <Walkers small={small} />
+                <Pinned small={small} />
+              </>
+            )}
+            <Dock small={small || stage === 'planet'} />
+            <Welcome />
+          </div>
+          <Panel />
+          <Tab />
+          <Changed root={root} />
+        </div>
+      </Outside>
       <Effects root={root} stageRef={stageRef} />
-    </div>
+    </>
   )
 }
 
@@ -149,7 +157,7 @@ export const PortfolioClicker = () => {
     () => false
   )
   const [go, setGo] = useState(0)
-  return here ? <Start key={go} again={() => setGo(go + 1)} /> : <div className="pc" />
+  return here ? <Start key={go} again={() => setGo(go + 1)} /> : <div className="outside" />
 }
 
 const Start = ({ again }: { again: () => void }) => {

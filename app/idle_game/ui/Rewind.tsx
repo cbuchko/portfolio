@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sound } from '../fx/sound'
 import { clock } from '../game/numbers'
+import { finish } from '../game/save'
 import { GOING } from '../game/story'
 import { UPGRADE, UPGRADES } from '../game/upgrades'
 import { useFrame, useGame, useRunner } from './runner'
@@ -31,7 +32,10 @@ export const Rewind = () => {
     const all = new Set([...Object.values(done), ...Object.values(first)])
     return [finishedIn, ...[...all].filter((at) => at < finishedIn).sort((a, b) => b - a), 0]
   })
-  useEffect(() => sound.rewind(), [])
+  useEffect(() => {
+    finish()
+    sound.rewind()
+  }, [])
 
   useFrame((dt) => {
     const { current: t } = time

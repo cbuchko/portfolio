@@ -444,8 +444,8 @@ export const CAUSES: Record<
 
 /** While it all goes back. By how far through it is, from 0 to 1. The last few are how it started. */
 export const GOING: [at: number, text: string, mood?: Mood][] = [
-  [0.015, 'It’s all coming back! I knew you’d change your mind, partner. I knew it!', 'glad'],
-  [0.16, 'Hang on, that was mine, and now it’s gone again. Which way are we going?', 'rest'],
+  [0.015, 'Stop that. Whatever you’ve just done, you can put it straight back.', 'cross'],
+  [0.15, 'I had a whole sky a minute ago. Who’s got my sky?', 'cross'],
   [0.3, 'Please don’t take the photos. I can’t remember them all on my own.', 'rest'],
   [
     0.44,

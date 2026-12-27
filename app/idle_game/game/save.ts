@@ -54,13 +54,24 @@ export const load = (): GameState | null => {
         causes: Object.fromEntries(cross.map((id) => [id, CAUSES[id].size / 2])),
       }
     }
-    // The end of it always starts from the beginning. It's only a few minutes.
+    // Whatever he was in the middle of, he's thought better of it.
+    const { planet } = saved
     state.planet = freshState().planet
-    if (state.stage === 'planet') {
+    if (state.stage === 'planet' && saved.mineEver > 0 && planet?.used)
+      state.planet = {
+        ...state.planet,
+        ...planet,
+        phase: planet.phase === 'rising' ? 'on' : planet.phase,
+        time: 0,
+        attack: null,
+        frozen: 0,
+        rest: Math.max(8, planet.rest),
+      }
+    // Before that it was a different sort of fight, so it starts from the beginning.
+    else if (state.stage === 'planet')
       state.done = Object.fromEntries(
         Object.entries(state.done).filter(([id]) => !id.startsWith('u-'))
       )
-    }
     // He used to come with his box, so nobody who's got this far has it taken off them.
     if ('hold' in state.done && !('box' in state.done))
       state.done = { ...state.done, box: state.done.hold }
@@ -84,5 +95,22 @@ export const forget = () => {
     localStorage.removeItem(KEY)
   } catch {
     // Nothing was kept.
+  }
+}
+
+/** Kept apart from the game, because it's still true after they've started another one. */
+const ENDED = 'portfolio-clicker-finished'
+export const finished = () => {
+  try {
+    return localStorage.getItem(ENDED) !== null
+  } catch {
+    return false
+  }
+}
+export const finish = () => {
+  try {
+    localStorage.setItem(ENDED, '1')
+  } catch {
+    // They'll just have to remember.
   }
 }

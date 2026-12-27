@@ -1,0 +1,481 @@
+/*
+ * What the game's in. None of it can be seen until the game's smaller than the window, and all of it's
+ * drawn to go round the outside of the game, so that it can go back without anything jumping.
+ */
+.outside {
+  --out: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  background: #0b0c10;
+  font:
+    400 14px/1.4 var(--clicker-type),
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.outside *,
+.outside *::before,
+.outside *::after {
+  box-sizing: border-box;
+}
+.out-machine {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+
+/* The room. It's dark, the lamp's behind them, and nothing in it's in focus but the screen. */
+.out-room {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 75% at 50% 46%, rgb(84 128 214 / 0.42), transparent 72%),
+    linear-gradient(#1b1a20, #131318 82%);
+}
+.out-room i:first-child {
+  position: absolute;
+  top: 8%;
+  left: -7%;
+  width: 20vw;
+  height: 46vh;
+  background: radial-gradient(closest-side, #ffb765, rgb(217 116 43 / 0.55) 45%, transparent);
+  filter: blur(26px);
+}
+.out-room i:last-child {
+  position: absolute;
+  inset: auto 0 0;
+  height: 11%;
+  background:
+    radial-gradient(48% 130% at 50% 0, rgb(122 160 230 / 0.5), transparent 78%),
+    linear-gradient(#4a372b, #241a15);
+}
+
+/* The computer. */
+.out-bezel {
+  position: absolute;
+  border-radius: 22px;
+  background: linear-gradient(#2b2d33, #17181c 12%, #131418 88%, #202227);
+  box-shadow:
+    inset 0 0 0 2px #35383f,
+    inset 0 2px 1px #5c616b,
+    0 34px 90px rgb(0 0 0 / 0.65);
+}
+.out-bezel::after {
+  content: '';
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7fd1ff;
+  box-shadow: 0 0 9px #7fd1ff;
+}
+.out-stand {
+  position: absolute;
+  left: 50%;
+  width: 320px;
+  height: 220px;
+  background: linear-gradient(90deg, #17181c, #33363d 30%, #26282e 70%, #131418);
+  transform: translateX(-50%);
+}
+.out-desktop {
+  position: absolute;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 90% at 12% 8%, #5b86b8, transparent 70%),
+    radial-gradient(80% 90% at 95% 100%, #28345f, transparent 75%), #35568a;
+}
+.out-icons {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+  width: 96px;
+  color: #fff;
+  font-size: 15px;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.6);
+}
+.out-icons span {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.out-icons svg {
+  width: 48px;
+  fill: rgb(255 255 255 / 0.18);
+  stroke: #fff;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+.out-tasks {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 50px;
+  padding: 0 18px;
+  background: rgb(14 18 30 / 0.82);
+  color: #e8ecf6;
+}
+.out-tasks > svg {
+  width: 38px;
+  height: 38px;
+  padding: 7px;
+  border-radius: 8px;
+  background: hsl(var(--hue) 52% 44%);
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  animation: out-new 0.5s both cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.out-tasks > svg:first-child {
+  box-shadow: 0 0 0 2px #fff;
+}
+.out-status {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-left: auto;
+  font-size: 18px;
+}
+@keyframes out-new {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.out-icon {
+  flex: none;
+  width: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+.out-icon[data-off] {
+  opacity: 0.32;
+}
+
+/* The browser. */
+.out-browser {
+  position: absolute;
+  border-radius: 12px 12px 4px 4px;
+  background: #20232b;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.5),
+    0 18px 50px rgb(0 0 0 / 0.45);
+  color: #dfe3ec;
+}
+.out-tabs {
+  display: flex;
+  gap: 2px;
+  height: 42px;
+  padding: 7px 10px 0;
+}
+.out-tab {
+  display: flex;
+  flex: 0 1 230px;
+  gap: 9px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 9px 9px 0 0;
+  background: #2a2e38;
+  color: #a9afbd;
+  font-size: 16px;
+  animation: out-new 0.45s both cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.out-tab[data-open] {
+  flex-shrink: 0.35;
+  background: #3a3f4c;
+  color: #fff;
+  animation: none;
+}
+.out-tab b {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.out-tab i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: hsl(var(--hue) 58% 56%);
+}
+.out-tab .out-icon {
+  width: 21px;
+  margin-left: auto;
+}
+.out-favicon {
+  flex: none;
+  width: 21px;
+  height: 21px;
+}
+.out-plus {
+  align-self: center;
+  padding: 0 11px;
+  font-size: 22px;
+  line-height: 1;
+}
+.out-bar {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  height: 46px;
+  padding: 0 14px;
+  background: #3a3f4c;
+}
+.out-address {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 18px;
+  border-radius: 20px;
+  background: #23262f;
+  font-size: 17px;
+}
+.out-extensions {
+  display: flex;
+  gap: 7px;
+}
+.out-extensions:empty {
+  display: none;
+}
+.out-extensions svg {
+  width: 24px;
+  fill: hsl(var(--hue) 62% 62%);
+  animation: out-new 0.45s both cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.out-count {
+  display: none;
+}
+.out-reload {
+  position: relative;
+  z-index: 3;
+  display: block;
+  height: 24px;
+}
+.out-reload button {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 34px 17px 20px;
+  overflow: hidden;
+  border: 6px outset #e6e6e6;
+  background: #efefef;
+  box-shadow: 0 14px 60px rgb(0 0 0 / 0.6);
+  color: #000;
+  font:
+    46px/1.15 Arial,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transform: scale(calc(1 + var(--part, 0) * 0.07));
+  transform-origin: 20px 20px;
+  animation: out-reload 1.5s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes out-reload {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}
+.out-reload button[data-holding] {
+  border-style: inset;
+}
+.out-reload button > * {
+  position: relative;
+}
+.out-reload button .out-icon {
+  width: 52px;
+  opacity: 1;
+  rotate: calc(var(--part, 0) * -720deg);
+}
+.out-reload button i {
+  position: absolute;
+  inset: 0;
+  background: #b9cdf6;
+  transform: scaleX(var(--part, 0));
+  transform-origin: 0 0;
+}
+
+/* The glass. It's got a bit of blue in it, and lines, and whatever's behind them shining on it. */
+.out-glass {
+  position: absolute;
+  z-index: 2;
+  background:
+    linear-gradient(
+      118deg,
+      rgb(255 255 255 / 0.1),
+      rgb(255 255 255 / 0.035) 24%,
+      transparent 24.2%
+    ),
+    repeating-linear-gradient(rgb(0 0 0 / 0.13) 0 1px, transparent 1px 3px), rgb(70 120 255 / 0.05);
+  box-shadow:
+    inset 0 0 0 2px #0a0b0e,
+    inset 0 0 130px rgb(0 0 20 / 0.5);
+  opacity: calc(var(--out) * 1.5 - 0.35);
+  pointer-events: none;
+}
+
+/* The other ones. */
+.out-screen {
+  position: absolute;
+  top: 6%;
+  width: 78%;
+  height: 74%;
+  padding: 24px;
+  border-radius: 20px;
+  background: linear-gradient(#2b2d33, #131418);
+  box-shadow:
+    inset 0 0 0 2px #35383f,
+    0 0 110px rgb(110 160 255 / 0.32);
+  animation: out-screen 1.6s both cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes out-screen {
+  from {
+    opacity: 0;
+    translate: 0 80px;
+  }
+}
+.out-screen i {
+  display: block;
+  height: 100%;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='110'%3E%3Crect width='150' height='110' fill='%23dfe6f3'/%3E%3Crect x='8' y='8' width='134' height='94' fill='%23fff' stroke='%23a9b4c9'/%3E%3Crect x='8' y='8' width='134' height='13' fill='%23b9c5da'/%3E%3Crect x='34' y='48' width='82' height='28' fill='%23efefef' stroke='%23999' stroke-width='2'/%3E%3Ctext x='75' y='67' font-family='Arial' font-size='16' text-anchor='middle'%3ERefresh%3C/text%3E%3Cpath d='M98 62v22l5-5 4 8 3-2-3-7h7z' fill='%23fff' stroke='%23000'/%3E%3C/svg%3E");
+  filter: brightness(0.82) saturate(0.8);
+}
+.out-screen[data-at='0'] {
+  left: calc(100% + 78px);
+  transform: perspective(2400px) rotateY(-16deg);
+  transform-origin: 0 50%;
+}
+.out-screen[data-at='1'] {
+  right: calc(100% + 160px);
+  transform: perspective(2400px) rotateY(16deg);
+  transform-origin: 100% 50%;
+}
+.out-screen[data-at='2'] {
+  top: -76%;
+  left: calc(100% + 40px);
+  transform: perspective(2400px) rotateY(-14deg) rotateX(-10deg);
+  transform-origin: 0 100%;
+}
+.out-screen[data-at='3'] {
+  top: -76%;
+  right: calc(100% + 120px);
+  transform: perspective(2400px) rotateY(14deg) rotateX(-10deg);
+  transform-origin: 100% 100%;
+}
+
+/* In somebody's hand, it's a phone. */
+.outside[data-phone] {
+  .out-bezel {
+    border-radius: 46px;
+  }
+  .out-bezel::after,
+  .out-stand,
+  .out-screen,
+  .out-icons {
+    display: none;
+  }
+  .out-desktop,
+  .out-glass {
+    border-radius: 34px;
+  }
+  .out-browser {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .out-tabs {
+    display: none;
+  }
+  .out-bar {
+    gap: 9px;
+    height: 52px;
+    padding: 0 12px;
+  }
+  .out-bar > .out-icon:not([data-off]) {
+    display: none;
+  }
+  .out-bar > .out-icon[data-off] {
+    display: none;
+  }
+  .out-address {
+    padding: 5px 13px;
+    font-size: 15px;
+  }
+  .out-extensions svg {
+    width: 19px;
+    margin-left: -6px;
+  }
+  .out-count {
+    display: grid;
+    place-items: center;
+    min-width: 26px;
+    height: 24px;
+    border: 2px solid currentcolor;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .out-tasks {
+    inset: 0;
+    gap: 6px;
+    align-items: flex-end;
+    height: auto;
+    padding: 0 20px 6px;
+    background: #20232b;
+  }
+  .out-tasks > svg {
+    width: 31px;
+    height: 31px;
+    padding: 6px;
+  }
+  .out-status {
+    position: absolute;
+    top: 7px;
+    right: 24px;
+    left: 26px;
+    font-size: 15px;
+  }
+  .out-status .out-icon {
+    width: 19px;
+  }
+  .out-clock {
+    order: -1;
+    margin-right: auto;
+  }
+  .out-reload button {
+    top: -12px;
+    left: -12px;
+    gap: 9px;
+    padding: 11px 17px 12px 10px;
+    border-width: 4px;
+    font-size: 28px;
+  }
+  .out-reload button .out-icon {
+    width: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .outside * {
+    animation-duration: 0.01ms !important;
+  }
+}

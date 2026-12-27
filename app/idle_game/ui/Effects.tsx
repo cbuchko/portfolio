@@ -11,7 +11,7 @@ const MONEY = ['#2fbf5f', '#d8f5c8', '#1c7a3a']
 const BITS = ['#ffd23e', '#ff5fa8', '#2f6fed', '#22b573', '#ffffff']
 
 /** A box round whatever just changed, the way a design program would show it. */
-const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) => {
+export const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) => {
   const box = useRef<HTMLDivElement>(null)
   const { game } = useRunner()
   const [shown, setShown] = useState<{ key: number; selector: string; tag: string }>()
@@ -425,19 +425,25 @@ export const Effects = ({
         break
       case 'boss': {
         const view = at('.view') ?? { x: innerWidth / 2, y: innerHeight / 2 }
-        const { x, y } = pointer.current
-        if (event.what === 'power') sound.idea()
-        if (event.what === 'attack' || event.what === 'power') {
+        if (event.what === 'attack') {
           if (event.sort === 'swipe') sound.reach()
           else if (event.sort === 'windows') sound.popup()
           else sound.roar()
         } else if (event.what === 'landed') sound.impact(0.6)
         else if (event.what === 'shut') sound.snap()
-        else if (event.what === 'early') sound.wrong()
-        else if (event.what === 'slipped' || event.what === 'putback') sound.impact(0.8)
-        else if (event.what === 'countered') {
+        else if (event.what === 'slipped') sound.impact(0.8)
+        else if (event.what === 'took') {
+          // It comes out of what they've got, and it goes to him.
+          const from = at('.purse-main dd')
+          if (from)
+            made.say(Math.max(from.x, 84), from.y, `−${short(event.amount!)}`, '#ff5b3a', 26, -120)
+        } else if (event.what === 'countered') {
           sound.fixed()
-          made.burst(x, y, 18, ['#ffffff', '#8fc4ff'], { speed: 260, size: 6, life: 0.6 })
+          made.burst(view.x, view.y * 0.7, 40, ['#ffffff', '#8fc4ff'], {
+            speed: 460,
+            size: 6,
+            life: 0.8,
+          })
         } else if (event.what === 'undone') {
           sound.undone(game.undone())
           made.burst(view.x, view.y * 0.9, 90, ['#ffffff', '#8fc4ff', '#ffd23e'], {
@@ -455,10 +461,5 @@ export const Effects = ({
     }
   })
 
-  return (
-    <>
-      <canvas ref={canvas} className="stage" aria-hidden />
-      <Changed root={root} />
-    </>
-  )
+  return <canvas ref={canvas} className="stage" aria-hidden />
 }

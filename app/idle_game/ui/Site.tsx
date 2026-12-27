@@ -15,12 +15,14 @@ import { useFrame, useGame, useRunner } from './runner'
 
 /** The line that was here before anybody was. One word of it's gone, until it isn't. */
 export const Sign = () => {
+  const { finished } = useRunner()
   const [before, after] = SIGN.split(WORN)
   return (
     <p className="sign">
       {before}
-      <span className="worn">
-        <span aria-label="a word that’s been rubbed out">{WORN_WORD}</span>
+      {/* Nobody can rub it out once they've read it. */}
+      <span className={finished ? undefined : 'worn'}>
+        <span aria-label={finished ? undefined : 'a word that’s been rubbed out'}>{WORN_WORD}</span>
       </span>
       {after}
     </p>

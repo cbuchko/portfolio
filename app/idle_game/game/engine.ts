@@ -1,6 +1,6 @@
 import { CAUSES, FRIEND_LINES, HINTS, MUSINGS, SIGN, WAKING } from './story'
 import type { Aside, Care, GameEvent, GameState, Job, Mood, Stage, Tab, Who, Purse } from './types'
-import { baseCost, MORE, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+import { baseCost, MINE_MORE, MORE, OUT, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
 import * as ads from './jobs/ads'
 import * as blog from './jobs/blog'
 import * as queue from './jobs/queue'
@@ -61,6 +61,8 @@ export const freshState = (): GameState => ({
   money: 0,
   earned: 0,
   votes: 0,
+  mine: 0,
+  mineEver: 0,
   clicks: 0,
   stage: 'site',
   looks: {},
@@ -328,6 +330,7 @@ export class Game {
 
   /** What one more of something would do, so that it can be weighed against the rest. */
   gain(one: Upgrade, many = 1): Gain {
+    if (one.purse === 'mine') return boss.gain(this, one, many)
     const { done, owned } = this.state
     const before = this.paid
     const next = one.grows
@@ -493,7 +496,7 @@ export class Game {
 
   purse({ purse }: Upgrade) {
     const s = this.state
-    return { visits: s.visits, cash: s.money, votes: s.votes }[purse]
+    return { visits: s.visits, cash: s.money, votes: s.votes, mine: s.mine }[purse]
   }
 
   /** How many can be bought at once, and at least one so there's a price to show. */
@@ -510,6 +513,7 @@ export class Game {
 
   seen(one: Upgrade) {
     const s = this.state
+    if (one.purse === 'mine') return boss.seen(this, one)
     if (!(one.needs ?? []).every((id) => this.owns(id))) return false
     // Nobody wants to be sold a better one of something they haven't got.
     if (Object.keys(one.boosts ?? {}).some((id) => !this.count(id))) return false
@@ -532,7 +536,9 @@ export class Game {
     const again: Upgrade[] = []
     if (this.state.stage === 'ending') return { once, again }
     for (const one of UPGRADES) {
-      if (one.tab !== tab || one.brings || !this.seen(one)) continue
+      if (one.tab !== tab || one.brings || one.clicks || !this.seen(one)) continue
+      // That one isn't in with the rest. It's what they're all for.
+      if (one.id === 'everything') continue
       if (one.votes || this.count(one.id)) again.push(one)
       else if (!this.has(one.id)) once.push(one)
     }
@@ -547,7 +553,10 @@ export class Game {
    * always there, but nobody knows what it is until they're nearly able to pay for it.
    */
   more(tab: Tab) {
-    const all = this.seenMore().filter((one) => one.tab === tab)
+    const all =
+      tab === 'mine'
+        ? MINE_MORE.filter((one) => this.count(one.id) || this.seen(one))
+        : this.seenMore().filter((one) => one.tab === tab)
     const next = all.find((one) => !this.count(one.id))
     return { owned: all.filter((one) => this.count(one.id)).reverse(), next }
   }
@@ -559,7 +568,8 @@ export class Game {
 
   /** Whether they've come far enough to be told what the next one is. */
   known(one: Upgrade) {
-    return this.count(one.id) > 0 || this.state.lifetime >= baseCost(one) * KNOWN_FROM
+    const ever = one.purse === 'mine' ? this.state.mineEver : this.state.lifetime
+    return this.count(one.id) > 0 || ever >= baseCost(one) * KNOWN_FROM
   }
 
   tabs(): Tab[] {
@@ -591,21 +601,24 @@ export class Game {
     const cost = this.cost(one, many)
     if (one.purse === 'visits') s.visits = Math.max(0, s.visits - cost)
     else if (one.purse === 'cash') s.money = Math.max(0, s.money - cost)
-    else s.votes = Math.max(0, s.votes - cost)
+    else if (one.purse === 'votes') s.votes = Math.max(0, s.votes - cost)
+    else s.mine = Math.max(0, s.mine - cost)
 
     const before = this.count(id)
     const first = !one.grows || !before
     if (first) s.first[id] = s.playedFor
     if (one.grows) {
       s.owned = { ...s.owned, [id]: before + many }
-      if ((one.brings || one.votes) && milestones(before + many) > milestones(before))
+      if ((one.brings || one.votes || one.clicks) && milestones(before + many) > milestones(before))
         this.emit({ type: 'milestone', id })
       else if (before + many >= NEARLY) this.hint('double', HINTS.double)
     } else s.done = { ...s.done, [id]: s.playedFor }
     if (one.picks) s.looks = { ...s.looks, [one.picks]: look }
-    if (one.says && first) this.say(one.says, undefined, true)
+    // Out there he says it there and then, because there's a lot going on.
+    if (one.says && first && one.purse !== 'mine') this.say(one.says, undefined, true)
     if (one.upsets) world.upset(this, one.upsets[0], one.upsets[1] * many)
-    this.arrive(id)
+    if (one.purse === 'mine') boss.bought(this, id)
+    else this.arrive(id)
     this.work()
     this.emit({ type: 'bought', id, first })
     return true
@@ -632,6 +645,8 @@ export class Game {
       s.world.protest = null
       s.asides = []
       s.planet = boss.fresh()
+      s.mine = 0
+      s.mineEver = 0
       this.go('planet')
     }
     if (id in CAUSES) world.upset(this, id)
@@ -788,6 +803,16 @@ export class Game {
     return far
   }
 
+  /**
+   * How far back the player is from the game itself, from 0 to 1. It's all one long way back, and
+   * what they've got for themselves is what takes them there.
+   */
+  out() {
+    let far = 0
+    for (const id in OUT) if (OUT[id] > far && this.shows(id)) far = OUT[id]
+    return far
+  }
+
   /** Whether the website's too far off by now for anybody to press things on it. */
   far() {
     return this.zoom() > FAR
@@ -802,6 +827,7 @@ export class Game {
   /** One press of the button. */
   press(byHand = true) {
     const s = this.state
+    if (s.stage === 'planet') return byHand ? boss.press(this) : undefined
     if (s.stage !== 'site' && s.stage !== 'world') return
     if (byHand) s.clicks += 1
     if (byHand && this.has('warm')) s.heat = Math.min(1, s.heat + WARMS)

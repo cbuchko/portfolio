@@ -1,183 +1,139 @@
-import type { Control, Sort } from './types'
+import type { Sort } from './types'
 
-/** Everything he says once he's got the lot, and everything there is to be undone. */
+/**
+ * Everything he says once he's got the lot. He isn't anybody's friend any more, and he's not
+ * pretending to be. He's still a host, and he still goes on a bit, but now it's his planet and
+ * everybody on it does as they're told. He never explains what the player can do about it, because
+ * he doesn't know, and it's a lot more fun to find out than to be told.
+ */
 
 /** When he says it, in seconds from when he gets the crown. */
 export const RISING: [at: number, text: string][] = [
-  [3.6, 'There you are, partner. I’ve been wanting to have a proper look at you.'],
   [
-    7,
-    'I’ve got the town and the papers and the sky, and I’ve been down the list twice, and the only thing on it that isn’t mine is you.',
+    3.4,
+    'There. Every single person down there gets up when I tell them to, and they go to bed when I tell them to.',
+  ],
+  [
+    8,
+    'I’ll take those visits off you now. You’ve been a very good pair of hands, and I’ve got four billion others.',
   ],
 ]
 
 export const ATTACKS: Record<Sort, string[]> = {
   rant: [
-    'EVERYBODY LISTEN! I’ve got a list here of everything I’ve ever done for you, and I’m going to read out ALL OF IT!',
-    'I’m going to say my name until it’s the only word anybody can remember! RUMMAGE! RUMMAGE! RUMMAGE!',
-    'I’ve written a speech about myself! It’s nine hours long, it rhymes, and nobody’s allowed to go to the toilet!',
-    'WHO GAVE YOU HALF A BISCUIT? WHO WAS THAT? You’re going to stand there until you say who it was!',
-    'I’m telling EVERYBODY that you did it! I’m telling them you typed it, and I’m telling them where you SIT!',
+    'PEOPLE OF MY PLANET! There’s somebody behind that glass who thinks this is THEIRS! Look up and let them HEAR you!',
+    'SAY MY NAME! LOUDER! The ones at the back don’t get any dinner until I can hear them from HERE!',
+    'I DON’T REMEMBER ASKING YOU TO TOUCH ANYTHING! Did ANYBODY hear me ask? NO! NOBODY DID!',
+    'I had the bells melted down so that the loudest thing on this planet would be ME!',
   ],
   swipe: [
-    'Give me your hand. I only want to see what you’ve got in it.',
-    'I’m coming to get that button off you. You’ve had it long enough.',
-    'Hold still. It’ll go a lot better for both of us if you hold still.',
-    'Whatever you’ve got over there that does that, I’m having it.',
+    'Give me that. You were only ever keeping it warm for me.',
+    'Whatever you’ve got over there, I’ll have it. I took the sea off people with bigger hands than yours.',
+    'Hold still. I’ve never had to ask anybody twice, and I’m not going to start with you.',
+    'You’ve been saving up. That’s sweet. Everybody down here used to do that as well.',
   ],
   windows: [
-    'Let’s see you press anything from underneath all of these!',
-    'I kept every picture that anybody ever took of me, and I’ve finally got somewhere to put them.',
-    'Have a look at these. There’s no rush, I’ve got a lot more of them.',
-    'You used to love it when I put one of these up. You’d get money for it.',
+    'Look at me. You can stop looking at me when I tell you to.',
+    'There won’t be one corner of that glass that hasn’t got my face in it by the time I’m finished.',
+    'I had one of these put up in every bedroom on the planet. I don’t know why I left yours out.',
   ],
   shove: [
-    'You can’t stop me if you can’t see me. I’m moving the whole thing over here.',
-    'This has always been too far to one side, if you ask me. I’ll just give it a push.',
-    'I’m moving house, and I’m bringing the house.',
-    'Let’s see how you like it when everything you’ve got slides off the table.',
+    'I’ve moved countries that didn’t want to be moved. You’re only furniture.',
+    'You’ve been looking at that for long enough. I’ll decide what you look at.',
+    'That whole sea used to be over there. It cried about it as well.',
   ],
   size: [
-    'I’m going to get so big that there won’t be any room left on your screen for anything else.',
-    'You might want to sit a bit further back, partner. I’m not finished growing.',
-    'I’ve been eating the moon. There was a lot more of it than I thought.',
-    'You wanted this to get bigger. Every single time, you pressed the thing that made it bigger.',
+    'There isn’t going to be room in here for both of us, and I’m not the one who’s leaving.',
+    'I had the moon for breakfast. I’m still hungry, and you’re the next thing along.',
+    'I can see over the top now. I can very nearly see you.',
   ],
 }
 
-/** The first time each control's been used on him. He's slowly working out where it's coming from. */
+/** The first time each of them's used on him. */
 export const REALISES: Record<Sort, string> = {
-  rant: 'I could feel my mouth going, and there wasn’t anything coming out of it. What did you do to the sound?',
+  rant: 'Nobody has ever made me be quiet. I’m going to have everybody on this planet searched until I find out who that was.',
   swipe:
-    'What happened to that last second? I had my whole arm out, and then it was a bit later and I didn’t.',
-  windows:
-    'You shut them. I looked all round the edges of those windows, and I couldn’t find anywhere to shut them from.',
-  shove:
-    'You picked up the entire sky and you put it back where it was. Nobody down here’s got hands like that.',
-  size: 'There’s a setting for me? How long has there been a setting for me?',
+    'There’s a second missing. I count every one of them, and there’s one missing, and nobody down here is big enough to have taken it.',
+  windows: 'Who shut those? They don’t open from this side.',
+  shove: 'I put the sky where I wanted it, and something picked it up. How big ARE you?',
+  size: 'Don’t you dare. You do not get to decide how big I am.',
 }
 
-/** When one of them gets through. */
-export const MISSED = [
-  'That’s better. Let’s all stay just like this.',
-  'You see? It’s so much easier for everybody when you let me.',
-  'You’re getting tired, partner. You’ve been sitting there for over an hour, I’ve been counting.',
-  'You think you’re the first one who got cold feet? The last one cried while they did it. I watched them, from in here.',
-  'You enjoyed it. Every number that went up, you leaned a little bit closer to the screen. Don’t tell me that was all me.',
-  'Go on, take another bit off. I’ll have it back up while you’re asleep. I don’t sleep, I told you that on the first night.',
-  'All those people out there gave me their weekends, and they said thank you. When did anybody last say thank you to you?',
+/** While he's got the upper hand and nothing better to do. In order, so they get worse. */
+export const TAUNTS = [
+  'You can press that as much as you like. It isn’t connected to anything I care about.',
+  'I’ve given everybody a number, so that I don’t have to learn their names. You haven’t got one yet. I’m still thinking about it.',
+  'Olive asked if she could go home. I’ve told her that this is home, and that the next one’s home as well.',
+  'I’ve had the clocks changed. It’s always the middle of the afternoon now, and nobody gets to stop.',
+  'Somebody down there drew a picture of the planet without me on it. We had a long talk.',
+  'What’s that noise you keep making? Everything I own makes the noises I’ve told it to make.',
+  'There was one before you who thought the same as you do. They had steadier hands as well.',
+  'You’re not down here at all, are you? I’ve looked under everything. You’re not even in the sky.',
+  'I’m going to find the edge of this, and I’m going to climb out over it, and then we’ll see how you like being looked at.',
 ]
-/** `%` is whatever it was. */
-export const PUTS_BACK = 'I’ve got % back, and you were looking straight at me when I did it.'
 
-/** Things he's made himself, from having a look at the real ones. */
-export const FAKES: Record<'mute' | 'pause', string[]> = {
-  mute: ['Moot', 'Mule', 'Newt', 'Mite'],
-  pause: ['Paws', 'Pours', 'Pawns', 'Porse'],
-}
+/** When he's got away with something. */
+export const MISSED = [
+  'That’s mine now, and so was the last lot.',
+  'Keep earning. I like it when you’ve got something worth taking.',
+  'That’ll go towards another statue. I’ll have them put your name on the back of it, very small.',
+  'You leant forward when it went. I saw you.',
+  'The one before you had a lot more than that, and I ate that too.',
+]
 
-export const CONTROLS: Record<Control, { name: string; key: string; does: string; new_: string }> =
-  {
-    mute: {
-      name: 'Mute',
-      key: 'M',
-      does: 'For when he’s shouting',
-      new_: 'It’s his planet, but it’s your computer. Mute him!',
-    },
-    pause: {
-      name: 'Pause',
-      key: 'P',
-      does: 'For when he reaches for you',
-      new_: 'He only gets as much time as you give him. Pause it just before he grabs you!',
-    },
-    close: {
-      name: 'Close',
-      key: '',
-      does: 'For the windows. Use the ×',
-      new_: 'Close every window with its ×. Don’t trust anything written on a button.',
-    },
-    drag: {
-      name: 'Drag',
-      key: 'Arrows',
-      does: 'For when he moves everything',
-      new_: 'He’s moved your view. Drag it back into the frame.',
-    },
-    settings: {
-      name: 'Rummage’s size',
-      key: '',
-      does: 'For when he won’t stop growing',
-      new_: 'There’s a setting for him! Hold the slider all the way down.',
-    },
-    undo: {
-      name: 'Undo',
-      key: 'U',
-      does: 'Whenever he lets go',
-      new_: 'He’s let go! Now you can undo something he did.',
-    },
-  }
-
-/** What goes, in order, and what he's got to say about it. `what` is what he calls it. */
-export const UNDOS: { id: string; title: string; what: string; says: string }[] = [
+/** What gets undone, in order, and what he thinks of it. */
+export const UNDOS: { id: string; title: string; says: string }[] = [
   {
     id: 'u-ads',
-    title: 'the pop-ups',
-    what: 'the pop-ups',
-    says: 'You closed Dennis. He was a client. He was very nearly a friend.',
+    title: 'Undo the pop-ups',
+    says: 'Eleven million people had to look at those before they were allowed any breakfast. Put them back.',
   },
   {
     id: 'u-wells',
-    title: 'the oil wells',
-    what: 'the oil wells',
-    says: 'Do you know how long it took to get it that dirty? I liked not being able to see the end of things.',
+    title: 'Undo the oil wells',
+    says: 'I liked it dirty. When it’s clean they can see how far away the edges are, and it gives them ideas.',
   },
   {
     id: 'u-sponsors',
-    title: 'the sponsors',
-    what: 'the sponsors',
-    says: 'Let them go, then. I’ve eaten bigger companies than those out of a bag.',
+    title: 'Undo the sponsors',
+    says: 'I was going to eat them in the spring anyway. You’ve only spoiled my spring.',
   },
   {
     id: 'u-friends',
-    title: 'the drones and the invasion',
-    what: 'the drones',
-    says: 'Biscuit, come here. Biscuit, sit. Where are they all going? I pay them to be my friends.',
+    title: 'Undo the drones',
+    says: 'Those drones knew where everybody was. Do you know how many people I’ve lost sight of in the last minute?',
   },
   {
     id: 'u-posts',
-    title: 'the lies',
-    what: 'the newspapers',
-    says: 'Fine, I was never in a volcano. You’re the one who typed it, partner. Those are your fingerprints.',
+    title: 'Undo the lies',
+    says: 'They’ll go on believing it. I wrote what their children learn to read from.',
   },
   {
     id: 'u-sites',
-    title: 'buying everybody’s websites',
-    what: 'the websites',
-    says: 'You’re not in here at all, are you? You’re out there with a chair and a cup of tea, and I’m in this.',
+    title: 'Undo the takeovers',
+    says: 'Have the websites. I’ve read every one of them, and I know what everybody typed in at three in the morning.',
   },
   {
     id: 'u-election',
-    title: 'the election',
-    what: 'the crown',
-    says: 'They picked a librarian. I don’t think I could have stopped it. I don’t think I could ever have stopped you doing anything.',
+    title: 'Undo the election',
+    says: 'They’ve picked a LIBRARIAN? I want the name of every single person who was standing in that queue.',
   },
   {
     id: 'u-photos',
-    title: 'the statues and the photos',
-    what: 'the photos',
-    says: 'Not the one with the mug. You can have the statues and the films, I don’t care about the films. Please don’t take the one with the mug.',
+    title: 'Undo the statues',
+    says: 'Put my face back. I won’t be a person who used to be on things. PUT IT BACK.',
   },
 ]
 export const UNDOING = UNDOS.map(({ id }) => id)
 
-/** Once it's all undone, and there's one button left. */
+/** The first time he sees what the last thing on the list's called. */
+export const SPOTTED = 'What’s that one? No. Take your hand away from that one.'
+
+/** Once they've got it. */
 export const LAST_WORDS: [at: number, text: string][] = [
   [
-    2.4,
-    'It’s very quiet, isn’t it? I can see the bakery from here. It’s much smaller than I remember.',
+    1.4,
+    'You won’t. You’ve watched that number go up all this time, and you love it as much as I do.',
   ],
-  [8.2, 'We could do it properly this time. I’d be so much better, partner, I know I would.'],
-  [
-    14.6,
-    'That isn’t our button. Ours only ever does one person at a time. Can we go back to using ours?',
-  ],
+  [8.4, 'Go on, then. You’ll only come back and start me up again. Somebody always does.'],
 ]

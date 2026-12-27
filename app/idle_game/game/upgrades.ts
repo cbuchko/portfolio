@@ -1,4 +1,5 @@
 import { COSTS } from './costs'
+import { UNDOS } from './fight'
 import type { Care, Job, Purse, Tab } from './types'
 
 export type Upgrade = {
@@ -30,6 +31,8 @@ export type Upgrade = {
   grows?: number
   /** Visits a second for each one owned, before anything multiplies it. */
   brings?: number
+  /** Presses a second for each one owned, when it's the player's own. */
+  clicks?: number
   /** Votes a second for each one owned. */
   votes?: number
   /** Which of the CAUSES it makes worse, and how much worse each one makes it. */
@@ -1617,6 +1620,126 @@ const GRANDER = from('world', 'visits', [
   },
 ])
 
+/**
+ * What the player gets for themselves, once it isn't Rummage who's doing the buying. None of it's on
+ * his page. Each thing there's another one of is a bit further out than the last: the page, the
+ * browser, the computer and then the desk.
+ */
+export const MINE = from('mine', 'mine', [
+  { id: 'm-cursor', at: 80, title: 'Cursor', grows: 1.14, clicks: 0.5 },
+  { id: 'm-tab', at: 81, title: 'Browser tab', needs: ['m-cursor'], grows: 1.14, clicks: 4 },
+  { id: 'm-extension', at: 82, title: 'Extension', needs: ['m-tab'], grows: 1.14, clicks: 26 },
+  { id: 'm-program', at: 84, title: 'Program', needs: ['m-extension'], grows: 1.14, clicks: 170 },
+  { id: 'm-screen', at: 86, title: 'Screen', needs: ['m-program'], grows: 1.14, clicks: 1200 },
+
+  { id: 'p-mute', at: 80.4, title: 'Mute' },
+  { id: 'p-pause', at: 81.2, title: 'Pause' },
+  { id: 'p-close', at: 82.2, title: 'Close' },
+  { id: 'p-drag', at: 83.4, title: 'Drag' },
+  { id: 'p-size', at: 85, title: 'Resize' },
+
+  {
+    id: 'm-double',
+    at: 80.6,
+    title: 'Double-click',
+    does: 'Your clicks ×2',
+    needs: ['m-cursor'],
+    clickTimes: 2,
+  },
+  {
+    id: 'm-pointer',
+    at: 81,
+    title: 'Faster pointer',
+    does: 'Cursors ×3',
+    boosts: { 'm-cursor': 3 },
+  },
+  {
+    id: 'm-right',
+    at: 81.8,
+    title: 'Right-click',
+    does: 'Your clicks ×3',
+    needs: ['m-double'],
+    clickTimes: 3,
+  },
+  {
+    id: 'm-pinned',
+    at: 82,
+    title: 'Pinned tabs',
+    does: 'Browser tabs ×3',
+    boosts: { 'm-tab': 3 },
+  },
+  {
+    id: 'm-shortcut',
+    at: 82.8,
+    title: 'Keyboard shortcuts',
+    does: 'Your clicks +5% of clicks per second',
+    needs: ['m-right'],
+    clickShare: 0.05,
+  },
+  {
+    id: 'm-update',
+    at: 83.6,
+    title: 'Update all',
+    does: 'Extensions ×3',
+    boosts: { 'm-extension': 3 },
+  },
+  {
+    id: 'm-startup',
+    at: 85.2,
+    title: 'Run at startup',
+    does: 'Programs ×3',
+    boosts: { 'm-program': 3 },
+  },
+  {
+    id: 'm-admin',
+    at: 86,
+    title: 'Administrator',
+    does: 'Everything ×2',
+    needs: ['m-startup'],
+    times: 2,
+  },
+  {
+    id: 'm-resolution',
+    at: 87,
+    title: 'Higher resolution',
+    does: 'Screens ×3',
+    boosts: { 'm-screen': 3 },
+  },
+
+  { id: 'a-mute', at: 82.6, title: 'Keep him muted', needs: ['p-mute', 'p-close'] },
+  { id: 'a-pause', at: 83.8, title: 'Pause by itself', needs: ['p-pause', 'p-drag'] },
+  { id: 'a-close', at: 85, title: 'Pop-up blocker', needs: ['p-close', 'p-size'] },
+  { id: 'a-drag', at: 86, title: 'Lock in place', needs: ['p-drag', 'a-mute'] },
+  { id: 'a-size', at: 87, title: 'Keep him small', needs: ['p-size', 'a-pause'] },
+
+  ...UNDOS.map(({ id, title, says }, index) => ({
+    id,
+    title,
+    says,
+    at: 81.6 + index * 0.8,
+    does: 'All clicks ×1.5',
+    needs: [index ? UNDOS[index - 1].id : 'p-pause'],
+    times: 1.5,
+  })),
+  { id: 'everything', at: 90, title: 'Refresh Everything', needs: ['u-ads'] },
+])
+/** The ones there's always another one of. */
+export const MINE_MORE = MINE.filter(({ clicks }) => clicks)
+
+/** How far back each of them takes whoever's looking, from the game filling the screen to the room. */
+export const OUT: Record<string, number> = {
+  'p-mute': 0.12,
+  'm-tab': 0.34,
+  'p-pause': 0.4,
+  'm-extension': 0.48,
+  'p-close': 0.54,
+  'm-program': 0.69,
+  'p-drag': 0.75,
+  'p-size': 0.82,
+  'm-screen': 0.95,
+  everything: 1,
+}
+
 /** In about the order they come up. */
 export const UPGRADES: Upgrade[] = [
   ...SITE,
@@ -1628,6 +1751,7 @@ export const UPGRADES: Upgrade[] = [
   ...RIVALS,
   ...WORLD,
   ...GRANDER,
+  ...MINE,
 ]
 /** Everything there's always another one of that brings people in, in the order they come up. */
 export const MORE = UPGRADES.filter((one) => one.brings).sort((a, b) => a.at - b.at)

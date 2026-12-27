@@ -16,9 +16,8 @@
   --bad: #c4321c;
   --gold: #a86a00;
   --sans: var(--clicker-type), 'Helvetica Neue', Arial, sans-serif;
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 50;
   display: grid;
   grid-template: 100% / minmax(0, 1fr) clamp(352px, 30vw, 430px);
   overflow: hidden;
@@ -77,7 +76,7 @@
 .pc .photo[data-rough] {
   image-rendering: pixelated;
 }
-.pc .stage {
+.stage {
   position: fixed;
   inset: 0;
   z-index: 60;

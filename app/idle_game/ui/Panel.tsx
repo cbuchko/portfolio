@@ -3,6 +3,7 @@ import { sound } from '../fx/sound'
 import { lastMilestone, nextMilestone, type Game } from '../game/engine'
 import { money, short } from '../game/numbers'
 import * as ads from '../game/jobs/ads'
+import * as boss from '../game/jobs/boss'
 import * as bugs from '../game/jobs/bugs'
 import * as friends from '../game/jobs/friends'
 import * as shopping from '../game/jobs/shop'
@@ -14,7 +15,7 @@ import { CAUSES, FRIEND_NAMES } from '../game/story'
 import type { Lot, Price as At, Purse, Tab, Who } from '../game/types'
 import { LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
-import { BossPanel } from './Boss'
+import { Powers } from './Boss'
 import { Icon } from './icons'
 import { Friendly, Goods } from './parts'
 import { Unbought } from './Rewind'
@@ -31,6 +32,7 @@ const UNIT: Record<Purse, string> = {
   visits: 'visits',
   cash: 'cash',
   votes: 'votes',
+  mine: 'clicks',
 }
 
 // ————————————————————————————————————————————————— what there is
@@ -78,6 +80,82 @@ const Figures = () => {
         </div>
       )}
     </dl>
+  )
+}
+
+/** The same again, only it's theirs. He takes the visits first, and then they start from nothing. */
+const Own = () => {
+  // How much of what was there he hasn't got yet.
+  const left = useGame(({ state: { planet } }) =>
+    planet.phase === 'rising'
+      ? Math.max(0, Math.min(1, 1 - (planet.time - boss.HELPS_HIMSELF) / boss.EMPTIES))
+      : 0
+  )
+  const visits = useGame(({ state }) => short(state.visits * left ** 3))
+  const mine = useGame(({ state }) => short(state.mine))
+  const second = useGame((game) => short(boss.rates(game).perSecond * boss.swing(game)))
+  const click = useGame((game) => short(boss.rates(game).perClick * boss.swing(game)))
+  const taking = useGame(({ state }) => (state.planet.attack?.took ?? 0) > 0)
+  const double = useGame((game) => boss.swing(game) > 1)
+  return (
+    <dl className="figures" data-taking={taking || left > 0 || undefined}>
+      <div className="figure purse-main">
+        <dt>{left > 0 ? 'visits to spend' : 'clicks to spend'}</dt>
+        <dd>{left > 0 ? visits : mine}</dd>
+      </div>
+      {left === 0 && (
+        <>
+          <div className="figure" data-double={double || undefined}>
+            <dt>every second</dt>
+            <dd>+{second}</dd>
+          </div>
+          <div className="figure" data-double={double || undefined}>
+            <dt>every click</dt>
+            <dd>+{click}</dd>
+          </div>
+        </>
+      )}
+    </dl>
+  )
+}
+
+/** What it's all been for. It's there from early on, and it doesn't say what it is. */
+const Everything = () => {
+  const { act } = useRunner()
+  const one = UPGRADE.everything
+  const seen = useGame((game) => game.seen(one))
+  const named = useGame((game) => boss.named(game))
+  const can = useGame((game) => game.canAfford(one))
+  const price = useCost(one.id)
+  if (!seen) return null
+  return (
+    <button
+      className="buy everything"
+      data-can={can || undefined}
+      data-known={named || undefined}
+      aria-disabled={!can}
+      onClick={() => act((game) => game.buy(one.id))}
+    >
+      <span className="what">
+        <b>{named ? one.title : '???'}</b>
+      </span>
+      <Price {...price} />
+    </button>
+  )
+}
+
+/** What there is to buy when it isn't for him. */
+const MineTab = () => {
+  const { once } = useOpen('mine')
+  // There's nothing else worth having after the last one.
+  const over = useGame(({ state }) => state.planet.phase === 'beaten')
+  if (over) return null
+  return (
+    <>
+      <Everything />
+      <Once ids={once} />
+      <More tab="mine" />
+    </>
   )
 }
 
@@ -195,7 +273,7 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
     if (id === 'well' || id === 'tax') return `+${money(game.makes(id, many))} per second`
     if (one.votes)
       return `+${short(game.votes(id, game.count(id) + many) - game.votes(id))} votes per second`
-    return one.brings ? `+${short(game.gain(one, many).perSecond)} per second` : ''
+    return one.brings || one.clicks ? `+${short(game.gain(one, many).perSecond)} per second` : ''
   })
   return (
     <li>
@@ -219,7 +297,7 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
         </span>
         {owned > 0 && <span className="owned">{owned}</span>}
         <Price {...price} />
-        {owned > 0 && (one.brings || one.votes) && <Doubles owned={owned} />}
+        {owned > 0 && (one.brings || one.votes || one.clicks) && <Doubles owned={owned} />}
       </button>
     </li>
   )
@@ -325,7 +403,7 @@ const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
   const handfuls = useGame(({ state }) =>
     Object.values(state.owned).some((many) => many >= HANDFUL)
   )
-  const shops = useGame((game) => game.has('autobuy'))
+  const shops = useGame((game) => game.has('autobuy')) && tab !== 'mine'
   const auto = useGame(({ state }) => state.auto)
   const [amount, setAmount] = useState<Amount>(1)
   if (!next && !owned.length && !children) return null
@@ -931,6 +1009,7 @@ const NAMES: Record<Tab, string> = {
   friends: 'Friends',
   rivals: 'Rivals',
   world: 'World',
+  mine: 'Mine',
 }
 
 const Badge = ({ tab }: { tab: Tab }) => {
@@ -1022,8 +1101,14 @@ export const Panel = () => {
   }, [fresh])
   if (planet)
     return (
-      <aside className="panel boss-panel" aria-label="Your controls">
-        <BossPanel />
+      <aside className="panel" aria-label="The list">
+        <header className="hud">
+          <Own />
+          <Powers />
+        </header>
+        <div className="list">
+          <MineTab />
+        </div>
         <Foot />
       </aside>
     )

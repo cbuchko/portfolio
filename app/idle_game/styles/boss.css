@@ -33,21 +33,6 @@
   margin-bottom: 7px;
   font: 700 25px/1 var(--display);
 }
-.boss-grip {
-  display: flex;
-  gap: 5px;
-}
-.boss-grip i {
-  width: 12px;
-  height: 12px;
-  border: 2px solid #ffcf5a;
-  border-radius: 50%;
-  background: #ffcf5a;
-  transition: background-color 0.3s;
-}
-.boss-grip i[data-gone] {
-  background: transparent;
-}
 .boss-life {
   display: flex;
   gap: 4px;
@@ -64,70 +49,6 @@
 .boss-life i[data-gone] {
   background: rgb(255 255 255 / 0.18);
   opacity: 0.7;
-}
-.boss-now {
-  display: grid;
-  gap: 7px;
-  justify-items: center;
-  margin-top: 14px;
-  font-size: 20px;
-  animation: boss-now 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
-}
-@keyframes boss-now {
-  from {
-    opacity: 0;
-    transform: scale(0.86);
-  }
-}
-.boss-open {
-  color: #a8e6ff;
-}
-.boss-left {
-  display: block;
-  width: 220px;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgb(0 0 0 / 0.45);
-}
-.boss-left i {
-  display: block;
-  height: 100%;
-  background: #ffcf5a;
-  transform: scaleX(var(--part));
-  transform-origin: 0 0;
-  transition: transform 0.1s linear;
-}
-/* When to press it. */
-.boss-when {
-  position: relative;
-  display: block;
-  width: min(360px, 100%);
-  height: 26px;
-  border-radius: 5px;
-  background: rgb(0 0 0 / 0.55);
-}
-.boss-when em {
-  position: absolute;
-  inset: 0;
-  border-radius: 5px;
-  background: #35c46c;
-  color: #04240f;
-  font-size: 14px;
-  font-style: normal;
-  font-weight: 700;
-  line-height: 26px;
-  text-shadow: none;
-}
-.boss-when i {
-  position: absolute;
-  top: -5px;
-  bottom: -5px;
-  width: 4px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: #fff;
-  transition: left 0.1s linear;
 }
 .boss-window {
   position: absolute;
@@ -175,18 +96,6 @@
   border: 3px dashed rgb(255 255 255 / 0.55);
   border-radius: 14px;
 }
-.boss-frame b {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  padding: 5px 14px;
-  border-radius: 7px;
-  background: rgb(0 0 0 / 0.6);
-  color: #fff;
-  font-size: 15px;
-  white-space: nowrap;
-  transform: translate(-50%, -50%);
-}
 .boss-frame-loose {
   inset: 0;
   margin: 12%;
@@ -208,201 +117,254 @@
   background: #fff;
   box-shadow: 0 6px 30px rgb(0 0 0 / 0.5);
 }
-.boss-hushed {
+@keyframes boss-now {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+.boss-frame .sign-icon {
   position: absolute;
-  top: 38%;
+  top: 50%;
   left: 50%;
-  padding: 8px 20px;
-  border-radius: 8px;
-  background: rgb(0 0 0 / 0.72);
+  width: 92px;
   color: #fff;
-  font-size: 26px;
-  font-weight: 700;
+  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 0.7));
   transform: translate(-50%, -50%);
 }
 
-/* The panel. It's plain, and it's the same whatever he does, because it isn't part of his website. */
-.boss-hud h2 {
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1.2;
+/* Shouting, going outwards from him. */
+.boss-shout i {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: 300px;
+  height: 300px;
+  border: 5px solid #ff6a45;
+  border-radius: 50%;
+  opacity: 0;
+  animation: boss-shout 1.5s linear infinite;
 }
-.boss-hud p {
-  margin-top: 3px;
-  color: var(--bar-soft);
-  font-size: 15px;
-  line-height: 1.4;
+.boss-shout i:nth-child(2) {
+  animation-delay: -0.5s;
 }
-.pc .control {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  min-height: 72px;
-  margin-bottom: 10px;
-  padding: 12px 14px;
-  border: 2px solid var(--bar-line);
-  border-radius: 10px;
-  background: var(--card, transparent);
-  text-align: left;
+.boss-shout i:nth-child(3) {
+  animation-delay: -1s;
 }
-.pc button.control {
-  border-color: color-mix(in srgb, var(--bar-ink) 40%, transparent);
+@keyframes boss-shout {
+  from {
+    opacity: 0.75;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.4);
+  }
 }
-.pc button.control:hover:not(:disabled) {
-  border-color: var(--bar-ink);
+
+/* Theirs, all the way round. */
+.cursors i {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 21px;
+  rotate: var(--turn);
+  animation: cursor-in 0.5s both cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
-.pc button.control:active:not(:disabled) {
-  transform: translateY(1px);
+.cursors svg {
+  display: block;
+  fill: #fff;
+  stroke: #15171c;
+  stroke-linejoin: round;
+  stroke-width: 1.3;
+  animation: cursor-press 1.6s var(--wait) infinite;
 }
-.pc button.control:disabled {
-  opacity: 0.5;
-  cursor: default;
+.cursors[data-quick] svg {
+  animation-duration: 0.8s;
 }
-.control svg {
-  width: 30px;
+@keyframes cursor-in {
+  from {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
+@keyframes cursor-press {
+  0%,
+  72%,
+  100% {
+    transform: none;
+  }
+  84% {
+    transform: translate(-7px, -8px);
+  }
+}
+
+/* What they've got. */
+.sign-icon {
+  display: block;
+  width: 26px;
   fill: none;
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
 }
-.control-in {
-  display: grid;
-  gap: 2px;
-}
-.control-in b {
-  font-size: 18px;
-  line-height: 1.25;
-}
-.control-in > span:not(.boss-slider) {
-  color: var(--bar-soft);
-  font-size: 14px;
-  line-height: 1.35;
-}
-.control .new {
-  margin-left: 9px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: #ffcf3d;
-  color: #15171c;
-  font-size: 12px;
-  font-style: normal;
-  vertical-align: 2px;
-}
-.control kbd {
-  padding: 4px 8px;
-  border: 1px solid var(--bar-line);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  color: var(--bar-soft);
-  font: 600 13px/1.2 var(--sans);
-}
-.pc .control[data-fresh] {
-  border-color: #ffcf3d;
-  animation: control-new 0.9s ease-in-out infinite alternate;
-}
-.pc .control[data-fresh] .control-in > span {
-  color: var(--bar-ink);
-}
-@keyframes control-new {
-  to {
-    box-shadow: 0 0 0 6px rgb(255 207 61 / 0.3);
-  }
-}
-.pc button.control[data-open] {
-  border-color: transparent;
-  background: var(--go);
-  color: var(--go-ink, #fff);
-}
-.pc button.control[data-open] :is(.control-in > span, kbd) {
-  color: inherit;
-}
-.boss-slider {
+.powers {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.pc .power {
+  display: flex;
+  flex: 1 1 40%;
   gap: 9px;
   align-items: center;
-  margin-top: 6px;
-  color: var(--bar-soft);
-  font-size: 13px;
+  min-height: 50px;
+  padding: 8px 13px;
+  border: 2px solid var(--bar-line);
+  border-radius: 9px;
+  font-size: 18px;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
-.boss-slider input {
+.power kbd {
+  margin-left: auto;
+  color: var(--bar-soft);
+  font: 600 14px/1 var(--sans);
+}
+.pc button.power:hover {
+  border-color: var(--bar-soft);
+}
+.pc button.power:active {
+  transform: translateY(2px);
+}
+.pc .power[data-now] {
+  border-color: var(--bar-ink);
+}
+.pc .power[data-first] {
+  border-color: var(--go);
+  animation: power-first 0.7s ease-in-out infinite alternate;
+}
+@keyframes power-first {
+  to {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--go) 35%, transparent);
+  }
+}
+.pc .power[data-always] {
+  border-color: transparent;
+  background: var(--go);
+  color: var(--go-ink);
+}
+.power[data-always] kbd {
+  display: none;
+}
+.power-size {
+  flex-basis: 100%;
+}
+.power-size input {
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 32px;
   accent-color: #ff6a3d;
   touch-action: none;
 }
+.power-size[data-always] input {
+  accent-color: var(--go-ink);
+}
 
-/* The last thing on the list, and there's nothing else on it. */
-/* The first button there ever was, as big as it goes. */
-.everything {
-  position: absolute;
-  top: 26px;
-  left: 50%;
-  z-index: 30;
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-  color: #fff;
+/* It has to be read from further off than the rest of the game, so it starts out bigger. */
+.pc[data-stage='planet'] .hud {
+  padding: 18px 20px 16px;
+}
+.pc[data-stage='planet'] .figure dt {
   font-size: 17px;
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.8);
-  pointer-events: auto;
-  transform: translateX(-50%);
-  animation: everything 2.2s both cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@keyframes everything {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -60px);
-  }
+.pc[data-stage='planet'] .figure dd {
+  font-size: 25px;
 }
-.pc .everything button {
-  position: relative;
-  padding: 16px 38px 17px;
-  overflow: hidden;
-  border: 6px outset #e6e6e6;
-  background: #efefef;
-  box-shadow: 0 12px 50px rgb(0 0 0 / 0.55);
-  color: #000;
-  font:
-    clamp(26px, 3.1vw, 46px) / 1.15 Arial,
-    sans-serif;
-  white-space: nowrap;
-  touch-action: none;
-  user-select: none;
-  transform: scale(calc(1 + var(--part, 0) * 0.07));
+.pc[data-stage='planet'] .purse-main dd {
+  font-size: 46px;
 }
-.pc .everything button[data-holding] {
-  border-style: inset;
+.pc[data-stage='planet'] .figure:not(.purse-main) {
+  grid-column: span 1;
 }
-.everything i {
-  position: absolute;
-  inset: 0;
-  background: #b9cdf6;
-  transform: scaleX(var(--part, 0));
-  transform-origin: 0 0;
+.pc[data-stage='planet'] .figures {
+  grid-template-columns: 1fr 1fr;
 }
-.everything span {
-  position: relative;
+.pc[data-stage='planet'] .what b {
+  font-size: 20px;
+}
+.pc[data-stage='planet'] .what span {
+  font-size: 16px;
+}
+.pc[data-stage='planet'] .buy {
+  padding-block: 13px;
+}
+.pc[data-stage='planet'] .price-tag {
+  font-size: 18px;
+}
+.pc[data-stage='planet'] :is(.price-tag small, .doubles small, .panel-foot) {
+  font-size: 14px;
+}
+.pc[data-stage='planet'] .heading h2 {
+  font-size: 18px;
+}
+.pc[data-stage='planet'] .segments button {
+  font-size: 15px;
+}
+.pc[data-stage='planet'] .dock {
+  height: 138px;
+}
+.pc[data-stage='planet'] .words {
+  font-size: 21px;
+}
+.pc[data-stage='planet'] .dock-name {
+  font-size: 18px;
+}
+.figures[data-taking] .purse-main dd {
+  color: var(--bad);
+}
+.figure[data-double] dd {
+  color: var(--cash);
+}
+.pc .everything {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0 0 14px;
+  border-style: dashed;
+}
+.pc .everything[data-known] {
+  border-style: solid;
+  border-color: var(--bar-soft);
+}
+.pc .everything[data-can] {
+  border-color: var(--go);
+}
+
+.pc[data-stage='planet'] .pinned {
+  top: auto;
+  bottom: 172px;
+}
+
+/* His go over the top of it, because that's what they're for. */
+.pc:has(.boss-window) .pinned {
+  z-index: 25;
 }
 
 @media (max-width: 860px) {
+  .pc[data-stage='planet'] .pinned {
+    bottom: 128px;
+  }
   .boss-bar {
     top: 8px;
   }
   .boss-name {
-    font-size: 18px;
     margin-bottom: 4px;
+    font-size: 18px;
   }
   .boss-life {
     height: 9px;
-  }
-  .boss-now {
-    gap: 4px;
-    margin-top: 7px;
-    font-size: 16px;
   }
   .boss-window {
     width: 118px;
@@ -414,56 +376,56 @@
     margin: 4px auto;
     padding: 2px 14px;
   }
-  .boss-hud h2 {
-    font-size: 18px;
+  .cursors i {
+    width: 15px;
   }
-  .boss-hud p {
-    font-size: 13px;
-  }
-  /* All of them have to be on the screen at once, so they're two to a row and only say what they do
-     the first time. */
-  .boss-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 7px;
-    align-content: start;
-  }
-  .pc .control {
-    grid-template-columns: 24px minmax(0, 1fr);
-    gap: 10px;
-    min-height: 54px;
-    margin: 0;
-    padding: 6px 11px;
-  }
-  .control svg {
-    width: 24px;
-  }
-  .pc .control:is([data-fresh], [data-control='settings'], [data-control='undo']) {
-    grid-column: 1 / -1;
-  }
-  .pc .control[data-fresh] {
-    order: -1;
-  }
-  .pc .control:not([data-fresh], [data-open]) .control-in > span:not(.boss-slider) {
-    display: none;
-  }
-  .control .boss-slider {
-    margin-top: 0;
-  }
-  .control kbd {
-    display: none;
-  }
-  .control-in b {
-    font-size: 16px;
-  }
-  .everything {
-    top: 14px;
+  .powers {
+    flex-wrap: nowrap;
     gap: 6px;
+    margin-top: 7px;
+  }
+  .pc .power {
+    flex: 1 1 auto;
+    gap: 6px;
+    min-height: 44px;
+    padding: 5px 9px;
     font-size: 15px;
   }
-  .pc .everything button {
-    padding: 11px 22px 12px;
-    border-width: 4px;
+  .power kbd {
+    display: none;
+  }
+  .power .sign-icon {
+    width: 21px;
+  }
+  .pc[data-stage='planet'] .hud {
+    padding: 8px 14px 9px;
+  }
+  .pc[data-stage='planet'] .figures {
+    display: flex;
+  }
+  .pc[data-stage='planet'] .figure dt {
+    font-size: 14px;
+  }
+  .pc[data-stage='planet'] .figure dd {
+    font-size: 17px;
+  }
+  .pc[data-stage='planet'] .purse-main dd {
+    font-size: 27px;
+  }
+  .pc[data-stage='planet'] .what b {
+    font-size: 17px;
+  }
+  .pc[data-stage='planet'] .what span {
+    font-size: 14.5px;
+  }
+  .pc[data-stage='planet'] .buy {
+    padding-block: 9px;
+  }
+  .pc[data-stage='planet'] .dock {
+    height: 112px;
+  }
+  .pc[data-stage='planet'] .words {
+    font-size: 15px;
   }
 }
 
@@ -517,7 +479,7 @@
 
 /* The last few visitors, and then the word that was missing. There's nothing else in the room. */
 .finale {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 60;
   color: #000;
@@ -544,7 +506,7 @@
   top: 46%;
   left: 50%;
   font:
-    clamp(23px, 5.4vw, 84px) / 1.4 'Times New Roman',
+    clamp(22px, 5vw, 80px) / 1.4 'Times New Roman',
     Times,
     serif;
   white-space: nowrap;
@@ -568,13 +530,10 @@
     opacity 4.2s cubic-bezier(0.4, 0, 0.3, 1),
     transform 4.2s cubic-bezier(0.5, 0, 0.2, 1);
 }
-.finale:is([data-step='clear'], [data-step='again']) .worn {
+.finale:is([data-step='clear'], [data-step='again'], [data-step='settle']) .worn {
   filter: blur(0) contrast(1);
   opacity: 1;
   transform: none;
-}
-.finale[data-step='settle'] .worn {
-  transition-duration: 1.4s;
 }
 .pc .finale button {
   position: absolute;

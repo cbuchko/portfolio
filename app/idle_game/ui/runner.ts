@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useEffectEvent, useSyncExternalStore } from 'react'
 import { Game } from '../game/engine'
-import { forget, load, save } from '../game/save'
+import { finished, forget, load, save } from '../game/save'
 import type { GameEvent } from '../game/types'
 
 const DRAW_EVERY = 0.1
@@ -18,6 +18,8 @@ export class Runner {
   welcome = 0
   /** What refreshing the real page was worth, until it's been shown. */
   reloaded = 0
+  /** Whether they've been to the end of it before, some other time. */
+  readonly finished = finished()
   /** There's nothing to keep after this. */
   private over = false
   private frame = 0
