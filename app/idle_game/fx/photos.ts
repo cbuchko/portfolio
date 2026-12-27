@@ -1000,7 +1000,8 @@ const pump = () => {
   }
   pumping = jobs.size ? requestAnimationFrame(pump) : 0
 }
-const queue = (job: () => void) => {
+/** Does something when there's time for it. Gives back a way to call it off. */
+export const whenever = (job: () => void) => {
   const who = {}
   jobs.set(who, job)
   pumping ||= requestAnimationFrame(pump)
@@ -1009,7 +1010,7 @@ const queue = (job: () => void) => {
 
 /** The same photo, whenever there's time for it. Gives back a way to call it off. */
 export const photoSoon = (name: string, sharp: number, how: Art, done: (link: string) => void) =>
-  queue(() => {
+  whenever(() => {
     const key = photoKey(name, sharp, how)
     const before = kept.get(key)
     if (before) return done(before)
@@ -1103,7 +1104,7 @@ const GOODS: {
 const goodsKey = (index: number, how: Art) => `goods/${index}/${how.level}/${how.sly}`
 export const goodsKept = (index: number, how: Art) => kept.get(goodsKey(index, how))
 export const goodsSoon = (index: number, how: Art, done: (link: string) => void) =>
-  queue(() => done(goods(index, how)))
+  whenever(() => done(goods(index, how)))
 export const goods = (index: number, how: Art = FLAT) => {
   const key = goodsKey(index, how)
   const before = kept.get(key)
@@ -1164,7 +1165,7 @@ export const friendSoon = (
   sharp: number,
   how: Art,
   done: (sprite: HTMLCanvasElement) => void
-) => queue(() => done(friendSprite(who, sharp, how)))
+) => whenever(() => done(friendSprite(who, sharp, how)))
 
 const thumbs = new Map<string, HTMLCanvasElement>()
 /** A very small photo, for when there are hundreds of them. */

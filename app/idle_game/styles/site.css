@@ -118,6 +118,13 @@
   background-image: radial-gradient(#ff00a8 16%, transparent 17%);
   background-size: 26px 26px;
 }
+/* It stays as long as it was, so nothing that's stuck on it moves. There's nowhere to scroll to. */
+.pc[data-stage='ending'] .site {
+  overflow: hidden;
+}
+.pc[data-stage='ending'] .page {
+  min-height: 6000px;
+}
 /* Whatever's scrolled out of sight isn't laid out or painted, and nothing in it moves. */
 .part {
   position: relative;

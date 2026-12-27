@@ -8,7 +8,7 @@ import {
   type PointerEvent,
 } from 'react'
 import { sound } from '../fx/sound'
-import { drawHead, drawPhoto, friendSprite } from '../fx/photos'
+import { drawHead, drawPhoto, friendSprite, whenever } from '../fx/photos'
 import {
   drawArcade,
   drawDance,
@@ -124,6 +124,89 @@ const inPen = (dots: CanvasRenderingContext2D, size: number) => {
   dots.putImageData(image, 0, 0)
 }
 
+type Made = { sticker: HTMLCanvasElement; shape: string }
+type Style = { detailed: boolean; coloured: boolean; sly: number }
+/** One of each that's been drawn. There are only so many kinds, however many get stuck on the page. */
+const STUCK = new Map<string, Made>()
+const KEEPS = 60
+const sharpness = (detailed: boolean) => (detailed ? 240 : 160)
+const nameOf = (kind: number, { detailed, coloured, sly }: Style) =>
+  `${kind}/${+detailed}/${+coloured}/${sly}`
+
+const sticker = (kind: number, style: Style): Made => {
+  const key = nameOf(kind, style)
+  const before = STUCK.get(key)
+  if (before) return before
+  const { detailed, coloured, sly } = style
+  const size = sharpness(detailed)
+  const how = { level: detailed ? 5 : 3, sly }
+  const made = document.createElement('canvas')
+  made.width = made.height = size
+  const pen = made.getContext('2d')!
+  // It's drawn once by itself, and that's stamped all the way round it to make the white edge.
+  const plain = document.createElement('canvas')
+  plain.width = plain.height = size
+  const dots = plain.getContext('2d')!
+  dots.scale(size / 160, size / 160)
+  dots.translate(22, 22)
+  dots.scale(1.16, 1.16)
+  const word = (text: string, colour: string, ink: string, size: number) => {
+    dots.fillStyle = colour
+    dots.beginPath()
+    dots.ellipse(50, 50, 50, 34, -0.12, 0, 7)
+    dots.fill()
+    if (detailed) {
+      dots.strokeStyle = ink
+      dots.lineWidth = 1.6
+      dots.beginPath()
+      dots.ellipse(50, 50, 45.5, 29.5, -0.12, 0, 7)
+      dots.stroke()
+    }
+    dots.fillStyle = ink
+    dots.font = `800 ${size}px Archivo, sans-serif`
+    dots.textAlign = 'center'
+    dots.translate(50, 50)
+    dots.rotate(-0.12)
+    text.split('|').forEach((line, at, all) => {
+      dots.fillText(line, 0, size * (0.36 + at - (all.length - 1) / 2))
+    })
+  }
+  const friend = (who: 'frog' | 'goose' | 'pigeon') =>
+    dots.drawImage(friendSprite(who, detailed ? 400 : 200, how), 8, -4, 84, 105)
+  if (kind === 0) drawHead(dots, { mood: 'glad' }, how)
+  else if (kind === 1) word(sly > 0.6 ? 'OBEY|THE BIN' : 'BINS|ARE NICE', '#2f9e6b', '#fff', 19)
+  else if (kind === 2) friend('frog')
+  else if (kind === 3) word(sly > 0.6 ? 'MINE' : '10/10', '#ffd21f', '#1a1a1f', 31)
+  else if (kind === 4) friend('goose')
+  else if (kind === 5) word(sly > 0.3 ? 'BUY A MUG' : 'I ♥ SOUP', '#e4574a', '#fff', 19)
+  else if (kind === 6) friend('pigeon')
+  else if (kind === 7) word('RUMMAGE|WAS HERE', '#4d62d6', '#fff', 18)
+  else if (kind === 8) drawHead(dots, { mood: 'smile' }, how)
+  else {
+    // A photograph of him, cut out in a circle.
+    dots.beginPath()
+    dots.arc(50, 50, 47, 0, 7)
+    dots.clip()
+    dots.translate(0, -12)
+    drawPhoto(dots, `shot/${kind * 5}`, how)
+  }
+  if (!coloured) inPen(dots, size)
+  for (let at = 0; at < 20; at++) {
+    const turn = (at / 20) * Math.PI * 2
+    pen.drawImage(plain, Math.cos(turn) * size * 0.038, Math.sin(turn) * size * 0.038)
+  }
+  pen.globalCompositeOperation = 'source-in'
+  pen.fillStyle = '#fff'
+  pen.fillRect(0, 0, size, size)
+  pen.globalCompositeOperation = 'source-over'
+  pen.drawImage(plain, 0, 0)
+  // So that the shine only goes where the sticker is.
+  const done = { sticker: made, shape: `url(${made.toDataURL()})` }
+  if (STUCK.size > KEEPS) STUCK.clear()
+  STUCK.set(key, done)
+  return done
+}
+
 const Sticker = ({
   kind,
   detailed,
@@ -134,76 +217,24 @@ const Sticker = ({
   coloured: boolean
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const drawn = useRef(false)
   const sly = useGame((game) => Math.round(game.greed() * 3) / 3)
   useEffect(() => {
     const pen = canvas.current?.getContext('2d')
     if (!pen) return
-    const size = pen.canvas.width
-    const how = { level: detailed ? 5 : 3, sly }
-    // It's drawn once by itself, and that's stamped all the way round it to make the white edge.
-    const plain = document.createElement('canvas')
-    plain.width = plain.height = size
-    const dots = plain.getContext('2d')!
-    dots.scale(size / 160, size / 160)
-    dots.translate(22, 22)
-    dots.scale(1.16, 1.16)
-    const word = (text: string, colour: string, ink: string, size: number) => {
-      dots.fillStyle = colour
-      dots.beginPath()
-      dots.ellipse(50, 50, 50, 34, -0.12, 0, 7)
-      dots.fill()
-      if (detailed) {
-        dots.strokeStyle = ink
-        dots.lineWidth = 1.6
-        dots.beginPath()
-        dots.ellipse(50, 50, 45.5, 29.5, -0.12, 0, 7)
-        dots.stroke()
-      }
-      dots.fillStyle = ink
-      dots.font = `800 ${size}px Archivo, sans-serif`
-      dots.textAlign = 'center'
-      dots.translate(50, 50)
-      dots.rotate(-0.12)
-      text.split('|').forEach((line, at, all) => {
-        dots.fillText(line, 0, size * (0.36 + at - (all.length - 1) / 2))
-      })
+    const style = { detailed, coloured, sly }
+    const put = () => {
+      const { sticker: made, shape } = sticker(kind, style)
+      pen.canvas.width = pen.canvas.height = made.width
+      pen.drawImage(made, 0, 0)
+      pen.canvas.parentElement?.style.setProperty('--shape', shape)
+      drawn.current = true
     }
-    const friend = (who: 'frog' | 'goose' | 'pigeon') =>
-      dots.drawImage(friendSprite(who, detailed ? 400 : 200, how), 8, -4, 84, 105)
-    if (kind === 0) drawHead(dots, { mood: 'glad' }, how)
-    else if (kind === 1) word(sly > 0.6 ? 'OBEY|THE BIN' : 'BINS|ARE NICE', '#2f9e6b', '#fff', 19)
-    else if (kind === 2) friend('frog')
-    else if (kind === 3) word(sly > 0.6 ? 'MINE' : '10/10', '#ffd21f', '#1a1a1f', 31)
-    else if (kind === 4) friend('goose')
-    else if (kind === 5) word(sly > 0.3 ? 'BUY A MUG' : 'I ♥ SOUP', '#e4574a', '#fff', 19)
-    else if (kind === 6) friend('pigeon')
-    else if (kind === 7) word('RUMMAGE|WAS HERE', '#4d62d6', '#fff', 18)
-    else if (kind === 8) drawHead(dots, { mood: 'smile' }, how)
-    else {
-      // A photograph of him, cut out in a circle.
-      dots.beginPath()
-      dots.arc(50, 50, 47, 0, 7)
-      dots.clip()
-      dots.translate(0, -12)
-      drawPhoto(dots, `shot/${kind * 5}`, how)
-    }
-    if (!coloured) inPen(dots, size)
-    pen.setTransform(1, 0, 0, 1, 0, 0)
-    pen.clearRect(0, 0, size, size)
-    for (let at = 0; at < 20; at++) {
-      const turn = (at / 20) * Math.PI * 2
-      pen.drawImage(plain, Math.cos(turn) * size * 0.038, Math.sin(turn) * size * 0.038)
-    }
-    pen.globalCompositeOperation = 'source-in'
-    pen.fillStyle = '#fff'
-    pen.fillRect(0, 0, size, size)
-    pen.globalCompositeOperation = 'source-over'
-    pen.drawImage(plain, 0, 0)
-    // So that the shine only goes where the sticker is.
-    pen.canvas.parentElement?.style.setProperty('--shape', `url(${pen.canvas.toDataURL()})`)
+    // They all change at once, so they take turns. Until its turn each one stays as it was.
+    if (drawn.current && !STUCK.has(nameOf(kind, style))) return whenever(put)
+    put()
   }, [kind, sly, detailed, coloured])
-  const sharp = detailed ? 240 : 160
-  return <canvas key={sharp} ref={canvas} width={sharp} height={sharp} />
+  return <canvas ref={canvas} />
 }
 
 /** How many places there are to stick one. After that they go on over the top of the old ones. */
@@ -212,9 +243,11 @@ const PLACES = 64
  * All over the page, wherever there's an edge. They start out as small black and white ones, and end
  * up big, shiny, and looking at you, wherever they've been put.
  */
-export const Stickers = () => {
+/** `to` is how far down the page anybody's going to see, out of a hundred. */
+export const Stickers = ({ to = 100 }: { to?: number }) => {
   const { act } = useRunner()
   const count = useMany('sticker')
+  const back = useGame(({ state }) => state.stage === 'ending')
   const has = useGame((game) =>
     ['coloured', 'sizes', 'shiny', 'movable', 'detailed', 'googly']
       .filter((id) => game.shows(id))
@@ -281,16 +314,18 @@ export const Stickers = () => {
         const latest = count - 1 - ((count - 1 - slot) % PLACES)
         const left = slot % 2 > 0
         const put = movable ? stuck[slot] : undefined
+        const down = ((0.05 + slot * 0.618) % 1) * 100
+        if ((put ? put[1] : down) > to) return null
         return (
           <button
-            key={`${slot}/${latest}`}
+            key={back ? slot : `${slot}/${latest}`}
             aria-label="A sticker"
             data-left={left || undefined}
             data-picked={picked === slot || undefined}
             data-moved={put ? '' : undefined}
             style={
               {
-                '--down': ((0.05 + slot * 0.618) % 1) * 100,
+                '--down': down,
                 '--in': roughly(slot * 3) * 2 - 1,
                 '--lean': `${(roughly(slot) - 0.5) * 50}deg`,
                 '--big': has.includes('sizes') ? 0.75 + roughly(slot * 7) ** 2 * 1.15 : 0.62,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { SIGN, WORN, WORN_WORD } from '../game/story'
 import { full, long, short } from '../game/numbers'
 import { film } from '../game/captions'
@@ -319,14 +319,15 @@ const SHOWN = [14, 10, 10, 5, 9, 9]
 const Photos = () => {
   const count = useGame((game) => game.many('photo'))
   const care = useGame((game) => game.care().photos)
+  const back = useGame(({ state }) => state.stage === 'ending')
   if (!count) return null
   const big = Math.min(count, SHOWN[care])
   return (
     <Part id="photos" care={care}>
       {care > 0 && <h2>{care > 3 ? 'The Collection' : 'My photos'}</h2>}
       <div className="wall">
-        {Array.from({ length: big }, (_, at) => count - 1 - at).map((index) => (
-          <figure key={index} style={care < 2 ? messy(index) : undefined} data-bit>
+        {Array.from({ length: big }, (_, at) => count - 1 - at).map((index, at) => (
+          <figure key={back ? at : index} style={care < 2 ? messy(index) : undefined} data-bit>
             <span className="frame">
               <Shot index={index} />
             </span>
@@ -689,7 +690,53 @@ const Foot = () => {
   )
 }
 
+/** How much of the page is ever on the screen on the way back, out of a hundred, on a tall one. */
+const SEEN = 24
+/** Everything under the top of the page, in order. */
+const UNDER = [
+  Photos,
+  Films,
+  Blog,
+  Shop,
+  Pond,
+  Arcade,
+  Records,
+  Answers,
+  Globe,
+  Cameras,
+  Family,
+  Sponsors,
+  Foot,
+]
+
+/**
+ * The website. On the way back nobody's going to scroll down it, so there's only as much of it as
+ * fits on the screen, and nothing gets undone where it can't be seen.
+ */
 export const Site = () => {
+  const back = useGame(({ state }) => state.stage === 'ending')
+  const [fits, setFits] = useState(0)
+  const parts = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const { current: site } = root
+    const { current: stack } = parts
+    if (!back || !site || !stack) return
+    site.scrollTop = 0
+    // One more at a time until it's full, and one fewer whenever the last one's been pushed off.
+    const fit = () => {
+      const last = stack.lastElementChild as HTMLElement
+      const above = last.previousElementSibling as HTMLElement | null
+      const ends = (one: HTMLElement) => one.offsetTop + one.offsetHeight
+      if (ends(last) < site.clientHeight) setFits((now) => Math.min(UNDER.length, now + 1))
+      else if (above?.matches('.part') && ends(above) >= site.clientHeight)
+        setFits((now) => Math.max(0, now - 1))
+    }
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(stack)
+    watch.observe(site)
+    return () => watch.disconnect()
+  }, [back, fits])
   const menu = useGame((game) => game.care().hero > 1)
   const root = useRef<HTMLDivElement>(null)
   // Things that arrive slowly only do it once, when they're first looked at.
@@ -703,7 +750,7 @@ export const Site = () => {
       },
       { root: root.current, threshold: 0.02 }
     )
-    const page = root.current.firstElementChild!
+    const page = parts.current!
     // Anything that's on the page has to be looked at, however late it turned up.
     const look = () => {
       for (const part of page.querySelectorAll('.part:not([data-here])')) seen.observe(part)
@@ -719,22 +766,14 @@ export const Site = () => {
   return (
     <div className="site" ref={root}>
       <div className="page">
-        {menu && <Nav />}
-        <Hero />
-        <Photos />
-        <Films />
-        <Blog />
-        <Shop />
-        <Pond />
-        <Arcade />
-        <Records />
-        <Answers />
-        <Globe />
-        <Cameras />
-        <Family />
-        <Sponsors />
-        <Foot />
-        <Stickers />
+        <div ref={parts}>
+          {menu && <Nav />}
+          <Hero />
+          {UNDER.slice(0, back ? fits : UNDER.length).map((Under, at) => (
+            <Under key={at} />
+          ))}
+        </div>
+        <Stickers to={back ? SEEN : undefined} />
         <Lenses />
       </div>
     </div>

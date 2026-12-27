@@ -59,6 +59,9 @@ const useRedone = (
   return ready ?? shown
 }
 
+/** What's there until there's been time to draw it. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+
 export const Photo = ({
   name,
   sharp = FULL,
@@ -72,10 +75,12 @@ export const Photo = ({
   const rough = useGame((game) => game.care().me < 2)
   const size = rough ? Math.min(48, sharp) : Math.min(FULL, sharp)
   const how = { level, sly }
+  // On the way back they go by too fast to stop for.
+  const hurried = useGame(({ state }) => state.stage === 'ending')
   const link = useRedone(
     `${name}/${size}/${level}/${sly}`,
     () => photoKept(name, size, how),
-    () => photo(name, size, how),
+    () => (hurried ? BLANK : photo(name, size, how)),
     (done) => photoSoon(name, size, how, done)
   )
   return (

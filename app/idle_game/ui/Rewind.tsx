@@ -13,8 +13,6 @@ const TAKES = 32
 const LOOK_EVERY = 0.1
 /** How long before it gets there the counter leaves the page, so it's in the middle well before ten. */
 const LEAVES = 4.6
-/** And how long before that the page is back at the top. */
-const TOP_BY = 1.5
 /** He's off a moment before it goes, because on a phone he's standing in front of it. */
 const HUSH = 0.8
 /** Seconds the counter takes to get to the middle. */
@@ -35,7 +33,7 @@ export const Rewind = () => {
   const [hushed, setHushed] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const dial = useRef<HTMLSpanElement>(null)
-  const time = useRef({ at: 0, look: 0, line: 0, from: -1, far: 0, over: false })
+  const time = useRef({ at: 0, look: 0, line: 0, over: false })
   // Every moment something changed, last first. They all get the same go, however far apart they were.
   const [moments] = useState(() => {
     const { done, first, finishedIn } = game.state
@@ -70,16 +68,6 @@ export const Rewind = () => {
       draw()
     }
 
-    // Once the page is all there is to see, it goes for one last look down it and comes back up.
-    const site = document.querySelector('.pc .site')
-    if (site && !game.zoom()) {
-      if (t.from < 0) t.from = t.at
-      const part = Math.min(1, (t.at - t.from) / (TAKES - LEAVES - TOP_BY - t.from))
-      const far = Math.min(1700, (site.scrollHeight - site.clientHeight) * 0.6)
-      // The page gets shorter as it goes, and that shouldn't be felt.
-      t.far += (far - t.far) * Math.min(1, dt * 2)
-      site.scrollTop = t.far * Math.sin(Math.PI * part) ** 2
-    }
     if (t.at > TAKES - LEAVES - HUSH && !hushed) setHushed(true)
     if (t.at > TAKES - LEAVES && !leaving) setLeaving(true)
     if (gone < 1) return
