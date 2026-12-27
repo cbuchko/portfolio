@@ -2,6 +2,7 @@ import { freshState, SAVE_VERSION } from './engine'
 import { CAUSES } from './story'
 import type { GameState } from './types'
 
+/** What the game used to be called. Changing it would lose everybody's save. */
 const KEY = 'portfolio-clicker'
 
 /** What the old repeat items are now. */

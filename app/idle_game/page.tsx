@@ -7,8 +7,8 @@ import './styles/desk.css'
 import './styles/site.css'
 import './styles/pages.css'
 import './styles/cinema.css'
-import { PortfolioClicker } from './ui/PortfolioClicker'
+import { ThisPageIsBlank } from './ui/ThisPageIsBlank'
 
 export default function Page() {
-  return <PortfolioClicker />
+  return <ThisPageIsBlank />
 }

@@ -150,7 +150,7 @@ const Game = () => {
   )
 }
 
-export const PortfolioClicker = () => {
+export const ThisPageIsBlank = () => {
   // The save is in the browser, so there is nothing to draw until there is a browser.
   const here = useSyncExternalStore(
     nothing,
