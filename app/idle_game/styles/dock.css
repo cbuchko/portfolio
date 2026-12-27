@@ -459,16 +459,6 @@
 .popup-pink .popup-body {
   background: #ff9ed0;
 }
-.orbit-ad b {
-  display: block;
-  margin: 0 -6px 4px;
-  padding: 2px 4px;
-  overflow: hidden;
-  background: #15171c;
-  color: #fff;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .logo {
   position: relative;
   display: inline-grid;

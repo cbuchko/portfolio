@@ -336,50 +336,56 @@
 }
 
 /* The last thing on the list, and there's nothing else on it. */
-.leave {
-  padding: 8px 2px;
-  animation: leave 2.4s both;
+/* The first button there ever was, as big as it goes. */
+.everything {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  z-index: 30;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  color: #fff;
+  font-size: 17px;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.8);
+  pointer-events: auto;
+  transform: translateX(-50%);
+  animation: everything 2.2s both cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@keyframes leave {
+@keyframes everything {
   from {
     opacity: 0;
+    transform: translate(-50%, -60px);
   }
 }
-.leave h2 {
-  font:
-    italic 32px/1.2 'Times New Roman',
-    Times,
-    serif;
-}
-.leave p {
-  margin: 10px 0 20px;
-  font-size: 16px;
-  line-height: 1.5;
-}
-.pc .leave button {
+.pc .everything button {
   position: relative;
-  display: block;
-  width: 100%;
-  height: 74px;
+  padding: 16px 38px 17px;
   overflow: hidden;
-  border: 2px solid var(--bar-ink);
-  border-radius: 10px;
-  font-size: 19px;
-  font-weight: 700;
+  border: 6px outset #e6e6e6;
+  background: #efefef;
+  box-shadow: 0 12px 50px rgb(0 0 0 / 0.55);
+  color: #000;
+  font:
+    clamp(26px, 3.1vw, 46px) / 1.15 Arial,
+    sans-serif;
+  white-space: nowrap;
   touch-action: none;
   user-select: none;
+  transform: scale(calc(1 + var(--part, 0) * 0.07));
 }
-.leave button i {
+.pc .everything button[data-holding] {
+  border-style: inset;
+}
+.everything i {
   position: absolute;
   inset: 0;
-  background: #fff;
+  background: #b9cdf6;
   transform: scaleX(var(--part, 0));
   transform-origin: 0 0;
 }
-.leave button span {
+.everything span {
   position: relative;
-  color: #fff;
-  mix-blend-mode: difference;
 }
 
 @media (max-width: 860px) {
@@ -414,10 +420,35 @@
   .boss-hud p {
     font-size: 13px;
   }
+  /* All of them have to be on the screen at once, so they're two to a row and only say what they do
+     the first time. */
+  .boss-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    align-content: start;
+  }
   .pc .control {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 10px;
     min-height: 54px;
-    margin-bottom: 7px;
-    padding: 7px 11px;
+    margin: 0;
+    padding: 6px 11px;
+  }
+  .control svg {
+    width: 24px;
+  }
+  .pc .control:is([data-fresh], [data-control='settings'], [data-control='undo']) {
+    grid-column: 1 / -1;
+  }
+  .pc .control[data-fresh] {
+    order: -1;
+  }
+  .pc .control:not([data-fresh], [data-open]) .control-in > span:not(.boss-slider) {
+    display: none;
+  }
+  .control .boss-slider {
+    margin-top: 0;
   }
   .control kbd {
     display: none;
@@ -425,12 +456,14 @@
   .control-in b {
     font-size: 16px;
   }
-  .leave p {
-    margin: 6px 0 12px;
-    font-size: 14px;
+  .everything {
+    top: 14px;
+    gap: 6px;
+    font-size: 15px;
   }
-  .pc .leave button {
-    height: 58px;
+  .pc .everything button {
+    padding: 11px 22px 12px;
+    border-width: 4px;
   }
 }
 
@@ -480,4 +513,90 @@
   color: var(--bar-soft);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+/* The last few visitors, and then the word that was missing. There's nothing else in the room. */
+.finale {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  color: #000;
+}
+.finale::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  animation: finale 1.6s both;
+}
+.finale[data-step='settle']::before {
+  opacity: 0;
+  animation: none;
+  transition: opacity 1s 1s;
+}
+@keyframes finale {
+  from {
+    opacity: 0;
+  }
+}
+.pc .finale p {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  font:
+    clamp(23px, 5.4vw, 84px) / 1.4 'Times New Roman',
+    Times,
+    serif;
+  white-space: nowrap;
+  transform-origin: 0 0;
+  translate: -50% -50%;
+}
+.finale b {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.finale-count[data-gone] {
+  opacity: 0;
+  transition: opacity 1.3s;
+}
+.finale-sign {
+  animation: finale 2s both;
+}
+.finale .worn {
+  transition:
+    filter 4.2s cubic-bezier(0.5, 0, 0.2, 1),
+    opacity 4.2s cubic-bezier(0.4, 0, 0.3, 1),
+    transform 4.2s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.finale:is([data-step='clear'], [data-step='again']) .worn {
+  filter: blur(0) contrast(1);
+  opacity: 1;
+  transform: none;
+}
+.finale[data-step='settle'] .worn {
+  transition-duration: 1.4s;
+}
+.pc .finale button {
+  position: absolute;
+  top: calc(46% + clamp(50px, 8vw, 120px));
+  left: 50%;
+  padding: 7px 20px;
+  border: 2px outset #ddd;
+  background: #efefef;
+  color: #000;
+  font:
+    18px/1.3 Arial,
+    sans-serif;
+  translate: -50% 0;
+  animation: finale 1.6s both;
+}
+.pc .finale button:active {
+  border-style: inset;
+}
+.finale[data-step='settle'] button {
+  visibility: hidden;
+}
+.pc:has(.finale) .site .sign,
+.pc:has(.finale:not([data-step='settle'])) .site .count {
+  visibility: hidden;
 }

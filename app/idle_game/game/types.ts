@@ -137,7 +137,7 @@ export type Fight = {
   met: Sort[]
   /** How many have got through in a row, and whether he's had anything back. */
   slips: number
-  lost: boolean
+  lost: number
   frozen: number
   tries: number
 }

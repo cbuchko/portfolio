@@ -169,14 +169,15 @@ export const UNDOS: { id: string; title: string; what: string; says: string }[] 
 ]
 export const UNDOING = UNDOS.map(({ id }) => id)
 
-/** Once it's all undone, and there's one thing left on the list. */
+/** Once it's all undone, and there's one button left. */
 export const LAST_WORDS: [at: number, text: string][] = [
   [
-    3.2,
+    2.4,
     'It’s very quiet, isn’t it? I can see the bakery from here. It’s much smaller than I remember.',
   ],
+  [8.2, 'We could do it properly this time. I’d be so much better, partner, I know I would.'],
   [
-    10,
-    'We could do it properly this time. I’d be so much better, partner, I know I would. Please don’t leave it blank.',
+    14.6,
+    'That isn’t our button. Ours only ever does one person at a time. Can we go back to using ours?',
   ],
 ]

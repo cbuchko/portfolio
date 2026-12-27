@@ -14,7 +14,7 @@ import { Arcade, Asked, Cameras, Globe, Lenses, Pond, Records, Search, Stickers 
 import { useFrame, useGame, useRunner } from './runner'
 
 /** The line that was here before anybody was. One word of it's gone, until it isn't. */
-const Sign = () => {
+export const Sign = () => {
   const [before, after] = SIGN.split(WORN)
   return (
     <p className="sign">
@@ -119,13 +119,20 @@ export const Pinned = ({ small }: { small: boolean }) => {
   )
 }
 
+/** How many are left to count down once everything else has gone. */
+export const LAST_FEW = 10
+
 /** Everybody who's ever been, and never fewer. */
 const Counter = () => {
   const { game } = useRunner()
   const number = useRef<HTMLElement>(null)
   useFrame(() => {
     if (!number.current) return
-    const count = Math.floor(game.then(game.state.lifetime))
+    // On the way back the last few are saved for the very end.
+    const count = Math.max(
+      game.visiting > 0 ? LAST_FEW : 0,
+      Math.floor(game.then(game.state.lifetime))
+    )
     const text = count < 1e15 ? full(count) : long(count)
     if (number.current.textContent !== text) number.current.textContent = text
   })

@@ -1,5 +1,18 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { drawPortrait, friendSprite, goods, photo, thumb, type Art } from '../fx/photos'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import {
+  drawPortrait,
+  friendKept,
+  friendSoon,
+  friendSprite,
+  goods,
+  goodsKept,
+  goodsSoon,
+  photo,
+  photoKept,
+  photoSoon,
+  thumb,
+  type Art,
+} from '../fx/photos'
 import { BRANDS } from '../game/brands'
 import { shot } from '../game/shots'
 import type { Mood, Who } from '../game/types'
@@ -17,6 +30,26 @@ export const useArt = (steps = 4): Art => {
   return { level, sly }
 }
 
+/**
+ * A picture that gets done again whenever he looks different. There can be dozens of them, so they
+ * take turns, and until its turn comes round each one stays as it was.
+ */
+const useRedone = (
+  key: string,
+  kept: () => string | undefined,
+  now: () => string,
+  soon: (done: (link: string) => void) => () => void
+) => {
+  const [shown, setShown] = useState(now)
+  const ready = kept()
+  const waiting = !ready
+  const start = useEffectEvent(() => soon(setShown))
+  useEffect(() => {
+    if (waiting) return start()
+  }, [key, waiting])
+  return ready ?? shown
+}
+
 export const Photo = ({
   name,
   sharp = FULL,
@@ -29,11 +62,18 @@ export const Photo = ({
   const { level, sly } = useArt(sharp < 100 ? 2 : 4)
   const rough = useGame((game) => game.care().me < 2)
   const size = rough ? Math.min(48, sharp) : Math.min(FULL, sharp)
+  const how = { level, sly }
+  const link = useRedone(
+    `${name}/${size}/${level}/${sly}`,
+    () => photoKept(name, size, how),
+    () => photo(name, size, how),
+    (done) => photoSoon(name, size, how, done)
+  )
   return (
     // eslint-disable-next-line @next/next/no-img-element -- it's drawn in the browser, there's nothing to optimize
     <img
       className="photo"
-      src={photo(name, size, { level, sly })}
+      src={link}
       data-rough={size < 100 || undefined}
       width={100}
       height={125}
@@ -145,8 +185,13 @@ export const Friendly = ({ who, sharp = 96 }: { who: Who; sharp?: number }) => {
   useEffect(() => {
     const pen = canvas.current?.getContext('2d')
     if (!pen) return
-    pen.clearRect(0, 0, pen.canvas.width, pen.canvas.height)
-    pen.drawImage(friendSprite(who, dots, { level, sly }), 0, 0)
+    const put = (sprite: HTMLCanvasElement) => {
+      pen.clearRect(0, 0, pen.canvas.width, pen.canvas.height)
+      pen.drawImage(sprite, 0, 0)
+    }
+    const how = { level, sly }
+    if (friendKept(who, dots, how)) put(friendSprite(who, dots, how))
+    else return friendSoon(who, dots, how, put)
   }, [who, dots, level, sly])
   return (
     <canvas
@@ -159,17 +204,19 @@ export const Friendly = ({ who, sharp = 96 }: { who: Who; sharp?: number }) => {
   )
 }
 
-export const Goods = ({ index, name }: { index: number; name: string }) => (
-  // eslint-disable-next-line @next/next/no-img-element -- drawn in the browser too
-  <img
-    className="goods"
-    src={goods(index, useArt())}
-    width={100}
-    height={100}
-    alt={name}
-    draggable={false}
-  />
-)
+export const Goods = ({ index, name }: { index: number; name: string }) => {
+  const how = useArt()
+  const link = useRedone(
+    `${index}/${how.level}/${how.sly}`,
+    () => goodsKept(index, how),
+    () => goods(index, how),
+    (done) => goodsSoon(index, how, done)
+  )
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- drawn in the browser too
+    <img className="goods" src={link} width={100} height={100} alt={name} draggable={false} />
+  )
+}
 
 /**
  * Every last one of them, however many there are. They're all drawn on one canvas, a few at a time,

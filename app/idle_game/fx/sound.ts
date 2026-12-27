@@ -473,6 +473,39 @@ class Sound {
     if (this.ready()) this.run([0, 4, 7], 0.16, 1.6, 'sine', 0.3)
   }
 
+  /** Winding it up. It gets higher the longer it's held. */
+  wind(step: number) {
+    if (this.ready()) this.note(semitones(C4, step * 2 - 17), 0.4, 'triangle', 0.3 + step * 0.03)
+  }
+
+  /** Counting down the last few. They get lower, and there's more round each of them. */
+  tick(left: number) {
+    if (!this.ready()) return
+    const near = 1 - left / 10
+    this.noise(0.03, 2600 - near * 1500, 0.5)
+    this.note(semitones(C4, left * 1.5 - 14), 0.35 + near * 1.3, 'sine', 0.3 + near * 0.25)
+  }
+
+  nobody() {
+    if (!this.ready()) return
+    this.note(66, 4.5, 'sine', 0.9, { slide: 33 })
+    this.note(semitones(C4, -24), 4, 'triangle', 0.22, { soft: 0.02 })
+    this.noise(1.6, 240, 0.6, { slide: 60 })
+  }
+
+  /** The word comes back, over `long` seconds, a note at a time, and then all of it at once. */
+  theEnd(long: number) {
+    if (!this.ready()) return
+    const now = this.audio!.currentTime
+    for (const [index, step] of [-24, -12, -5, 0, 4, 7, 11].entries())
+      this.note(semitones(C4, step), long * 1.5 - index * 0.3, 'sine', 0.17, {
+        at: now + (index / 7) * long,
+        soft: 1.1,
+      })
+    for (const step of [-24, -12, 0, 4, 7, 12, 16])
+      this.note(semitones(C4, step), 6, 'sine', 0.16, { at: now + long, soft: 0.05 })
+  }
+
   /** Time stops, and then it goes the other way. */
   rewind() {
     if (!this.ready()) return

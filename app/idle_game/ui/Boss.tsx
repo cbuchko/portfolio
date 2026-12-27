@@ -151,6 +151,7 @@ const Handle = () => {
 
 /** What goes over the top of the planet. */
 export const BossView = () => {
+  const ready = useGame((game) => game.ready())
   const frozen = useGame(({ state }) => state.planet.frozen > 0)
   const hushed = useGame(
     ({ state: { planet } }) => planet.attack?.sort === 'rant' && planet.attack.quiet > 0
@@ -160,6 +161,7 @@ export const BossView = () => {
       <Handle />
       <Windows />
       <Bar />
+      {ready && <Everything />}
       {frozen && (
         <span className="boss-big" aria-hidden>
           <i />
@@ -328,39 +330,42 @@ const Fake = ({ name, control }: { name: string; control: Control }) => {
 }
 
 /** Seconds of holding on to it, because nobody should do this by accident. */
-const HOLD = 2.6
+const HOLD = 2.4
+const STEPS = 8
 
-const LeaveIt = () => {
+/** The same button they've been pressing since the start, only this one does all of it. */
+const Everything = () => {
   const { act } = useRunner()
   const held = useRef(-1)
-  const fill = useRef<HTMLElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const [holding, setHolding] = useState(false)
   useFrame((dt) => {
     if (held.current < 0) return
+    const before = Math.floor((held.current / HOLD) * STEPS)
     held.current += dt
-    fill.current?.style.setProperty('--part', String(Math.min(1, held.current / HOLD)))
+    const step = Math.floor((held.current / HOLD) * STEPS)
+    if (step !== before) sound.wind(step)
+    button.current?.style.setProperty('--part', String(Math.min(1, held.current / HOLD)))
     if (held.current < HOLD) return
     held.current = -1
-    act((game) => game.leaveBlank())
+    act((game) => game.refreshAll())
   })
   const start = () => {
     if (held.current >= 0) return
     held.current = 0
+    sound.wind(0)
     setHolding(true)
   }
   const stop = () => {
     held.current = -1
     setHolding(false)
-    fill.current?.style.setProperty('--part', '0')
+    button.current?.style.setProperty('--part', '0')
   }
   return (
-    <section className="leave">
-      <h2>Leave it blank</h2>
-      <p>
-        Whoever was here before you put this on the list. It takes everything back to the start:
-        every visit, every photo, and him. The page will be empty, and he won’t remember you.
-      </p>
+    <div className="everything">
       <button
+        ref={button}
+        data-holding={holding || undefined}
         onPointerDown={start}
         onPointerUp={stop}
         onPointerLeave={stop}
@@ -370,10 +375,11 @@ const LeaveIt = () => {
         onBlur={stop}
         onContextMenu={(event) => event.preventDefault()}
       >
-        <i ref={fill} />
-        <span>{holding ? 'Keep holding' : 'Hold to leave it blank'}</span>
+        <i />
+        <span>Refresh Everything</span>
       </button>
-    </section>
+      <p>{holding ? 'Keep holding' : 'Hold it down'}</p>
+    </div>
   )
 }
 
@@ -399,16 +405,20 @@ export const BossPanel = () => {
   return (
     <>
       <header className="hud boss-hud">
-        <h2>{phase === 'beaten' ? 'That’s all of it' : 'Your controls'}</h2>
+        <h2>
+          {ready ? 'One button left' : phase === 'beaten' ? 'That’s all of it' : 'Your controls'}
+        </h2>
         <p>
-          {phase === 'beaten'
-            ? 'Everything he did has been undone. There’s only him left now.'
-            : phase === 'rising'
-              ? 'He can reach anything on this page. You’re not on this page, you’re in front of it.'
-              : 'He can’t touch these. They’re yours, not his.'}
+          {ready
+            ? 'This one isn’t for a visit. It takes the whole game back to the start: every visit, every photo, and him.'
+            : phase === 'beaten'
+              ? 'Everything he did has been undone. There’s only him left now.'
+              : phase === 'rising'
+                ? 'He can reach anything on this page. You’re not on this page, you’re in front of it.'
+                : 'He can’t touch these. They’re yours, not his.'}
         </p>
       </header>
-      <div className="list">{phase === 'beaten' ? ready && <LeaveIt /> : rows}</div>
+      <div className="list boss-list">{phase !== 'beaten' && rows}</div>
     </>
   )
 }

@@ -1000,17 +1000,6 @@
   font-size: 13px;
 }
 
-/* Not in our handwriting. Easy to miss, and meant to be. */
-.pc .note {
-  display: block;
-  margin: 26px 12px 6px;
-  color: var(--bar-soft);
-  font:
-    italic 14px/1.3 'Times New Roman',
-    Times,
-    serif;
-  opacity: 0.62;
-}
 .panel-foot {
   display: flex;
   flex: none;

@@ -1,4 +1,4 @@
-import { CAUSES, FRIEND_LINES, HINTS, MUSINGS, PRESSED_NOTE, SIGN, WAKING } from './story'
+import { CAUSES, FRIEND_LINES, HINTS, MUSINGS, SIGN, WAKING } from './story'
 import type { Aside, Care, GameEvent, GameState, Job, Mood, Stage, Tab, Who, Purse } from './types'
 import { baseCost, MORE, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
 import * as ads from './jobs/ads'
@@ -661,17 +661,8 @@ export class Game {
     )
   }
 
-  pressNote() {
-    const s = this.state
-    if (s.stage !== 'site' && s.stage !== 'world') return
-    const lines = PRESSED_NOTE[s.stage]
-    const text = lines.find((one) => !s.said[one]) ?? lines[lines.length - 1]
-    s.said[text] = true
-    this.say(text, undefined, true)
-  }
-
   /** The very last thing anybody does. */
-  leaveBlank() {
+  refreshAll() {
     const s = this.state
     if (!this.ready()) return
     s.asides = []

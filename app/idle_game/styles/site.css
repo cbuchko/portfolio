@@ -186,7 +186,7 @@
 .worn {
   position: relative;
   display: inline-block;
-  filter: blur(3.4px) contrast(0.8);
+  filter: blur(0.2125em) contrast(0.8);
   opacity: 0.32;
   transform: skewX(-9deg);
 }

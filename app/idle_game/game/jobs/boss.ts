@@ -31,8 +31,10 @@ export const TRICKS: Record<Sort, { control: Control; from: number; lasts: numbe
 export const SORTS = Object.keys(TRICKS) as Sort[]
 /** How many of his tricks have to go wrong before he lets go, each time round. */
 const GUARD = [1, 1, 1, 2, 2, 2, 3, 3]
+/** How many times in the whole fight he can put something back. */
+const TAKES_BACK = 2
 /** How long after it's all over before there's anything left to press. */
-export const LEAVES = 12
+export const LEAVES = 14
 /** By now he's been watching, and he's made some controls of his own. */
 export const COPIES_FROM = 5
 /** When a swipe can be stopped: between these, on its way from 0 to 1. */
@@ -46,7 +48,7 @@ export const fresh = (): Fight => ({
   last: null,
   met: [],
   slips: 0,
-  lost: false,
+  lost: 0,
   frozen: 0,
   tries: 0,
 })
@@ -55,10 +57,10 @@ const full = (game: Game) => GUARD[Math.min(game.undone(), GUARD.length - 1)]
 export const guardOf = full
 /** He gets quicker as he gets more frightened, and gives them longer if they're finding it hard. */
 const pace = (game: Game) => {
-  const { slips, met, attack, last } = game.state.planet
+  const { tries, met, attack, last } = game.state.planet
   const quick = 1 - game.undone() * 0.045
   const first = met.length && attack?.sort === met.at(-1) && last !== attack?.sort
-  return (first ? 1.5 : 1) * quick * (1 + Math.min(slips, 4) * 0.22)
+  return (first ? 1.5 : 1) * quick * (1 + Math.min(tries, 6) * 0.2)
 }
 
 const go = (game: Game, phase: Fight['phase']) => {
@@ -87,7 +89,10 @@ const attack = (game: Game) => {
     line: lines[deal(`fight-${sort}`, lines.length)],
     left: 1,
     lasts: 1,
-    needs: sort === 'rant' ? 1 + Math.min(3, Math.floor((round + 1) / 2)) : 1,
+    needs:
+      sort === 'rant'
+        ? 1 + Math.max(0, Math.min(3, Math.floor((round + 1) / 2)) - planet.tries)
+        : 1,
     quiet: 0,
     at: sort === 'size' ? 0.55 : 0,
     to: -1,
@@ -104,7 +109,7 @@ const attack = (game: Game) => {
     made.y = pick([-1, 1]) * between(0.16, 0.34)
     made.turn = Math.sign(made.x) * between(5, 11)
   }
-  if (round >= COPIES_FROM && (sort === 'rant' || sort === 'swipe'))
+  if (round >= COPIES_FROM && planet.tries < 3 && (sort === 'rant' || sort === 'swipe'))
     made.fakes = shuffle(FAKES[TRICKS[sort].control as 'mute']).slice(0, 2)
   planet.attack = made
   made.lasts = TRICKS[sort].lasts * pace(game)
@@ -121,7 +126,6 @@ const counter = (game: Game) => {
   const { attack: beaten } = planet
   if (!beaten) return
   planet.slips = 0
-  planet.lost = false
   planet.guard -= 1
   planet.attack = null
   game.emit({ type: 'boss', what: 'countered', sort: beaten.sort })
@@ -135,14 +139,16 @@ const slip = (game: Game) => {
   if (!landed) return
   planet.attack = null
   planet.slips += 1
-  planet.guard = Math.min(full(game), planet.guard + 1)
+  planet.tries += 1
+  // One mistake costs them something. After that he only ever gets easier, until they've got past him.
+  if (planet.tries < 2) planet.guard = Math.min(full(game), planet.guard + 1)
   // He puts something back, but never twice running, and never while they're still finding their feet.
   const round = game.undone()
-  const back = planet.slips === 2 && round > 2 && !planet.lost ? UNDOS[round - 1] : null
+  const back = planet.slips === 2 && round > 2 && planet.lost < TAKES_BACK ? UNDOS[round - 1] : null
   if (back) {
     const { done } = game.state
     game.state.done = Object.fromEntries(Object.entries(done).filter(([id]) => id !== back.id))
-    planet.lost = true
+    planet.lost += 1
     planet.guard = 1
     game.cryOut(PUTS_BACK.replace('%', back.what))
   } else game.cryOut(MISSED[deal('missed', MISSED.length)])
@@ -238,7 +244,8 @@ export const undo = (game: Game) => {
   const one = next(game)
   if (state.planet.phase !== 'stunned' || !one) return false
   state.done = { ...state.done, [one.id]: state.playedFor }
-  state.planet.tries = 0
+  // Whoever's finding it hard keeps most of what they've been let off.
+  state.planet.tries = Math.max(0, state.planet.tries - 1)
   go(game, 'undoing')
   game.cryOut(one.says, 'rest')
   game.emit({ type: 'boss', what: 'undone' })

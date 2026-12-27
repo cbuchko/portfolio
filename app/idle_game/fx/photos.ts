@@ -962,26 +962,70 @@ const paper = (width: number, height: number) => {
   return [canvas, pen] as const
 }
 
-/** The photo, `sharp` dots across. The fewer there are, the more it looks like it was downloaded. */
-export const photo = (name: string, sharp = FULL, how: Art = FLAT) => {
-  const key = `${name}@${sharp}/${how.level}/${how.sly}`
-  const before = kept.get(key)
-  if (before) return before
-  // Twice as big as it needs to be, so that the edges come out right.
+const photoKey = (name: string, sharp: number, how: Art) =>
+  `${name}@${sharp}/${how.level}/${how.sly}`
+
+/** Draws it twice as big as it needs to be, so that the edges come out right. */
+const develop = (name: string, sharp: number, how: Art) => {
   const size = Math.min(FULL, sharp * 2)
   const [big, pen] = paper(size, size * TALL)
   pen.scale(size / 100, size / 100)
   drawPhoto(pen, name, how)
-  let link: string
-  if (sharp >= FULL) link = big.toDataURL('image/webp', 0.92)
-  else {
-    const [small, dots] = paper(sharp, Math.round(sharp * TALL))
-    dots.drawImage(big, 0, 0, small.width, small.height)
-    link = small.toDataURL()
-  }
+  if (sharp >= FULL) return big
+  const [small, dots] = paper(sharp, Math.round(sharp * TALL))
+  dots.drawImage(big, 0, 0, small.width, small.height)
+  return small
+}
+
+/** The photo, `sharp` dots across. The fewer there are, the more it looks like it was downloaded. */
+export const photo = (name: string, sharp = FULL, how: Art = FLAT) => {
+  const key = photoKey(name, sharp, how)
+  const before = kept.get(key)
+  if (before) return before
+  const canvas = develop(name, sharp, how)
+  const link = sharp >= FULL ? canvas.toDataURL('image/webp', 0.92) : canvas.toDataURL()
   kept.set(key, link)
   return link
 }
+
+const jobs = new Map<object, () => void>()
+let pumping = 0
+/** A bit of each frame, and never more than one more than there's time for. */
+const pump = () => {
+  const until = performance.now() + 3
+  for (const [who, job] of jobs) {
+    jobs.delete(who)
+    job()
+    if (performance.now() > until) break
+  }
+  pumping = jobs.size ? requestAnimationFrame(pump) : 0
+}
+const queue = (job: () => void) => {
+  const who = {}
+  jobs.set(who, job)
+  pumping ||= requestAnimationFrame(pump)
+  return () => void jobs.delete(who)
+}
+
+/** The same photo, whenever there's time for it. Gives back a way to call it off. */
+export const photoSoon = (name: string, sharp: number, how: Art, done: (link: string) => void) =>
+  queue(() => {
+    const key = photoKey(name, sharp, how)
+    const before = kept.get(key)
+    if (before) return done(before)
+    develop(name, sharp, how).toBlob(
+      (blob) => {
+        if (!blob) return
+        const link = kept.get(key) ?? URL.createObjectURL(blob)
+        kept.set(key, link)
+        done(link)
+      },
+      sharp >= FULL ? 'image/webp' : 'image/png',
+      0.92
+    )
+  })
+export const photoKept = (name: string, sharp: number, how: Art) =>
+  kept.get(photoKey(name, sharp, how))
 
 // ————————————————————————————————————————————————— the shop
 
@@ -1056,8 +1100,12 @@ const GOODS: {
   { shape: 'M18 8 H82 V92 H18 Z M26 16 V84 H74 V16 Z', colour: '#8a5a2e', face: [50, 50, 66] },
 ]
 
+const goodsKey = (index: number, how: Art) => `goods/${index}/${how.level}/${how.sly}`
+export const goodsKept = (index: number, how: Art) => kept.get(goodsKey(index, how))
+export const goodsSoon = (index: number, how: Art, done: (link: string) => void) =>
+  queue(() => done(goods(index, how)))
 export const goods = (index: number, how: Art = FLAT) => {
-  const key = `goods/${index}/${how.level}/${how.sly}`
+  const key = goodsKey(index, how)
   const before = kept.get(key)
   if (before) return before
   const { shape: outline, colour, extra, face } = GOODS[index % GOODS.length]
@@ -1108,6 +1156,15 @@ export const friendSprite = (who: Who, sharp: number, how: Art = FLAT) => {
   }
   return canvas
 }
+
+export const friendKept = (who: Who, sharp: number, how: Art) =>
+  friends.has(`${who}@${sharp}/${how.level}/${how.sly}`)
+export const friendSoon = (
+  who: Who,
+  sharp: number,
+  how: Art,
+  done: (sprite: HTMLCanvasElement) => void
+) => queue(() => done(friendSprite(who, sharp, how)))
 
 const thumbs = new Map<string, HTMLCanvasElement>()
 /** A very small photo, for when there are hundreds of them. */

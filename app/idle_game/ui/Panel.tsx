@@ -380,20 +380,7 @@ const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
         </button>
       )}
       <More tab="site" />
-      <Note />
     </>
-  )
-}
-
-/** Somebody else's handwriting, at the bottom of the list. */
-const Note = () => {
-  const { act } = useRunner()
-  const shown = useGame((game) => game.has('headlines'))
-  if (!shown) return null
-  return (
-    <button className="note" onClick={() => act((game) => game.pressNote())}>
-      Leave it blank
-    </button>
   )
 }
 

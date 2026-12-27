@@ -16,7 +16,7 @@ import type { Mood, Nerve, Who } from './types'
  * end he's stopped calling you anything. He's funny all the way down. That's what's wrong with him.
  */
 
-/** The word that's gone. It's drawn as a smudge until the very end. */
+/** The word that's gone. It's drawn as a smudge until the very end, when it comes back. */
 export const WORN = '[worn]'
 export const WORN_WORD = 'intentionally'
 export const SIGN = `This page is ${WORN} blank.`
@@ -262,14 +262,6 @@ export const HINTS = {
     'You can’t win it all with speeches. Visits pay for rallies, and those win votes every second. There’s a quicker way with cash, but people don’t love it.',
   speech:
     'There’s a crowd waiting for you to tell me what to say. The bigger the promise, the more votes, and they only find out later.',
-}
-
-export const PRESSED_NOTE = {
-  site: [
-    'That one’s not mine. It turned up on the list by itself, so I’d just work around it.',
-    'I wouldn’t bother with that. Whoever wrote it can’t have liked websites very much.',
-  ],
-  world: ['Don’t touch that.', 'I’ve told you once.'],
 }
 
 // ————————————————————————————————————————————————— the campaign
