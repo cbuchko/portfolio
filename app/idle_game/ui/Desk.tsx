@@ -164,6 +164,7 @@ const Result = () => {
   return (
     <p className="desk-result" data-flop={!last.worked || undefined}>
       <b>
+        {last.his && 'Rummage wrote this one. '}
         {last.worked ? `${short(last.brings)} people read it!` : 'Nobody believed a word of it.'}
       </b>
       {last.worked && <span>All visits +{percent(last.lift)} for good</span>}

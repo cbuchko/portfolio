@@ -38,7 +38,15 @@ export type Aside = { id: number; who: Who; text: string; age: number }
 
 /** 0 is the truth, 1 stretches it, 2 is a lie. */
 export type Nerve = 0 | 1 | 2
-export type Post = { id: number; draft: number; nerve: Nerve; worked: boolean; hot?: boolean }
+export type Post = {
+  id: number
+  draft: number
+  nerve: Nerve
+  worked: boolean
+  hot?: boolean
+  /** Whether nobody else had got round to it, so Rummage wrote it. */
+  his?: boolean
+}
 
 /** Something on the page that has gone wrong. `part` is the section it's in. */
 export type Bug = { id: number; lucky: boolean; left: number; part: string; kind: number }
@@ -202,7 +210,14 @@ export type GameState = {
     pause: number
     choosing: boolean
     /** How the last one went. */
-    last: { worked: boolean; brings: number; hot: boolean; flowing: boolean; lift: number } | null
+    last: {
+      worked: boolean
+      brings: number
+      hot: boolean
+      flowing: boolean
+      lift: number
+      his?: boolean
+    } | null
     rest: number
     posts: Post[]
     trust: number

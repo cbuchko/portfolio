@@ -13,6 +13,12 @@ const BELIEVED = [0.06, -0.04, -0.12] as const
 const FOUND_OUT = [0, -0.1, -0.25] as const
 /** Then everybody needs a while to read it. Nobody's asked to think about the blog until it's up. */
 export const REST = 80
+/**
+ * Seconds one can be left before he stops waiting and writes it himself, and how much one of his is
+ * worth next to one of theirs. Nobody should get stuck for having forgotten about it.
+ */
+const LEFT = 40
+const HIS = 0.8
 /** The first couple come round quicker, while it's all new. */
 const EARLY = 25
 /** How long it says how the last one did. */
@@ -40,8 +46,8 @@ export const adds = (game: Game, nerve: Nerve, hot = false) =>
 export const lift = (game: Game) => {
   const { posts, trust } = game.state.blog
   let sum = 0
-  for (const { nerve, worked, hot } of posts)
-    if (worked) sum += LIFTS[nerve] * (hot ? HOT.lifts : 1)
+  for (const { nerve, worked, hot, his } of posts)
+    if (worked) sum += LIFTS[nerve] * (hot ? HOT.lifts : 1) * (his ? HIS : 1)
   return sum * trust * game.pays('blog')
 }
 
@@ -74,6 +80,7 @@ export const putAway = (game: Game) => {
   const { blog } = game.state
   if (blog.typed > 0 || blog.choosing) return
   blog.out = false
+  blog.pause = 0
   blog.topic = null
 }
 /** Seconds of visits an ordinary one's worth, for anybody deciding whether to bother. */
@@ -108,13 +115,17 @@ export const choose = (game: Game, nerve: Nerve) => {
   publish(game, nerve)
 }
 
-export const publish = (game: Game, nerve: Nerve, quiet = false) => {
+export const publish = (game: Game, nerve: Nerve, quiet = false, his = false) => {
   const { blog } = game.state
   if (blog.topic === null) return
   const hot = isHot(game)
-  const { topic, flowing } = blog
+  const { topic } = blog
+  const flowing = blog.flowing && !his
   const worked = chance(odds(game, nerve))
-  blog.posts = [{ id: newId(), draft: topic, nerve, worked, ...(hot && { hot }) }, ...blog.posts]
+  blog.posts = [
+    { id: newId(), draft: topic, nerve, worked, ...(hot && { hot }), ...(his && { his }) },
+    ...blog.posts,
+  ]
   blog.trust = Math.max(
     0.2,
     Math.min(1, blog.trust + (worked ? BELIEVED[nerve] : FOUND_OUT[nerve]))
@@ -126,16 +137,19 @@ export const publish = (game: Game, nerve: Nerve, quiet = false) => {
     blog.hot = null
   }
   blog.typed = 0
+  blog.pause = 0
   blog.choosing = false
   blog.out = false
   blog.rest = blog.posts.length < 4 ? EARLY : REST
   blog.waits = blog.rest
   game.work()
-  const seconds = BURSTS[nerve] * (hot ? HOT.brings : 1) * (flowing ? FLOWS : 1)
+  const seconds = BURSTS[nerve] * (hot ? HOT.brings : 1) * (flowing ? FLOWS : 1) * (his ? HIS : 1)
   const brings = worked ? game.worth('blog', seconds, 12) : 0
-  blog.last = { worked, brings, hot, flowing, lift: adds(game, nerve, hot) * blog.trust }
+  const lift = adds(game, nerve, hot) * blog.trust * (his ? HIS : 1)
+  blog.last = { worked, brings, hot, flowing, his, lift }
   if (brings) game.earn(quiet ? '' : 'blog', brings)
   if (quiet) return friends.quietly(game, 'pigeon', brings, 'visits')
+  if (his) return game.hint('his', HINTS.his)
   game.emit({ type: 'published', worked, nerve, hot })
 }
 
@@ -145,8 +159,12 @@ export const tick = (game: Game, dt: number) => {
     publish(game, friends.perk(game, 'nose') ? 1 : 0, true)
   blog.rest = Math.max(0, blog.rest - dt)
   blog.trust = Math.min(1, blog.trust + dt * 0.0012)
-  if (blog.out || blog.choosing) blog.pause += dt
+  if (blog.rest <= 0) blog.pause += dt
   if (blog.typed > 0 && !blog.choosing && blog.pause > PAUSE) blog.flowing = false
+  if (open(game) && !game.state.friends.pigeon && blog.rest <= 0 && blog.pause > LEFT) {
+    blog.topic ??= blog.ideas[0]
+    publish(game, 0, false, true)
+  }
   // Nobody hears about any of that until they know how the rest of it goes.
   if (!open(game) || blog.posts.length < 2 || blog.rest > 0 || blog.asked === blog.made) return
   // It's decided once for each time round, as it comes up.

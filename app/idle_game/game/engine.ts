@@ -138,7 +138,7 @@ export const freshState = (): GameState => ({
 const FAR = 0.22
 
 /** Seconds of what's coming in that anything can cost, once it's past the first half hour or so. */
-const ASKS = { once: 150, again: 40 }
+const ASKS = { cash: 150, votes: 95, again: 40 }
 const SETTLES = 45
 
 export type Rates = {
@@ -490,7 +490,10 @@ export class Game {
       const rate = rates[one.purse]
       if (!rate || one.at < SETTLES || one.id in asked || this.owns(one.id) || !this.seen(one))
         continue
-      asked[one.id] = Math.min(baseCost(one), rate * (one.grows ? ASKS.again : ASKS.once))
+      asked[one.id] = Math.min(
+        baseCost(one),
+        rate * (one.grows ? ASKS.again : one.purse === 'votes' ? ASKS.votes : ASKS.cash)
+      )
     }
   }
 

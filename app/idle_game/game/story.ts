@@ -239,6 +239,7 @@ export const HINTS = {
     'When you’ve got ten of something, all of them are worth double! It’s the same at 25, and at 50, and at 100. There’s a little line on the list that fills up. I don’t know who decided on ten, but I’ve sent them a card.',
   hold: 'If you hold the button down it’ll look after itself, you know. Go on, put your arm down.',
   hot: 'One of these is what everybody’s talking about this week! It’s got a red label on it. If we write about that one, we’ll be the most popular website in the bakery.',
+  his: 'You looked busy, so I wrote a post for you! People like yours more than mine, so have a go at the next one.',
   draft:
     'That’s a whole post! Now it needs a headline. The truth’s always safe, and the other two are more like a night out.',
   cash: 'That’s real money! There’s a new tab for it over on the right. Keep some of it back, though, because the really nice things for the website are going to want paying for.',
