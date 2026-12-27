@@ -1,3 +1,4 @@
+import * as friends from '../game/jobs/friends'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
 import type { Who } from '../game/types'
@@ -262,14 +263,15 @@ export const Effects = ({
         break
       }
       case 'bought': {
+        // Whatever gets bought for them gets bought quietly.
         if (event.first || !UPGRADE[event.id]?.grows) sound.buy()
-        else sound.again()
+        else if (handled()) sound.again()
         if (event.id === 'photo' && !event.first && at('.walker[data-who="cat"]') && !handled())
           flash(at('.walker[data-who="cat"]')!)
         break
       }
       case 'milestone': {
-        sound.milestone()
+        if (handled()) sound.milestone()
         const { x, y } = pointer.current
         made.burst(x, y, 26, BITS, { speed: 320, up: 120 })
         made.say(x, y - 30, `${UPGRADE[event.id].title}: all worth ×2!`, '#ffb52e', 26)
@@ -279,10 +281,10 @@ export const Effects = ({
         if (event.stage === 'planet') sound.planet()
         break
       case 'broke':
-        sound.broke()
+        if (!friends.solo(game, 'mole')) sound.broke()
         break
       case 'fixed': {
-        if (event.lucky) sound.feature()
+        if (event.byHand && event.lucky) sound.feature()
         else if (event.byHand) sound.fixed()
         const { x, y } = event.byHand
           ? pointer.current
@@ -319,7 +321,8 @@ export const Effects = ({
         break
       }
       case 'typed':
-        sound.key()
+        // Gus never stops, and nobody could listen to that.
+        if (event.byHand) sound.key()
         break
       case 'ringing':
         sound.ring()
@@ -401,6 +404,8 @@ export const Effects = ({
         break
       }
       case 'soldout':
+        if (!friends.solo(game, 'goose')) sound.asked()
+        break
       case 'asleep':
         sound.asked()
         break
@@ -408,7 +413,7 @@ export const Effects = ({
         sound.good()
         break
       case 'popup':
-        sound.popup()
+        if (!friends.solo(game, 'frog')) sound.popup()
         break
       case 'speech':
         sound.asked()

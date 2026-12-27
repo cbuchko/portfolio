@@ -268,7 +268,7 @@ export type GameEvent =
   | { type: 'broke'; id: number }
   | { type: 'fixed'; id: number; lucky: boolean; byHand: boolean }
   | { type: 'idea' }
-  | { type: 'typed' }
+  | { type: 'typed'; byHand: boolean }
   | { type: 'published'; worked: boolean; nerve: Nerve; hot: boolean }
   | { type: 'popup' }
   | { type: 'missed' }

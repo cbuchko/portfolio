@@ -33,6 +33,8 @@ const CHORDS = [
   [-5, -1, 2],
   [0, 4, 7],
 ]
+/** The same note in a worse mood. */
+const dark = (step: number) => step - ([4, 9, 11].includes(((step % 12) + 12) % 12) ? 1 : 0)
 const CLIMB = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
 
 class Sound {
@@ -165,7 +167,7 @@ class Sound {
       5: 0.24,
       6: 0.21,
       7: 0.42,
-      8: 0.6,
+      8: 0.25,
     }
     while (this.next < currentTime + 0.3) {
       this.arrange(this.step, this.next)
@@ -224,8 +226,17 @@ class Sound {
         if (note !== null) play(note + 12, 2.2, 'sine', 0.2, 0.05)
         break
       case 8:
-        if (beat === 0) play(-24, 6, 'sine', 0.5, 2)
-        if (beat === 0 && step % 16 === 0 && note !== null) play(note, 4, 'sine', 0.12, 1)
+        // The same tune again, only he's got hold of it. It marches, and all the happy notes are flat.
+        play(dark(chord[0]) - 24 + (beat % 4 === 3 ? 12 : 0), 0.17, 'triangle', 0.42)
+        if (beat === 0 || beat === 3 || beat === 6)
+          this.note(98, 0.34, 'sine', 0.85, { at, to, slide: 41 })
+        if (beat === 4) this.noise(0.16, 1100, 0.3, { at, to })
+        if (note !== null) {
+          play(dark(note), 0.62, 'sawtooth', 0.075, 0.03)
+          play(dark(note) - 12, 0.62, 'triangle', 0.24, 0.03)
+        }
+        if (beat === 0 && step % 16 === 0)
+          for (const tone of chord) play(dark(tone), 1.5, 'sine', 0.1, 0.2)
         break
     }
   }

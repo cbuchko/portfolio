@@ -91,7 +91,7 @@ export const type = (game: Game, letters: number, byHand = true) => {
   if (!blog.typed) blog.flowing = byHand
   if (byHand) blog.pause = 0
   blog.typed = Math.min(text.length, blog.typed + letters)
-  game.emit({ type: 'typed' })
+  game.emit({ type: 'typed', byHand })
   if (blog.typed < text.length) return
   if (!game.has('headlines')) return publish(game, 0)
   // Gus doesn't ask any more. He just puts it up.
