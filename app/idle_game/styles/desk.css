@@ -25,6 +25,9 @@
   padding-bottom: 9px;
   border-radius: 5px;
 }
+.desk-pen svg {
+  display: block;
+}
 .desk-pen {
   width: 26px;
   fill: none;

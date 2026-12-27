@@ -41,8 +41,10 @@ export const bring = ({ state }: Game, who: Wants) => {
 
 export const tick = (game: Game, dt: number) => {
   const { state } = game
-  const now = wanting(game)
   const { line, breath } = state.wants
+  const now = wanting(game)
+  // There's nobody, which is most of the time.
+  if (!line.length && !breath && !now.auction && !now.protest && !now.speech && !now.call) return
   const kept = line.filter((one) => now[one])
   const next = [
     ...kept,

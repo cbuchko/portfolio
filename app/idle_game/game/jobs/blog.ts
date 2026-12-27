@@ -1,6 +1,6 @@
 import type { Game } from '../engine'
 import { HINTS } from '../story'
-import type { Nerve } from '../types'
+import type { Nerve, Post } from '../types'
 import { draft } from '../words'
 import * as friends from './friends'
 import { chance, newId, pick } from '../random'
@@ -42,14 +42,20 @@ export const odds = (game: Game, nerve: Nerve) => {
 export const adds = (game: Game, nerve: Nerve, hot = false) =>
   LIFTS[nerve] * (hot ? HOT.lifts : 1) * game.pays('blog')
 
-/** What every post put together adds to all visits. */
-export const lift = (game: Game) => {
+/** Every post there is, added up once each time there's another. */
+const written = { posts: null as Post[] | null, sum: 0 }
+/** What every post put together adds to all visits, before anybody asks what the blog pays. */
+export const believed = (game: Game) => {
   const { posts, trust } = game.state.blog
-  let sum = 0
-  for (const { nerve, worked, hot, his } of posts)
-    if (worked) sum += LIFTS[nerve] * (hot ? HOT.lifts : 1) * (his ? HIS : 1)
-  return sum * trust * game.pays('blog')
+  if (written.posts !== posts) {
+    written.posts = posts
+    written.sum = 0
+    for (const { nerve, worked, hot, his } of posts)
+      if (worked) written.sum += LIFTS[nerve] * (hot ? HOT.lifts : 1) * (his ? HIS : 1)
+  }
+  return written.sum * trust
 }
+export const lift = (game: Game) => believed(game) * game.pays('blog')
 
 /** Whether there's a post to be getting on with, and it isn't all being done by Gus. */
 export const open = (game: Game) =>

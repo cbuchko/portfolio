@@ -435,14 +435,21 @@
   border-color: #ffcf4a;
   border-radius: 0;
 }
-.lenses svg {
+.lenses div {
   position: absolute;
   top: calc(var(--down) * 1%);
   right: 0;
   width: 54px;
   height: 54px;
 }
-.lenses svg[data-left] {
+.lenses svg,
+.lenses i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lenses div[data-left] {
   right: auto;
   left: 0;
 }
@@ -451,7 +458,7 @@
   stroke: #77777f;
   stroke-width: 4;
 }
-.lenses .lens {
+.lenses i {
   transform: rotate(var(--turn, 0rad));
   transition: transform 0.2s;
 }

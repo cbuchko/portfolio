@@ -65,7 +65,7 @@ export const levelCost = (game: Game, who: Who, level: number) =>
   game.state.asked[priceKey(who, level)] ?? Math.max(200, game.takings()) * (LEVELS[level] ?? 3500)
 
 export const perk = ({ state }: Game, id: string) =>
-  !!state.friends[PERKS[id].who]?.perks?.includes(id)
+  state.friends[PERKS[id].who]?.perks?.includes(id) ?? false
 /** What they could learn now, if they're owed anything. They can carry on without, but it's worth it. */
 export const owed = (who: Who, { level, perks = [] }: Friend) =>
   perks.length < Math.min(level, KNOWS_ALL) - 1 ? nextPerks(who, perks) : []
@@ -135,12 +135,17 @@ export const adds = (
     }
   }
   if (game.state.friends.cat) boosts.photo = (boosts.photo ?? 1) * extra(game, 'cat')
+  return { times, clicks }
+}
+/** The things they do for the visits that go by how everything's going just now. */
+export const cheers = (game: Game) => {
   const { bugs: broken, sponsors: deals, rivals } = game.state
+  let times = 1
   if (perk(game, 'spotless') && !broken.list.some(({ lucky }) => !lucky)) times *= 1.1
   if (perk(game, 'better')) times *= 1 + 0.002 * broken.fixed
   if (perk(game, 'megaphone')) times *= 1 + 0.01 * deals.signed.length
   if (perk(game, 'tour')) times *= 1 + 0.01 * rivals.sites.length
-  return { times, clicks }
+  return times
 }
 /** What one of Biscuit's clicks is worth, next to one of ours. */
 export const paws = (game: Game) => extra(game, 'dog') * (perk(game, 'heavy') ? 3 : 1)
@@ -335,7 +340,7 @@ export const tick = (game: Game, dt: number) => {
     if (!(key in state.asked)) state.asked[key] = levelCost(game, who, friend.level)
     if (friend.asleep) {
       const rested = friend.energy + dt / NAP
-      change(game, who, { energy: rested })
+      friend.energy = rested
       if (rested >= 1 && game.has('alarm')) wake(game, who)
       continue
     }
@@ -400,6 +405,7 @@ export const tick = (game: Game, dt: number) => {
         next.work = { ...job, done }
       }
     }
-    change(game, who, next)
+    // Nobody's told about this. It's only the time going by, and it happens every frame.
+    Object.assign(state.friends[who]!, next)
   }
 }

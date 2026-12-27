@@ -1,5 +1,5 @@
 import type { Game } from '../engine'
-import type { Auction } from '../types'
+import type { Auction, Mash } from '../types'
 import { HINTS } from '../story'
 import * as friends from './friends'
 import { bring, front } from './queue'
@@ -47,16 +47,24 @@ export const owned = ({ state }: Game, kind: Kind) =>
 export const whole = (game: Game, kind: Kind) => owned(game, kind) >= 3
 export const wholeSets = (game: Game) => EVERY_KIND.filter((kind) => whole(game, kind))
 
-export const lift = (game: Game, doubled: boolean) => {
+/** Every one that's stuck to another. */
+const stuck = { mashes: null as Mash[] | null, both: new Set<number>() }
+
+export const lift = (game: Game) => {
   const { state } = game
   let sum = 0
-  const both = new Set(state.rivals.mashes.flatMap(({ a, b }) => [a, b]))
+  const { mashes } = state.rivals
+  if (stuck.mashes !== mashes) {
+    stuck.mashes = mashes
+    stuck.both = new Set(mashes.flatMap(({ a, b }) => [a, b]))
+  }
+  const { both } = stuck
   for (const { site, kept, at } of state.rivals.sites)
     sum += kept
       ? (KEEPS.lift + (KEEPS.most - KEEPS.lift) * Math.min(1, (state.playedFor - at) / GROWS)) *
         (both.has(site) ? TOGETHER : 1)
       : SHUTS.lift
-  return sum * (doubled ? 2 : 1) * (friends.perk(game, 'guests') ? 1.5 : 1)
+  return sum * (friends.perk(game, 'guests') ? 1.5 : 1)
 }
 export const kept = ({ state }: Game) => state.rivals.sites.filter((one) => one.kept).length
 export const shut = ({ state }: Game) => state.rivals.sites.filter((one) => !one.kept).length

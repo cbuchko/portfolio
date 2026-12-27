@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   drawPortrait,
   friendKept,
@@ -14,9 +14,18 @@ import {
   type Art,
 } from '../fx/photos'
 import { BRANDS } from '../game/brands'
+import type { Game } from '../game/engine'
 import { shot } from '../game/shots'
 import type { Mood, Who } from '../game/types'
-import { useFrame, useGame, useGameEvent, useRunner, write } from './runner'
+import {
+  useFrame,
+  useGame,
+  useGameEvent,
+  useSeenFrame,
+  usePointer,
+  useRunner,
+  write,
+} from './runner'
 
 /** How many dots across his photo is, the better it's been looked after. */
 const SHARP = [34, 34, 72, 320, 480, 640]
@@ -117,30 +126,10 @@ export const Portrait = ({
   )
   // Only his eyes at first, then his head as well. In the smallest photos there's nothing to turn.
   const follows = dots < 100 ? 0 : [0.3, 0.6, 1][level - SMOOTH]
-  useGameEvent((event) => {
-    if (event.type !== 'click' || !event.byHand) return
-    me.current.press = 1
-    me.current.pleased = performance.now() + PLEASED
-  })
-  useEffect(() => {
-    const at = me.current
-    at.x = 0
-    at.y = 0
-    if (!follows || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const look = ({ clientX, clientY }: PointerEvent) => {
-      const box = canvas.current?.getBoundingClientRect()
-      if (!box) return
-      const reach = (far: number) => (follows * far) / (180 + Math.abs(far))
-      at.x = reach(clientX - box.left - box.width / 2)
-      at.y = reach(clientY - box.top - box.height * 0.45)
-    }
-    window.addEventListener('pointermove', look, { passive: true })
-    return () => window.removeEventListener('pointermove', look)
-  }, [follows])
-  useFrame((dt, now) => {
+  const wake = useSeenFrame((dt, now) => {
     const at = me.current
     const pen = canvas.current?.getContext('2d')
-    if (!pen) return
+    if (!pen) return Infinity
     at.press = Math.max(0, at.press - dt * 6)
     // He's quick to begin with. Later on he takes his time.
     const ease = Math.min(1, dt * (9 - sly * 6))
@@ -156,7 +145,16 @@ export const Portrait = ({
     const turn = Math.round(at.turn * 24) / 24
     const tilt = Math.round(at.tilt * 24) / 24
     const looks = [dots, level, sly, turn, tilt, bare, ...Object.values(pose)].join()
-    if (looks === at.drawn) return
+    // Once he's looking where he's going to look, there's nothing to do until he blinks.
+    const settled =
+      !at.press &&
+      now >= at.pleased &&
+      Math.abs(at.x - at.turn) < 0.004 &&
+      Math.abs(at.y - at.tilt) < 0.004
+    const round = now % (4300 + sly * 9000)
+    const blinks = 4170 + sly * 9000
+    const rest = settled ? ((pose.blink ? blinks + 130 : blinks) - round) / 1000 + 0.014 : 0
+    if (looks === at.drawn) return rest
     at.drawn = looks
     const scale = pen.canvas.width / 100
     pen.setTransform(scale, 0, 0, scale, 0, 0)
@@ -164,7 +162,29 @@ export const Portrait = ({
     // With nothing behind him there's nothing to cut his tail off, so he's drawn a bit smaller.
     if (bare) pen.transform(0.86, 0, 0, 0.86, 4, 17.5)
     drawPortrait(pen, pose, { level, sly, turn, tilt }, bare)
+    return rest
+  }, canvas)
+  const calm = useRef(false)
+  useGameEvent((event) => {
+    if (event.type !== 'click' || !event.byHand) return
+    me.current.press = 1
+    me.current.pleased = performance.now() + PLEASED
+    wake()
   })
+  useEffect(() => {
+    calm.current = matchMedia('(prefers-reduced-motion: reduce)').matches
+    me.current.x = 0
+    me.current.y = 0
+  }, [follows])
+  usePointer((x, y) => {
+    const box = canvas.current?.getBoundingClientRect()
+    if (!box || calm.current) return
+    const reach = (far: number) => (follows * far) / (180 + Math.abs(far))
+    me.current.x = reach(x - box.left - box.width / 2)
+    me.current.y = reach(y - box.top - box.height * 0.45)
+    wake()
+  }, follows > 0)
+  useEffect(wake, [wake, dots, level, sly, mood, wears, bare])
   return (
     <canvas
       ref={canvas}
@@ -236,26 +256,24 @@ export const ContactSheet = ({
   const { level, sly } = useArt(2)
   const rough = useGame((game) => game.care().me < 2)
   const runner = useRunner()
-  const looked = useRef(0)
-  useFrame((_, time) => {
-    // Once it's all drawn it only has to notice when the page changes shape.
-    if (runner.rest || (at.current.next >= count && time < looked.current)) return
-    looked.current = time + 400
+  const wide = useRef(0)
+  const some = count > 0
+  const wake = useFrame(() => {
     const element = canvas.current
-    const wide = element?.parentElement?.clientWidth ?? 0
-    if (!element || !wide || !count) return
-    const each = Math.max(26, Math.min(64, Math.sqrt((wide * 420) / count / 1.25)))
-    const columns = Math.max(1, Math.floor((wide + 3) / (each + 3)))
-    const w = (wide - (columns - 1) * 3) / columns
+    // Once it's all drawn there's nothing to do until the page changes shape.
+    if (runner.rest || !element || !wide.current || !count) return Infinity
+    const each = Math.max(26, Math.min(64, Math.sqrt((wide.current * 420) / count / 1.25)))
+    const columns = Math.max(1, Math.floor((wide.current + 3) / (each + 3)))
+    const w = (wide.current - (columns - 1) * 3) / columns
     const h = w * 1.25
     const rows = Math.ceil(count / columns)
     const ratio = Math.min(devicePixelRatio || 1, 2)
-    const key = [Math.round(wide), columns, level, sly, from, rough].join()
+    const key = [Math.round(wide.current), columns, level, sly, from, rough].join()
     const tall = Math.ceil(rows * (h + 3) - 3)
     const now = at.current
     const pen = element.getContext('2d')!
     if (now.key !== key || element.height !== Math.round(tall * ratio)) {
-      element.width = Math.round(wide * ratio)
+      element.width = Math.round(wide.current * ratio)
       element.height = Math.round(tall * ratio)
       element.style.height = `${tall}px`
       now.key = key
@@ -277,11 +295,23 @@ export const ContactSheet = ({
       )
       now.next += 1
     }
+    return now.next < count ? 0 : Infinity
   })
+  useEffect(() => {
+    const around = canvas.current?.parentElement
+    if (!around) return
+    const watch = new ResizeObserver(() => {
+      wide.current = around.clientWidth
+      wake()
+    })
+    watch.observe(around)
+    return () => watch.disconnect()
+  }, [wake, some])
   // A new one goes on the front, and moves all the others along.
   useEffect(() => {
     at.current.next = 0
-  }, [count])
+    wake()
+  }, [count, level, sly, from, rough, wake])
   if (!count) return null
   return (
     <canvas ref={canvas} className="sheet" role="img" aria-label={`${count} ${label}`} data-bit />
@@ -392,6 +422,29 @@ const Mend = ({ id, lucky }: { id: number; lucky: boolean }) => {
   )
 }
 
+// ————————————————————————————————————————————————— numbers
+
+/**
+ * A number that's always moving. It's written straight onto the page, because going through React for
+ * one that changes ten times a second has the whole page looked at again to see what else did.
+ */
+export const Live = ({
+  read,
+  as: Tag = 'span',
+}: {
+  read: (game: Game) => string
+  as?: 'span' | 'dd'
+}) => {
+  const runner = useRunner()
+  const at = useRef<HTMLElement>(null)
+  const tell = useEffectEvent(() => write(at.current, read(runner.game)))
+  useLayoutEffect(() => {
+    tell()
+    return runner.onDraw(() => tell())
+  }, [runner])
+  return <Tag ref={(element: HTMLElement | null) => void (at.current = element)} />
+}
+
 // ————————————————————————————————————————————————— what he's saying
 
 const TYPES = 42
@@ -406,11 +459,12 @@ export const Words = () => {
     if (!shown.current || !rest.current) return
     const { line, lineAge } = game.state
     const at = Math.min(line.text.length, Math.floor(lineAge * TYPES))
-    if (was.current.at === at && was.current.text === line.text) return
+    if (was.current.at === at && was.current.text === line.text) return 0.1
     was.current = { text: line.text, at }
     // What's still to come takes up its room already, so the words don't jump about.
     write(shown.current, line.text.slice(0, at))
     write(rest.current, line.text.slice(at))
+    return 0.032
   })
   return (
     <p className="words" aria-live="polite" aria-label={text}>

@@ -1,27 +1,35 @@
-import { at, EDGE, groundMesh, land, POND, rand, ROUND, smooth } from './land'
+import {
+  cross,
+  edgeOf,
+  HALF,
+  looking,
+  MIDDLE,
+  middleOf,
+  STILL,
+  TALL,
+  times,
+  unit,
+  cameraAt,
+  type Camera,
+  type Sight,
+  type Vec,
+} from './camera'
+import { at, groundMesh, land, POND, rand, ringAt, smooth, EDGE } from './land'
 import { moving, smoking, standing, type Look, type Puff, type Thing } from './town'
-import { build, MODELS, type Model } from './models'
+import type { Model } from './models'
 import { CELL, drawPrints } from './prints'
-import { picture, place, type Giant } from './giant'
-import { CARD, GROUND, NOTHING, PUFFS, SKY, THINGS } from './shaders'
-import { FLOATS } from './shapes'
+import { picture, place } from './giant'
+import { CARD, GROUND, HOLE, NOTHING, PUFFS, SKY, THINGS } from './shaders'
+import { makeThings, type Hole } from './things'
 
 /**
  * The world outside the website, in the round. There's one camera and one world, from the page filling
  * the screen to the whole planet, so there's never anything to cut between.
  *
- * It's meant to run on anything. It starts at a guess of what the computer can manage, and whenever
- * it can't keep up it does without something else.
+ * It's meant to run on anything. Nothing's drawn that can't be seen, and nothing's worked out again
+ * unless it's changed. It starts at a guess of what the computer can manage, and whenever it can't
+ * keep up it does without something else.
  */
-
-/** 12 to each thing: where, which way, how big, what's on it, and when it came and went. */
-const EACH = 12
-const FOV = (36 * Math.PI) / 180
-const HALF = Math.tan(FOV / 2)
-/** The big screen's 10 tall, and this is how high up the middle of it is. */
-export const TALL = 10
-const MIDDLE = 7.6
-const START = TALL / 2 / HALF
 
 /** From the best it gets to the least it'll do. `dots` is the most there can be across the screen. */
 const GRADES = [
@@ -32,130 +40,9 @@ const GRADES = [
   { dots: 0.55, most: 3e5, shade: 0, soft: false, every: 1, people: 0.1 },
 ]
 
-type Vec = [number, number, number]
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: Vec, b: Vec): Vec => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-const unit = (a: Vec): Vec => {
-  const long = Math.hypot(...a) || 1
-  return [a[0] / long, a[1] / long, a[2] / long]
-}
-const times = (a: Float32Array, b: Float32Array) => {
-  const out = new Float32Array(16)
-  for (let c = 0; c < 4; c++)
-    for (let r = 0; r < 4; r++)
-      for (let k = 0; k < 4; k++) out[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]
-  return out
-}
-const looking = (eye: Vec, right: Vec, up: Vec, back: Vec) =>
-  new Float32Array([
-    right[0], up[0], back[0], 0,
-    right[1], up[1], back[1], 0,
-    right[2], up[2], back[2], 0,
-    -dot(right, eye), -dot(up, eye), -dot(back, eye), 1,
-  ]) // prettier-ignore
-
 const SUN = unit([-0.62, 0.62, 0.55])
 
-export type Camera = {
-  view: Float32Array
-  eye: Vec
-  right: Vec
-  up: Vec
-  /** One over how round it is, how far things are spread out, and how far into space it is. */
-  curl: number
-  spread: number
-  space: number
-  far: number
-}
-
-/** The whole view, moved over and turned. How far across, how far up, and how far round. */
-export type Nudge = readonly [x: number, y: number, turn: number]
-const STILL: Nudge = [0, 0, 0]
-
-/** Where the camera is. `zoom` goes from 0, at the page, to 1, with the whole world in view. */
-export const cameraAt = (
-  zoom: number,
-  scale: number,
-  aspect: number,
-  lean: number,
-  low = 0,
-  nudge: Nudge = STILL
-): Camera => {
-  const curl = (1 / ROUND) * Math.max(0.012, zoom ** 3.2)
-  const around = Math.PI / curl
-  const spread = Math.min(around, 1700) - EDGE
-  const far = START / scale
-  const tilt = 0.6 * zoom ** 1.25
-  const turn = lean * 0.07 * Math.min(1, zoom * 3)
-  // It starts off looking straight at the page, and ends up looking at the middle of the world.
-  const aim: Vec = [0, MIDDLE - far * (0.178 * zoom ** 1.7 + low * zoom), 0]
-  const back: Vec = [
-    Math.sin(turn) * Math.cos(tilt),
-    Math.sin(tilt),
-    Math.cos(turn) * Math.cos(tilt),
-  ]
-  const eye: Vec = [aim[0] + back[0] * far, aim[1] + back[1] * far, aim[2] + back[2] * far]
-  const right = unit(cross([0, 1, 0], back))
-  const up = cross(back, right)
-  const [near, end] = [Math.max(0.5, far * 0.04), 2600 + far * 3]
-  const lens = new Float32Array([
-    1 / (HALF * aspect), 0, 0, 0,
-    0, 1 / HALF, 0, 0,
-    0, 0, (end + near) / (near - end), -1,
-    0, 0, (2 * end * near) / (near - end), 0,
-  ]) // prettier-ignore
-  const [x, y, turned] = nudge
-  const [c, s] = [Math.cos(turned), Math.sin(turned)]
-  const moved = new Float32Array([
-    c, s * aspect, 0, 0,
-    -s / aspect, c, 0, 0,
-    0, 0, 1, 0,
-    x, y, 0, 1,
-  ]) // prettier-ignore
-  const view = times(lens, looking(eye, right, up, back))
-  return {
-    view: x || y || turned ? times(moved, view) : view,
-    eye,
-    right,
-    up,
-    curl,
-    spread,
-    space: smooth(0.62, 0.97, zoom),
-    far,
-  }
-}
-
-/** How far it is on the screen from the middle of the planet to the edge of it. */
-export const edgeOf = ({ eye, curl }: Camera) => {
-  const far = Math.hypot(eye[0], eye[1] + 1 / curl, eye[2])
-  return Math.tan(Math.asin(Math.min(0.999, 1 / curl / far))) / HALF
-}
-/** And where the middle of it is. */
-export const middleOf = ({ view, curl }: Camera, aspect: number) => {
-  const [x, y, w] = [0, 1, 3].map((row) => view[4 + row] * (-1 / curl) + view[12 + row])
-  return { x: (x / w) * aspect, y: y / w }
-}
-
-/** The page has to go exactly where the big screen is, so this is that, for the browser to use. */
-export const pageAt = ({ view }: Camera, width: number, height: number) => {
-  const wide = (TALL * width) / height
-  const point = (x: number, y: number, z: number, w: number) =>
-    [0, 1, 3].map(
-      (row) => view[row] * x + view[4 + row] * y + view[8 + row] * z + view[12 + row] * w
-    )
-  const across = point(wide / width, 0, 0, 0)
-  const down = point(0, -TALL / height, 0, 0)
-  const start = point(-wide / 2, MIDDLE + TALL / 2, 0, 1)
-  const dots = ([x, y, w]: number[]) => [((x + w) * width) / 2, ((w - y) * height) / 2, 0, w]
-  return `matrix3d(${[...dots(across), ...dots(down), 0, 0, 1, 0, ...dots(start)]
-    .map((one) => +one.toFixed(8))
-    .join()})`
-}
-
+/** What it's told to do, and somewhere to put each number it needs. */
 const compile = (gl: WebGL2RenderingContext, vertex: string, fragment: string) => {
   const program = gl.createProgram()!
   for (const [sort, text] of [
@@ -179,24 +66,6 @@ const compile = (gl: WebGL2RenderingContext, vertex: string, fragment: string) =
 }
 type Program = ReturnType<typeof compile>
 
-export type Sight = {
-  zoom: number
-  scale: number
-  lean: number
-  /** Seconds to add for whatever's on its way somewhere. It goes below nothing when time does. */
-  drift: number
-  low?: number
-  nudge?: Nudge
-  /** Him, once he's king. */
-  giant?: Giant | null
-  /** From 0 to 1: how bad the air is, how much of the town's paved, and so on. */
-  smog: number
-  bare: number
-  oil: number
-  /** Once the page itself is too small to bother with, a picture of it goes up instead. */
-  page: number
-}
-
 export const makeScene = (canvas: HTMLCanvasElement) => {
   const small = Math.min(screen.width, screen.height) < 700
   let grade = small || (navigator.hardwareConcurrency || 4) <= 4 ? 2 : 1
@@ -217,12 +86,23 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       ground: compile(gl, GROUND.vertex, GROUND.fragment(soft)),
     }
     programs.set(soft, made)
+    // The things that never change only have to be said the once.
+    for (const { program, uniform } of Object.values(made)) {
+      gl.useProgram(program)
+      gl.uniform3fv(uniform('sun'), SUN)
+      gl.uniform1i(uniform('shadows'), 0)
+      gl.uniform1i(uniform('prints'), 1)
+      gl.uniform1i(uniform('rough'), 2)
+      gl.uniform1f(uniform('dusk'), 0.34)
+      gl.uniform3f(uniform('pond'), ...at(POND.angle, POND.far), POND.wide - 0.4)
+    }
     return made
   }
   const shading = compile(gl, THINGS.shade, NOTHING)
   const sky = compile(gl, SKY.vertex, SKY.fragment)
   const puffing = compile(gl, PUFFS.vertex, PUFFS.fragment)
   const empty = gl.createVertexArray()
+  const holing = compile(gl, HOLE, NOTHING)
   const card = compile(gl, CARD.vertex, CARD.fragment)
   const cards = new Map<string, WebGLTexture>()
   /** One of his pictures, on the graphics card. */
@@ -244,82 +124,45 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   }
 
   // ————————————————————————————— the ground
-  const ground = (() => {
-    const { points, faces } = groundMesh(...((small ? [110, 150] : [160, 220]) as [number, number]))
-    const array = gl.createVertexArray()
-    gl.bindVertexArray(array)
+  const RINGS = small ? 110 : 160
+  const AROUND = small ? 150 : 220
+  let mesh: ReturnType<typeof groundMesh> | null = groundMesh(RINGS, AROUND)
+  const ground = gl.createVertexArray()
+  /** Makes a bit more of the ground, and says whether it's all there. */
+  const layGround = (ms?: number) => {
+    if (!mesh) return true
+    if (!mesh.more(ms)) return false
+    gl.bindVertexArray(ground)
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-    gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.points, gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0)
     gl.enableVertexAttribArray(1)
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW)
-    return { array, count: faces.length }
-  })()
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.faces, gl.STATIC_DRAW)
+    gl.bindVertexArray(null)
+    mesh = null
+    return true
+  }
+  /** How many rings of it there are before the rest's round the other side. */
+  const ringsFor = ({ eye, curl, spread }: Camera) => {
+    const round = 1 / curl
+    const away = Math.hypot(eye[0], eye[1] + round, eye[2])
+    const turned = Math.acos(Math.min(1, (eye[1] + round) / away))
+    // The mountains stick up over the edge a bit.
+    const most =
+      turned + Math.acos(Math.min(1, (round - 6) / away)) + Math.acos(round / (round + 18))
+    let ring = 1
+    for (; ring < RINGS; ring++) {
+      const d = ringAt(ring, RINGS)
+      const far = smooth(55, EDGE, d)
+      if ((d + spread * far * Math.sqrt(far)) * curl > most) break
+    }
+    return Math.min(RINGS, ring + 1)
+  }
 
-  // ————————————————————————————— things, each made the first time there is one
-  type Kind = {
-    array: WebGLVertexArrayObject
-    buffer: WebGLBuffer
-    count: number
-    fixed: number[]
-    loose: number[]
-    was: number
-    many: number
-    fresh: boolean
-  }
-  const kinds = new Map<Model, Kind>()
-  const kindOf = (model: Model) => {
-    const before = kinds.get(model)
-    if (before) return before
-    const points = build(model)
-    const array = gl.createVertexArray()!
-    gl.bindVertexArray(array)
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-    gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW)
-    for (let one = 0; one < 4; one++) {
-      gl.enableVertexAttribArray(one)
-      gl.vertexAttribPointer(one, 3, gl.FLOAT, false, FLOATS * 4, one * 12)
-    }
-    const buffer = gl.createBuffer()!
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    for (let one = 0; one < 3; one++) {
-      gl.enableVertexAttribArray(4 + one)
-      gl.vertexAttribPointer(4 + one, 4, gl.FLOAT, false, EACH * 4, one * 16)
-      gl.vertexAttribDivisor(4 + one, 1)
-    }
-    const made: Kind = {
-      array,
-      buffer,
-      count: points.length / FLOATS,
-      fixed: [],
-      loose: [],
-      was: 0,
-      many: 0,
-      fresh: true,
-    }
-    kinds.set(model, made)
-    return made
-  }
-  const pack = (into: number[], thing: Thing, born: number, died: number) => {
-    const { x, y, z, yaw = 0, size = 1, tall = size, roll = 0, cell = 0 } = thing
-    into.push(
-      x,
-      y,
-      z,
-      yaw,
-      size,
-      tall,
-      cell,
-      (Math.abs(x * 7 + z * 13) % 10) / 10,
-      roll,
-      born,
-      died,
-      0
-    )
-  }
+  const things = makeThings(gl)
 
   // ————————————————————————————— pictures
   const texture = (wrap: number, mips: boolean) => {
@@ -346,17 +189,26 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   let shadeSize = 0
   const shadows = texture(gl.CLAMP_TO_EDGE, false)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
-  const frame = gl.createFramebuffer()
+  const shaded = gl.createFramebuffer()
+  /** The shade of everything that stays put, which is kept, and what moves goes on a copy of it. */
+  const keptShade = gl.createRenderbuffer()
+  const kept = gl.createFramebuffer()
+  /** Whether what's in there is still right. */
+  let keeps = false
   const sizeShade = (size: number) => {
     if (size === shadeSize) return
     shadeSize = size
+    keeps = false
     gl.bindTexture(gl.TEXTURE_2D, shadows)
-    const dots = Math.max(1, size)
     gl.texImage2D(
-      gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, dots, dots, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null
+      gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null
     ) // prettier-ignore
-    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shaded)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadows, 0)
+    gl.bindRenderbuffer(gl.RENDERBUFFER, keptShade)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, size, size)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, keptShade)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
@@ -377,6 +229,10 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   let known = ''
   let look: Look | null = null
   let waiting = Infinity
+  /** Until then something's still springing up, or on its way back down. */
+  let busy = 0
+  /** Whether it's worth looking through everything that stays put again. */
+  let changed = true
 
   /** Only when something's been bought, or taken away. */
   const settle = (next: Look, now: number) => {
@@ -406,10 +262,12 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       if (now - one.died > 0.7) there.delete(name)
       else waiting = Math.min(waiting, now + 0.75)
     }
-    for (const kind of kinds.values()) kind.fixed = []
-    for (const { thing, born, died } of there.values())
-      pack(kindOf(thing.model).fixed, thing, born, died)
-    for (const kind of kinds.values()) kind.fresh = true
+    things.clear()
+    for (const { thing, born, died } of there.values()) {
+      things.stand(thing, born, died)
+      busy = Math.max(busy, born + 1.7, died && died + 0.7)
+    }
+    changed = true
 
     const list: number[] = []
     let seed = 0
@@ -417,27 +275,6 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     puffs.many = list.length / 7
     gl.bindBuffer(gl.ARRAY_BUFFER, puffs.buffer)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STATIC_DRAW)
-  }
-
-  const send = () => {
-    for (const kind of kinds.values()) {
-      if (!kind.fresh && !kind.loose.length && !kind.was) continue
-      kind.was = kind.loose.length
-      kind.fresh = false
-      const all = new Float32Array(kind.fixed.length + kind.loose.length)
-      all.set(kind.fixed)
-      all.set(kind.loose, kind.fixed.length)
-      kind.many = all.length / EACH
-      gl.bindBuffer(gl.ARRAY_BUFFER, kind.buffer)
-      gl.bufferData(gl.ARRAY_BUFFER, all, gl.DYNAMIC_DRAW)
-    }
-  }
-  const drawKinds = () => {
-    for (const kind of kinds.values()) {
-      if (!kind.many) continue
-      gl.bindVertexArray(kind.array)
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, kind.count, kind.many)
-    }
   }
 
   // ————————————————————————————— keeping up
@@ -452,6 +289,20 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   let turns = 0
   let settled = 0
   let shade: Float32Array = new Float32Array(16)
+  /** Where the camera was the last time everything was looked through, and what it was looking for. */
+  const last = {
+    zoom: -1,
+    lean: 0,
+    low: 0,
+    x: 0,
+    y: 0,
+    turn: 0,
+    across: 0,
+    wide: 0,
+    tall: 0,
+    rings: 1,
+  }
+  let shadedAt = -1
   /**
    * Goes by how long frames really take. Some browsers only ever do thirty a second, to save the
    * battery, and doing with less doesn't help that. So if it didn't help, it's put back, and it has
@@ -490,11 +341,21 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     }
   }
 
-  const draw = (now: number, dt: number, sight: Sight) => {
-    if (!look || gl.isContextLost()) return null
-    const wide = canvas.clientWidth
-    const tall = canvas.clientHeight
-    if (!wide || !tall) return null
+  const thinned = (put: ReturnType<typeof things.begin>, people: number) => {
+    if (people >= 1) return put
+    // On something slow, there's less traffic.
+    let nth = 0
+    const some: typeof put = (model, ...rest) => {
+      if (MOVERS.has(model) && rand(nth++) > people) return
+      put(model, ...rest)
+    }
+    return some
+  }
+
+  const base = land(0, 0)
+  const draw = (now: number, dt: number, sight: Sight, wide: number, tall: number) => {
+    if (!look || gl.isContextLost() || !wide || !tall) return null
+    layGround()
     keepUp(dt, sight.zoom)
     const { dots, most, shade: across, soft, every, people } = GRADES[grade]
     const scale = Math.min(dots, devicePixelRatio || 1, Math.sqrt(most / (wide * tall)))
@@ -503,77 +364,87 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       canvas.width = w
       canvas.height = h
     }
-    const camera = cameraAt(
-      sight.zoom,
-      sight.scale,
-      wide / tall,
-      sight.lean,
-      sight.low,
-      sight.nudge
-    )
+    const { zoom, lean, low = 0, nudge = STILL } = sight
+    const aspect = wide / tall
+    const camera = cameraAt(zoom, sight.scale, aspect, lean, low, nudge)
     const { eye, curl, spread, space } = camera
     const middle: Vec = [0, -1 / curl, 0]
     turns += 1
 
+    // ————— the page goes over the top of all this, so there's no sense in drawing what's behind it
+    const width = TALL * aspect
+    const corners = sight.page > 0 ? null : cornersOf(camera, width)
+    const hole = corners && holeOf(corners)
+
     // ————— everything that's moved
-    for (const kind of kinds.values()) kind.loose = []
-    let nth = 0
-    moving(look, now + sight.drift, (thing) => {
-      // On something slow, there's less traffic.
-      if (people < 1 && MOVERS.has(thing.model) && rand(nth++) > people) return
-      pack(kindOf(thing.model).loose, thing, -100, 0)
-    })
-    const width = (TALL * wide) / tall
-    const base = land(0, 0)
-    const stand: Thing = { model: 'legs', x: 0, y: base, z: 0, size: width / 11, tall: 1 }
-    pack(kindOf('legs').loose, stand, -100, 0)
-    pack(
-      kindOf('frame').loose,
-      { model: 'frame', x: 0, y: MIDDLE, z: 0, size: width / 10, tall: 1 },
-      -100,
-      0
-    )
-    if (sight.page > 0) {
-      const page: Thing = { model: 'page', x: 0, y: MIDDLE, z: 0.02, size: width / 10, tall: 1 }
-      pack(kindOf('page').loose, { ...page, cell: CELL.site }, -100, 0)
+    const put = things.begin()
+    moving(look, now + sight.drift, thinned(put, people))
+    put('legs', 0, base, 0, 0, width / 11, 1)
+    put('frame', 0, MIDDLE, 0, 0, width / 10, 1)
+    if (sight.page > 0) put('page', 0, MIDDLE, 0.02, 0, width / 10, 1, 0, CELL.site)
+    if (look.owned.crown) put('crown', 0, MIDDLE + TALL / 2, -0.2, 0, width / 10)
+    things.send(camera, aspect, h, hole)
+
+    // ————— and everything that hasn't, if there's any chance of seeing something else
+    const reach = 34 + 42 * smooth(0.3, 0.95, zoom)
+    if (
+      changed ||
+      Math.abs(zoom - last.zoom) > 0.006 ||
+      Math.abs(lean - last.lean) > 0.12 ||
+      Math.abs(low - last.low) > 0.01 ||
+      Math.abs(nudge[0] - last.x) + Math.abs(nudge[1] - last.y) > 0.02 ||
+      Math.abs(nudge[2] - last.turn) > 0.02 ||
+      last.across !== across ||
+      last.wide !== w ||
+      last.tall !== h
+    ) {
+      changed = false
+      const [x, y, turn] = nudge
+      Object.assign(last, { zoom, lean, low, x, y, turn, across, wide: w, tall: h })
+      last.rings = ringsFor(camera)
+      // By the time it's looked through again the page might have got a bit smaller.
+      things.look(camera, aspect, h, hole && shrunk(hole))
+      if (across) things.light(camera, shadeFor(zoom, reach), reach, across)
+      keeps = false
     }
-    if (look.owned.crown) {
-      const top: Thing = { model: 'crown', x: 0, y: MIDDLE + TALL / 2, z: -0.2, size: width / 10 }
-      pack(kindOf('crown').loose, top, -100, 0)
-    }
-    send()
 
     gl.enable(gl.DEPTH_TEST)
     gl.enable(gl.CULL_FACE)
     gl.disable(gl.BLEND)
 
     // ————— what's in the shade, which doesn't have to be worked out every time
-    const reach = 34 + 42 * smooth(0.3, 0.95, sight.zoom)
     if (across && (turns % every === 0 || shadeSize !== across)) {
       sizeShade(across)
-      const target: Vec = [0, -reach * 0.55 * smooth(0.4, 1, sight.zoom), reach * 0.12]
-      const right = unit(cross([0, 1, 0], SUN))
-      const up = cross(SUN, right)
-      const from: Vec = [
-        target[0] + SUN[0] * 160,
-        target[1] + SUN[1] * 160,
-        target[2] + SUN[2] * 160,
-      ]
-      const lens = new Float32Array(16)
-      lens[0] = lens[5] = 1 / reach
-      lens[10] = -2 / 320
-      lens[14] = -1
-      lens[15] = 1
-      shade = times(lens, looking(from, right, up, SUN))
-      gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+      shade = shadeFor(zoom, reach)
       gl.viewport(0, 0, across, across)
-      gl.clear(gl.DEPTH_BUFFER_BIT)
       gl.useProgram(shading.program)
       gl.uniformMatrix4fv(shading.uniform('view'), false, shade)
       gl.uniform1f(shading.uniform('curl'), curl)
       gl.uniform1f(shading.uniform('spread'), spread)
       gl.uniform1f(shading.uniform('now'), now)
-      drawKinds()
+      // While the world's bending, or something's going up, there isn't anything worth keeping.
+      const steady = zoom === shadedAt && now > busy
+      shadedAt = zoom
+      if (steady && !keeps) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, kept)
+        gl.clear(gl.DEPTH_BUFFER_BIT)
+        things.drawStill('light')
+        keeps = true
+      }
+      if (!steady) keeps = false
+      if (keeps) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, kept)
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, shaded)
+        gl.blitFramebuffer(
+          0, 0, across, across, 0, 0, across, across, gl.DEPTH_BUFFER_BIT, gl.NEAREST
+        ) // prettier-ignore
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shaded)
+      } else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shaded)
+        gl.clear(gl.DEPTH_BUFFER_BIT)
+        things.drawStill('light')
+      }
+      things.drawLoose('light')
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     }
 
@@ -587,13 +458,24 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     gl.bindTexture(gl.TEXTURE_2D, rough)
     gl.activeTexture(gl.TEXTURE0)
 
-    const { things, ground: earth } = lit(soft)
+    if (corners) {
+      // Right at the front, so that nothing behind it gets coloured in.
+      gl.useProgram(holing.program)
+      gl.uniform4fv(holing.uniform('corners'), corners)
+      gl.colorMask(false, false, false, false)
+      gl.disable(gl.CULL_FACE)
+      gl.bindVertexArray(empty)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      gl.enable(gl.CULL_FACE)
+      gl.colorMask(true, true, true, true)
+    }
+
+    const { things: solid, ground: earth } = lit(soft)
     const share = ({ program, uniform }: Program) => {
       gl.useProgram(program)
       gl.uniformMatrix4fv(uniform('view'), false, camera.view)
       gl.uniformMatrix4fv(uniform('shade'), false, shade)
       gl.uniform3fv(uniform('eye'), eye)
-      gl.uniform3fv(uniform('sun'), SUN)
       gl.uniform3fv(uniform('middle'), middle)
       gl.uniform1f(uniform('curl'), curl)
       gl.uniform1f(uniform('spread'), spread)
@@ -602,32 +484,26 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       gl.uniform1f(uniform('now'), now)
       gl.uniform1f(uniform('haze'), (1 - space) / (190 + camera.far * 2.6))
       gl.uniform1f(uniform('shaded'), across ? reach : 0)
-      gl.uniform1i(uniform('shadows'), 0)
-      gl.uniform1i(uniform('prints'), 1)
-      gl.uniform1i(uniform('rough'), 2)
     }
-    share(things)
-    gl.uniform1f(things.uniform('dusk'), 0.34)
-    drawKinds()
+    share(solid)
+    things.drawStill('view')
+    things.drawLoose('view')
 
     share(earth)
     gl.uniform1f(earth.uniform('town'), 10 + look.growth * 46)
     gl.uniform1f(earth.uniform('taken'), look.takeover)
     gl.uniform1f(earth.uniform('bare'), sight.bare)
     gl.uniform1f(earth.uniform('oil'), sight.oil)
-    const [x, z] = at(POND.angle, POND.far)
-    gl.uniform3f(earth.uniform('pond'), x, z, POND.wide - 0.4)
     gl.disable(gl.CULL_FACE)
-    gl.bindVertexArray(ground.array)
-    gl.drawElements(gl.TRIANGLES, ground.count, gl.UNSIGNED_INT, 0)
+    gl.bindVertexArray(ground)
+    gl.drawElements(gl.TRIANGLES, last.rings * AROUND * 6, gl.UNSIGNED_INT, 0)
 
     // The sky goes on last, where there isn't anything else, so nothing's coloured in twice.
     gl.useProgram(sky.program)
     gl.depthFunc(gl.LEQUAL)
     gl.depthMask(false)
-    const aspect = wide / tall
     const ahead = cross(camera.right, camera.up).map((one) => -one)
-    const [aside, above, turned] = sight.nudge ?? STILL
+    const [aside, above, turned] = nudge
     const [c, s] = [Math.cos(turned), Math.sin(turned)]
     const across_ = camera.right.map(
       (one, at) => HALF * (one * aspect * c - camera.up[at] * aspect * s)
@@ -699,21 +575,25 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     return camera
   }
 
-  /** Makes a few more things ready each time it's asked, so nothing has to be made in the middle of moving. */
+  /**
+   * Makes a bit more of it ready each time it's asked, so nothing has to be made in the middle of
+   * moving. Says whether that's everything.
+   */
+  let lights = 0
   const ready = () => {
-    const next = (Object.keys(MODELS) as Model[]).find((model) => !kinds.has(model))
-    if (next) kindOf(next)
-    else {
-      lit(true)
-      lit(false)
-    }
-    return !next
+    if (!layGround(6)) return false
+    const till = performance.now() + 5
+    while (!things.ready()) if (performance.now() > till) return false
+    if (lights < 2) lit(lights++ === (grade < 2 ? 1 : 0))
+    return lights > 1
   }
 
   return {
     settle,
     draw,
     ready,
+    /** Whether anything's still springing up, or on its way back down. */
+    busy: (now: number) => now < busy,
     /** Gets one of his pictures ready before it's wanted. */
     pose: (name: string) => void cardOf(name),
     /** How it's getting on, for anybody who wants to know. */
@@ -722,12 +602,60 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       grade = to
       fixed = true
     },
-    count: () => [...kinds.values()].reduce((sum, { count, many }) => sum + (count / 3) * many, 0),
+    count: things.count,
     stop: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
   }
 }
-export type { Camera as SceneCamera }
 export type Scene = NonNullable<ReturnType<typeof makeScene>>
+
+/** Which way the sun sees it all from. */
+const shadeFor = (zoom: number, reach: number) => {
+  const target: Vec = [0, -reach * 0.55 * smooth(0.4, 1, zoom), reach * 0.12]
+  const right = unit(cross([0, 1, 0], SUN))
+  const up = cross(SUN, right)
+  const from: Vec = [target[0] + SUN[0] * 160, target[1] + SUN[1] * 160, target[2] + SUN[2] * 160]
+  const lens = new Float32Array(16)
+  lens[0] = lens[5] = 1 / reach
+  lens[10] = -2 / 320
+  lens[14] = -1
+  lens[15] = 1
+  return times(lens, looking(from, right, up, SUN))
+}
+
+/** The corners of the page, right at the front, and in a bit so that nothing shows round the edge. */
+const cornersOf = ({ view }: Camera, width: number) => {
+  const corners = new Float32Array(16)
+  for (let one = 0; one < 4; one++) {
+    const x = (one & 1 ? 0.496 : -0.496) * width
+    const y = MIDDLE + (one & 2 ? 0.496 : -0.496) * TALL
+    const w = view[3] * x + view[7] * y + view[15]
+    // Any nearer than this and it'd be behind the camera.
+    if (w < 0.01) return null
+    corners[one * 4] = view[0] * x + view[4] * y + view[12]
+    corners[one * 4 + 1] = view[1] * x + view[5] * y + view[13]
+    corners[one * 4 + 2] = -w
+    corners[one * 4 + 3] = w
+  }
+  return corners
+}
+/** The biggest straight box that fits in there. */
+const holeOf = (corners: Float32Array): Hole => {
+  const [x, y] = [0, 1].map((part) =>
+    [0, 1, 2, 3].map((one) => corners[one * 4 + part] / corners[one * 4 + 3])
+  )
+  return {
+    left: Math.max(x[0], x[2]),
+    right: Math.min(x[1], x[3]),
+    low: Math.max(y[0], y[1]),
+    high: Math.min(y[2], y[3]),
+  }
+}
+const shrunk = ({ left, right, low, high }: NonNullable<Hole>): Hole => ({
+  left: left + 0.08,
+  right: right - 0.08,
+  low: low + 0.08,
+  high: high - 0.08,
+})
 
 const SMALL = new Set<Model>(['stump', 'green_coat', 'red_coat', 'blue_coat', 'cross', 'sheep'])
 const MOVERS = new Set<Model>(['red', 'blue', 'cream', 'black', 'red_coat', 'cross'])

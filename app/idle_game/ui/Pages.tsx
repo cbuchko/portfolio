@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type CSSProperties,
@@ -26,7 +27,7 @@ import { place } from '../game/words'
 import { Part } from './parts'
 import { EVERYBODY } from '../game/jobs/friends'
 import type { Who } from '../game/types'
-import { useFrame, useGame, usePageFrame, useRunner, write } from './runner'
+import { useFrame, useGame, usePageFrame, usePointer, useRunner, write } from './runner'
 
 /**
  * The things there can always be another one of, that aren't pictures of him. None of them is a list.
@@ -48,28 +49,14 @@ const useDrawing = (
 ) => {
   const drawn = useRef<HTMLCanvasElement>(null)
   const seen = useRef(false)
+  /** How big it is on the page. It's told, so that nobody has to go and measure it. */
+  const size = useRef({ wide: 0, tall: 0 })
   const rough = useGame((game) => game.care().me < 3)
-  const canvas = useCallback((element: HTMLCanvasElement | null) => {
-    drawn.current = element
-    if (!element) return
-    const watch = new IntersectionObserver(([entry]) => {
-      seen.current = entry.isIntersecting
-    })
-    watch.observe(element)
-    return () => watch.disconnect()
-  }, [])
-  const since = useRef(0)
   const runner = useRunner()
-  useFrame((dt, now) => {
+  const wake = useFrame((dt, now) => {
     const element = drawn.current
-    if (!element || !seen.current) return
-    // Thirty a second's plenty for a pond, and it leaves the rest of the computer for somebody else.
-    since.current += dt
-    if (since.current < Math.max(0.031, runner.rest)) return
-    const passed = Math.min(0.1, since.current)
-    since.current = 0
-    const { clientWidth, clientHeight } = element
-    if (!clientWidth) return
+    const { wide: clientWidth, tall: clientHeight } = size.current
+    if (!element || !seen.current || !clientWidth || runner.rest === Infinity) return Infinity
     const dots = rough ? 200 : Math.min(1200, clientWidth * Math.min(2, devicePixelRatio || 1))
     const scale = Math.round(dots) / wide
     const high = Math.round((dots * clientHeight) / clientWidth)
@@ -79,8 +66,31 @@ const useDrawing = (
     }
     const pen = element.getContext('2d')!
     pen.setTransform(scale, 0, 0, scale, 0, 0)
-    draw(pen, passed, now, high / scale)
+    draw(pen, Math.min(0.1, dt), now, high / scale)
+    // Thirty a second's plenty for a pond, and it leaves the rest of the computer for somebody else.
+    return Math.max(0.033, runner.rest)
   })
+  const canvas = useCallback(
+    (element: HTMLCanvasElement | null) => {
+      drawn.current = element
+      if (!element) return
+      const watch = new IntersectionObserver((all) => {
+        seen.current = all.at(-1)!.isIntersecting
+        wake()
+      })
+      const measure = new ResizeObserver(() => {
+        size.current = { wide: element.clientWidth, tall: element.clientHeight }
+        wake()
+      })
+      watch.observe(element)
+      measure.observe(element)
+      return () => {
+        watch.disconnect()
+        measure.disconnect()
+      }
+    },
+    [wake]
+  )
   return { canvas, rough: rough || undefined }
 }
 
@@ -219,27 +229,20 @@ export const Stickers = () => {
   const detailed = has.includes('detailed')
   const coloured = has.includes('coloured')
 
-  useEffect(() => {
-    if (!googly) return
-    let waiting = 0
-    const look = ({ clientX, clientY }: globalThis.PointerEvent) => {
-      if (waiting) return
-      waiting = requestAnimationFrame(() => {
-        waiting = 0
-        for (const one of box.current?.children ?? []) {
-          const { left, top, width, height } = one.getBoundingClientRect()
-          if (top < -100 || top > innerHeight + 100) continue
-          const turn = Math.atan2(clientY - top - height / 2, clientX - left - width / 2)
-          ;(one as HTMLElement).style.setProperty('--look', `${turn}rad`)
-        }
-      })
-    }
-    addEventListener('pointermove', look, { passive: true })
-    return () => {
-      cancelAnimationFrame(waiting)
-      removeEventListener('pointermove', look)
-    }
-  }, [googly])
+  const runner = useRunner()
+  usePointer((x, y) => {
+    if (runner.rest) return
+    const all = [...(box.current?.children ?? [])] as HTMLElement[]
+    // All the looking first, and then all the changing, so the page is only worked out the once.
+    const turns = all.map((one) => {
+      const { left, top, width, height } = one.getBoundingClientRect()
+      if (top < -100 || top > innerHeight + 100) return null
+      return Math.atan2(y - top - height / 2, x - left - width / 2)
+    })
+    turns.forEach(
+      (turn, at) => turn !== null && all[at].style.setProperty('--look', `${turn.toFixed(2)}rad`)
+    )
+  }, googly)
 
   const move = ({ clientX, clientY, currentTarget }: PointerEvent<HTMLElement>) => {
     const { current } = held
@@ -416,7 +419,7 @@ export const Records = () => {
   }, [over])
   useEffect(() => () => sound.putOn(null), [])
   const round = playing && !over
-  useFrame((dt, now) => {
+  const wake = useFrame((dt, now) => {
     const { current } = spin
     // Not while there's a hand on it.
     if (!held.current) {
@@ -427,9 +430,11 @@ export const Records = () => {
     if (cones.current)
       cones.current.style.setProperty(
         '--thump',
-        String(round ? Math.max(0, Math.sin(now / 130)) ** 6 : 0)
+        (round ? Math.max(0, Math.sin(now / 130)) ** 6 : 0).toFixed(3)
       )
+    return held.current || round || current.speed > 0.002 ? 0 : Infinity
   })
+  useEffect(wake, [round, wake])
   if (!count) return null
   const on = Math.min(picked ?? count - 1, count - 1)
   const { title, hue } = record(on)
@@ -472,6 +477,7 @@ export const Records = () => {
             if (!scratches) return
             event.currentTarget.setPointerCapture(event.pointerId)
             held.current = { turn: turned(event), heard: 0 }
+            wake()
           }}
           onPointerMove={(event) => {
             if (!held.current) return
@@ -749,19 +755,18 @@ export const Globe = () => {
 type Sees = { ducks: number; zoom: boolean; faces: boolean }
 const Feed = ({ index, ducks, zoom, faces }: Sees & { index: number }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const next = useRef(0)
   usePageFrame((_, now) => {
-    // Nobody's paying for more than a few pictures a second.
-    if (now < next.current) return
-    next.current = now + 150 + index * 7
     const pen = canvas.current?.getContext('2d')
     if (pen) drawFeed(pen, index, now, { ducks, zoom, faces })
+    // Nobody's paying for more than a few pictures a second.
+    return 0.16
   }, canvas)
   return <canvas ref={canvas} width={128} height={80} />
 }
 
 const MONITORS = 23
 export const Cameras = () => {
+  const runner = useRunner()
   const count = useMany('camera')
   const care = useGame((game) => game.care().cameras)
   const ducks = useMany('duck')
@@ -769,15 +774,11 @@ export const Cameras = () => {
   const faces = useHas('facefinder')
   const visitor = useGame((game) => short(game.state.lifetime))
   const you = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const move = ({ clientX, clientY }: globalThis.PointerEvent) => {
-      if (!you.current) return
-      you.current.style.left = `${(clientX / innerWidth) * 100}%`
-      you.current.style.top = `${(clientY / innerHeight) * 100}%`
-    }
-    addEventListener('pointermove', move, { passive: true })
-    return () => removeEventListener('pointermove', move)
-  }, [])
+  usePointer((x, y) => {
+    if (!you.current || runner.rest) return
+    you.current.style.left = `${(x / innerWidth) * 100}%`
+    you.current.style.top = `${(y / innerHeight) * 100}%`
+  }, count > 0)
   if (!count) return null
   return (
     <Part id="cameras" care={care}>
@@ -806,24 +807,10 @@ export const Lenses = () => {
   const count = useMany('camera')
   const lit = useGame((game) => game.care().cameras > 0)
   const box = useRef<HTMLDivElement>(null)
-  const pointer = useRef({ x: 0, y: 0 })
-  useEffect(() => {
-    const move = ({ clientX, clientY }: globalThis.PointerEvent) => {
-      pointer.current = { x: clientX, y: clientY }
-    }
-    addEventListener('pointermove', move, { passive: true })
-    return () => removeEventListener('pointermove', move)
-  }, [])
-  const next = useRef(0)
-  const turned = useRef('')
-  useFrame((_, now) => {
-    if (!box.current || runner.rest || now < next.current) return
-    next.current = now + 60
-    // They've nothing to do unless the pointer's gone somewhere, or the page has under it.
-    const { x, y } = pointer.current
-    const where = `${x},${y},${count},${box.current.closest('.site')?.scrollTop}`
-    if (where === turned.current) return
-    turned.current = where
+  // They've nothing to do unless the pointer's gone somewhere, or the page has under it.
+  const turn = () => {
+    if (!box.current || runner.rest) return
+    const { x, y } = runner.pointer
     const all = [...box.current.children] as HTMLElement[]
     const turns = all.map((one) => {
       const { left, top, width, height } = one.getBoundingClientRect()
@@ -833,24 +820,37 @@ export const Lenses = () => {
     turns.forEach(
       (turn, at) => turn !== null && all[at].style.setProperty('--turn', `${turn.toFixed(2)}rad`)
     )
-  })
+  }
+  usePointer(turn, count > 0)
+  const scrolled = useEffectEvent(turn)
+  useEffect(() => {
+    const site = box.current?.closest('.site')
+    if (!site) return
+    const look = () => scrolled()
+    look()
+    site.addEventListener('scroll', look, { passive: true })
+    return () => site.removeEventListener('scroll', look)
+  }, [count])
   if (!count) return null
   return (
     <div className="lenses" ref={box} data-lit={lit || undefined} aria-hidden>
       {Array.from({ length: Math.min(count, MOUNTED) }, (_, at) => (
-        <svg
+        <div
           key={at}
-          viewBox="-30 -30 60 60"
           data-left={at % 2 || undefined}
           style={{ '--down': ((0.12 + at * 0.618) % 1) * 100 } as CSSProperties}
         >
-          <path d={at % 2 ? 'M-30 -14 V14 M-30 0 H0' : 'M30 -14 V14 M30 0 H0'} className="arm" />
-          <g className="lens">
-            <rect x="-15" y="-8" width="27" height="16" rx="3" />
-            <path d="M12 -5 h7 v10 h-7z" className="glass" />
-            <circle cx="-9" cy="-3" r="2" className="light" />
-          </g>
-        </svg>
+          <svg viewBox="-30 -30 60 60">
+            <path d={at % 2 ? 'M-30 -14 V14 M-30 0 H0' : 'M30 -14 V14 M30 0 H0'} className="arm" />
+          </svg>
+          <i>
+            <svg viewBox="-30 -30 60 60">
+              <rect x="-15" y="-8" width="27" height="16" rx="3" />
+              <path d="M12 -5 h7 v10 h-7z" className="glass" />
+              <circle cx="-9" cy="-3" r="2" className="light" />
+            </svg>
+          </i>
+        </div>
       ))}
     </div>
   )
@@ -883,6 +883,7 @@ export const Search = ({ count }: { count: number }) => {
       now.index += 1
       now.age = 0
     }
+    return done < 0 ? 1 / 17 : 0.2
   }, reply)
   return (
     <div className="search" data-bit>

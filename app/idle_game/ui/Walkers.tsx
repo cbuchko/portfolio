@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { EVERYBODY } from '../game/jobs/friends'
 import * as friends from '../game/jobs/friends'
 import { FRIEND_NAMES } from '../game/story'
@@ -56,19 +56,70 @@ const gait = (
   }
 }
 
-/**
- * How big it all is and how far down they've scrolled. The first of them each frame has a look and
- * tells the rest, because looking again after somebody's moved means laying out the whole page.
- */
-let looked = { time: -1, layer: null as DOMRect | null, size: 0, scrolled: 0 }
-const lookRound = (one: HTMLElement, time: number) => {
-  if (looked.time !== time || !looked.layer)
-    looked = {
-      time,
-      layer: one.parentElement?.getBoundingClientRect() ?? null,
-      size: one.offsetWidth,
-      scrolled: document.querySelector('.pc .site')?.scrollTop ?? 0,
+/** What somebody's doing with themselves, as something that can go on by itself. */
+type Going = 'stands' | 'walks' | 'works' | 'sleeps'
+/** Seconds until each of them's back where they started, so it can go round and round. */
+const ROUND: Partial<Record<Who, number>> = {
+  frog: Math.PI / 5.4,
+  goose: (Math.PI * 2) / 9,
+  pigeon: (Math.PI * 2) / 13,
+  parrot: (Math.PI * 2) / 13,
+  magpie: (Math.PI * 2) / 13,
+  owl: (Math.PI * 2) / 13,
+}
+const roundOf = (who: Who, going: Going) =>
+  going === 'walks' ? (ROUND[who] ?? Math.PI / 9) : (Math.PI * 2) / (going === 'works' ? 11 : 2.4)
+
+/** The whole of one go round, a bit at a time. The browser fills in what's between, and repeats it. */
+const steps = (who: Who, going: Going, face: number): Keyframe[] => {
+  const many = 24
+  return Array.from({ length: many + 1 }, (_, step) => {
+    const t = (step / many) * roundOf(who, going)
+    const [lift, squash, lean] = gait(who, t, going === 'walks')
+    const works = going === 'works'
+    const tall = works ? 1 - Math.abs(Math.sin(t * 11)) * 0.05 : squash
+    const over =
+      going === 'sleeps' ? 84 : lean + (works && who !== 'cat' ? Math.sin(t * 11) * 6 : 0)
+    return {
+      transform: `translateY(${(-lift).toFixed(2)}px) scale(${face}, 1) rotate(${over.toFixed(2)}deg) scale(1, ${tall.toFixed(4)})`,
     }
+  })
+}
+
+const place = (x: number, y: number) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+
+/** Seconds between each of them having a look at where things are. */
+const LOOKS = 0.15
+
+type Room = {
+  time: number
+  layer: DOMRect
+  size: number
+  /** How far down the page is, and where the floor and the button are. */
+  scrolled: number
+  floor: number
+  button: DOMRect | undefined
+}
+/**
+ * Everything they need to know about the page. The first of them to look tells all the rest, because
+ * looking again after somebody's moved means laying out the whole page.
+ */
+let looked: Room | null = null
+const lookRound = (one: HTMLElement, time: number) => {
+  // It keeps for a bit, unless the page has been scrolled.
+  if (looked && time - looked.time < LOOKS * 600) return looked
+  const layer = one.parentElement!.getBoundingClientRect()
+  let floor = layer.bottom
+  for (const box of document.querySelectorAll('.pc .dock, .pc .cards-left > *'))
+    floor = Math.min(floor, box.getBoundingClientRect().top)
+  looked = {
+    time,
+    layer,
+    size: one.offsetWidth,
+    scrolled: document.querySelector('.pc .site')?.scrollTop ?? 0,
+    floor: floor - layer.top,
+    button: buttonBox(),
+  }
   return looked
 }
 
@@ -86,123 +137,176 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
   const bar = useRef<HTMLElement>(null)
   const tongue = useRef<HTMLElement>(null)
   const now = useRef({
-    x: 60 + at * 90,
-    y: 0,
-    toX: 0,
+    /** Where they set off from, where they're off to, and between when and when. */
+    fromX: 60 + at * 90,
+    fromY: 0,
+    toX: 60 + at * 90,
     toY: 0,
+    left: 0,
+    lands: 0,
+    placed: false,
     wait: 0,
-    look: 0,
     face: 1,
-    pop: 0,
     there: false,
     /** Whether where they're going is on the page, and how far down that was last time. */
     onPage: false,
-    arrived: false,
     scrolled: 0,
+    walk: null as Animation | null,
+    body: null as Animation | null,
+    going: '',
+    part: '',
   })
   const asleep = useGame(({ state }) => !!state.friends[who]?.asleep)
   const target = useGame(({ state }) => state.friends[who]?.work?.target)
+  const jump = (far: number) =>
+    me.current?.animate([{ translate: `0 ${-far}px` }, { translate: '0 0' }], far * 20)
   useGameEvent((event) => {
-    if (event.type === 'click' && !event.byHand && who === 'dog') now.current.pop = 1
-    if (event.type === 'woke' && event.who === who) now.current.pop = 1.6
+    if (event.type === 'click' && !event.byHand && who === 'dog') jump(10)
+    if (event.type === 'woke' && event.who === who) jump(16)
   })
-  useFrame((dt, time) => {
-    if (!me.current || !body.current) return
-    const { layer, size, scrolled } = lookRound(me.current, time)
-    if (!layer) return
+
+  /** Sets off, or if there's nowhere to go, is just put there. Either way the browser does it. */
+  const go = (x: number, y: number, time: number, pace: number) => {
+    const one = now.current
+    const part = one.lands > one.left ? Math.min(1, (time - one.left) / (one.lands - one.left)) : 1
+    one.fromX += (one.toX - one.fromX) * part
+    one.fromY += (one.toY - one.fromY) * part
+    const far = Math.hypot(x - one.fromX, y - one.fromY)
+    if (Math.abs(x - one.fromX) > 2) one.face = x < one.fromX ? -1 : 1
+    one.toX = x
+    one.toY = y
+    one.left = time
+    one.lands = time + (far / pace) * 1000
+    one.walk?.cancel()
+    const to = place(x, y)
+    if (!me.current) return
+    me.current.style.transform = to
+    one.walk = me.current.animate(
+      [{ transform: place(one.fromX, one.fromY) }, { transform: to }],
+      (far / pace) * 1000
+    )
+  }
+
+  /** The same way as they were going, for however long is left of it, only somewhere else. */
+  const shift = (left: number) => {
+    const { fromX, fromY, toX, toY, left: from, lands, walk } = now.current
+    const to = place(toX, toY)
+    walk?.cancel()
+    if (!me.current) return
+    me.current.style.transform = to
+    if (left <= 0) return
+    const moved = me.current.animate(
+      [{ transform: place(fromX, fromY) }, { transform: to }],
+      lands - from
+    )
+    moved.currentTime = lands - from - left
+    now.current.walk = moved
+  }
+
+  const wake = useFrame((dt, time) => {
+    if (!me.current || !body.current) return Infinity
+    const room = lookRound(me.current, time)
+    const { layer, size, scrolled, floor, button } = room
     const one = now.current
     const friend = game.state.friends[who]
-    const t = time / 1000 + at * 1.7
-    if (one.onPage) {
-      const by = scrolled - one.scrolled
-      one.toY -= by
-      if (one.arrived) one.y -= by
-    }
+    const ground = floor - size * 1.2
+    const by = scrolled - one.scrolled
     one.scrolled = scrolled
+    if (one.onPage && by) {
+      // They're on the page, so they go along with it, however far they've got.
+      one.fromY -= by
+      one.toY -= by
+      if (time >= one.lands) one.fromY = one.toY
+      shift(one.lands - time)
+    }
     one.wait -= dt
-    one.look -= dt
-    if (one.look <= 0) {
-      // Where everything is only gets looked up a few times a second.
-      one.look = 0.15
-      const floor =
-        Math.min(
-          layer.bottom,
-          ...[...document.querySelectorAll('.pc .dock, .pc .cards-left > *')].map(
-            (box) => box.getBoundingClientRect().top
-          )
-        ) - layer.top
-      const ground = floor - size * 1.2
-      const spot = whereIs(
-        who,
-        asleep ? undefined : friend?.work?.target,
-        layer,
-        size,
-        ground,
-        small
-      )
-      one.there = !!spot
-      one.onPage = !!spot?.onPage
-      if (spot) {
-        one.toX = spot.x
-        one.toY = spot.y
-      } else {
-        one.toY = ground
-        if (asleep) one.toX = one.x
-        else if (one.wait <= 0 || one.toX > layer.width - size) {
-          one.wait = 3 + Math.random() * 7
-          one.toX = 10 + Math.random() * (layer.width - size - 20)
-          // Nobody stands in front of the button. It's the one rule they've got.
-          const button = buttonBox()
-          if (button && button.top < layer.top + floor && button.bottom > layer.top + ground) {
-            const left = button.left - layer.left - size
-            const right = button.right - layer.left
-            if (one.toX > left && one.toX < right)
-              one.toX = left > size ? left * Math.random() : right
-          }
+    const spot = whereIs(who, asleep ? undefined : friend?.work?.target, layer, size, ground, small)
+    one.there = !!spot
+    one.onPage = !!spot?.onPage
+    let { toX: x, toY: y } = one
+    if (spot) ({ x, y } = spot)
+    else {
+      y = ground
+      if (asleep) x = one.toX
+      else if (one.wait <= 0 || x > layer.width - size) {
+        one.wait = 3 + Math.random() * 7
+        x = 10 + Math.random() * (layer.width - size - 20)
+        // Nobody stands in front of the button. It's the one rule they've got.
+        if (button && button.top < layer.top + floor && button.bottom > layer.top + ground) {
+          const left = button.left - layer.left - size
+          const right = button.right - layer.left
+          if (x > left && x < right) x = left > size ? left * Math.random() : right
         }
       }
-      if (!one.y) one.y = ground
     }
-    const dx = one.toX - one.x
-    const dy = one.toY - one.y
-    const far = Math.hypot(dx, dy)
-    const moving = far > 3
-    one.arrived = one.there && !moving
-    if (moving) {
-      const pace = PACE[who] * (one.there ? 1.7 : 0.4) * (small ? 0.8 : 1)
-      const step = Math.min(far, pace * dt)
-      one.x += (dx / far) * step
-      one.y += (dy / far) * step
-      if (Math.abs(dx) > 2) one.face = dx < 0 ? -1 : 1
+    const pace = PACE[who] * (one.there ? 1.7 : 0.4) * (small ? 0.8 : 1)
+    if (!one.placed) {
+      one.placed = true
+      one.fromY = one.toY = y
     }
-    one.pop = Math.max(0, one.pop - dt * 5)
+    if (Math.hypot(x - one.toX, y - one.toY) > 3 || !one.walk) go(x, y, time, pace)
+    const moving = time < one.lands
     const work = one.there && !moving
-    const [lift, squash, lean] = gait(who, t, moving)
-    const busy = work ? Math.abs(Math.sin(t * 11)) : 0
-    const over = asleep ? 84 : lean + (work && who !== 'cat' ? Math.sin(t * 11) * 6 : 0)
-    me.current.style.transform = `translate(${one.x}px, ${one.y - lift - one.pop * 10}px)`
-    body.current.style.transform = `scale(${one.face}, 1) rotate(${over}deg) scale(1, ${(squash - busy * 0.05).toFixed(3)})`
+    const going: Going = moving ? 'walks' : asleep ? 'sleeps' : work ? 'works' : 'stands'
+    const looks = `${going} ${one.face}`
+    if (looks !== one.going) {
+      one.going = looks
+      one.body?.cancel()
+      const round = roundOf(who, going) * 1000
+      one.body = body.current.animate(steps(who, going, one.face), {
+        duration: round,
+        iterations: Infinity,
+        // They don't all breathe at once.
+        delay: -((at * 1700) % round),
+      })
+    }
     // Doris goes underneath, and all anybody sees is the earth moving.
     mark(me.current, 'dig', who === 'mole' && moving && one.there)
-    if (bar.current) {
-      const done = friend?.work?.done ?? 0
-      const shows = work && who !== 'pigeon' && who !== 'dog'
-      mark(me.current, 'working', shows)
-      if (shows) bar.current.style.setProperty('--part', done.toFixed(2))
+    const done = friend?.work?.done ?? 0
+    const shows = work && who !== 'pigeon' && who !== 'dog'
+    mark(me.current, 'working', shows)
+    if (shows && bar.current && one.part !== done.toFixed(2)) {
+      one.part = done.toFixed(2)
+      bar.current.style.setProperty('--part', one.part)
     }
+    let licks = false
     if (tongue.current) {
       const ad =
+        work &&
         friend?.work &&
         document.querySelector(`[data-ad="${friend.work.id}"]`)?.getBoundingClientRect()
-      const out = work && ad ? Math.sin(Math.min(1, friend!.work!.done) * Math.PI) : 0
+      const out = ad ? Math.sin(Math.min(1, done) * Math.PI) : 0
+      licks = !!ad
       tongue.current.style.opacity = out ? '1' : '0'
       if (ad && out) {
-        const x = ad.left + ad.width / 2 - layer.left - (one.x + size / 2)
-        const y = ad.top + ad.height / 2 - layer.top - (one.y + size * 0.5)
+        const x = ad.left + ad.width / 2 - layer.left - (one.toX + size / 2)
+        const y = ad.top + ad.height / 2 - layer.top - (one.toY + size * 0.5)
         tongue.current.style.transform = `rotate(${Math.atan2(y, x)}rad) scaleX(${(Math.hypot(x, y) * out) / 100})`
       }
     }
+    if (licks) return 0
+    const lands = moving ? (one.lands - time) / 1000 + 0.012 : LOOKS
+    return Math.min(shows ? 0.05 : LOOKS, lands)
   })
+  useEffect(() => {
+    const site = document.querySelector('.pc .site')
+    const look = () => {
+      looked = null
+      wake()
+    }
+    look()
+    site?.addEventListener('scroll', look, { passive: true })
+    return () => site?.removeEventListener('scroll', look)
+  }, [wake])
+  useEffect(() => {
+    const { current } = now
+    return () => {
+      current.walk?.cancel()
+      current.body?.cancel()
+      current.walk = current.body = null
+      current.going = ''
+    }
+  }, [])
   return (
     <button
       ref={me}
@@ -211,7 +315,7 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
       data-asleep={asleep || undefined}
       aria-label={asleep ? `Wake ${FRIEND_NAMES[who]}` : FRIEND_NAMES[who]}
       onClick={() => {
-        now.current.pop = 1.4
+        jump(14)
         if (asleep) act((state) => friends.wake(state, who))
       }}
     >
@@ -254,7 +358,7 @@ const whereIs = (
   })
   if (target === 'button') {
     const pinned = find('.pinned .refresh')
-    const box = pinned ?? find('.site .refresh')
+    const box = pinned ?? (small ? undefined : find('.site .refresh'))
     if (!box || box.bottom - layer.top - size * 1.2 > ground) return null
     return {
       x: Math.max(4, box.left - layer.left - size * 1.02),
@@ -263,7 +367,9 @@ const whereIs = (
     }
   }
   if (target.startsWith('ad-')) {
-    const box = find(`[data-ad="${target.slice(3)}"]`)
+    // Once the page is only a dot, looking for anything on it means laying it all out again.
+    const gone = find('.screen[data-far="gone"]')
+    const box = gone ?? find(`[data-ad="${target.slice(3)}"]`)
     return box ? place(box.left - size * 0.7, box.bottom - size * 0.8) : null
   }
   if (target === 'call') {

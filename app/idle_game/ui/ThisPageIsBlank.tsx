@@ -7,20 +7,22 @@ import { short } from '../game/numbers'
 import type { Nerve } from '../game/types'
 import type { Stage } from '../fx/stage'
 import * as boss from '../game/jobs/boss'
-import { BossView, useControls } from './Boss'
 import { Dock } from './Dock'
 import { Changed, Effects } from './Effects'
 import { Outside } from './Outside'
 import { Panel } from './Panel'
 import { PopUps } from './PopUps'
-import { Rewind } from './Rewind'
+import * as late from './late'
 import { Runner, RunnerContext, useGame, useRunner } from './runner'
 import { Pinned, Site } from './Site'
 import { Tab } from './Tab'
+import { Visitors } from './Visitors'
 import { Walkers } from './Walkers'
 import { World } from './World'
 
 const nothing = () => () => {}
+const BossView = late.end.part((all) => all.BossView)
+const Rewind = late.end.part((all) => all.Rewind)
 
 const Welcome = () => {
   const runner = useRunner()
@@ -62,7 +64,6 @@ const Game = () => {
   const hot = useGame(({ state }) => state.frenzy > 0)
   const confetti = useGame((game) => game.shows('confetti'))
 
-  useControls()
   useEffect(() => runner.start(), [runner])
   useEffect(() => {
     const site = root.current?.querySelector('.site')
@@ -131,6 +132,7 @@ const Game = () => {
           >
             <World>
               <Site />
+              {!over && <Visitors />}
               {!over && <PopUps />}
             </World>
             {stage === 'planet' && <BossView />}
@@ -168,11 +170,21 @@ export const ThisPageIsBlank = () => {
 
 const Start = ({ again }: { again: () => void }) => {
   const [runner] = useState(() => new Runner(again))
+  const [ready, setReady] = useState(() => runner.fresh || late.isHere())
+  useEffect(() => {
+    if (ready) return late.fetchTheRest()
+    let gone = false
+    void late.fetchItAll().then(() => !gone && setReady(true))
+    return () => {
+      gone = true
+    }
+  }, [ready])
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development') return
     // For trying things out from the console.
     Object.assign(window, { clicker: runner })
   }, [runner])
+  if (!ready) return <div className="outside" />
   return (
     <RunnerContext value={runner}>
       <Game />

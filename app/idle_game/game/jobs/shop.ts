@@ -31,9 +31,8 @@ const customers = (game: Game) =>
   (game.has('flagship') ? 4 : 1) *
   (friends.perk(game, 'orderly') ? 1.5 : 1)
 
-/** What one of them sells for. */
-export const price = (game: Game, index: number, { level, price: at }: Product) =>
-  game.cash() *
+/** What one of them sells for, next to what money there is about. */
+const worth = (game: Game, index: number, { level, price: at }: Product) =>
   0.8 *
   1.55 ** index *
   1.3 ** (level - 1) *
@@ -41,6 +40,9 @@ export const price = (game: Game, index: number, { level, price: at }: Product) 
   (game.has('window') ? 2 : 1) *
   (friends.perk(game, 'gun') ? 1.4 : 1) *
   game.pays('shop')
+/** What one of them sells for. */
+export const price = (game: Game, index: number, product: Product) =>
+  game.cash() * worth(game, index, product)
 
 /** How many of them go in a second. */
 export const selling = (game: Game, index: number, { price: at, stock }: Product) => {
@@ -50,14 +52,18 @@ export const selling = (game: Game, index: number, { price: at, stock }: Product
   return RATE * customers(game) * wants * (craze ? CRAZE.times : 1)
 }
 
-export const takes = (game: Game) => {
-  if (game.has('crown')) return 0
-  let sum = 0
+/** What's on the shelves, how fast each goes, and what they come to. Only changes when they do. */
+export type Shelves = { all: { id: number; sells: number; worth: number }[]; sum: number }
+export const shelves = (game: Game): Shelves => {
   const { products } = game.state.shop
-  for (const id in products)
-    sum += selling(game, +id, products[id]) * price(game, +id, products[id])
-  return sum
+  const all = Object.keys(products).map((key) => {
+    const id = +key
+    return { id, sells: selling(game, id, products[id]), worth: worth(game, id, products[id]) }
+  })
+  const sum = all.reduce((sum, { sells, worth }) => sum + sells * worth, 0)
+  return { all, sum: game.has('crown') ? 0 : sum }
 }
+export const takes = (game: Game) => game.shelves.sum * game.cash()
 
 export const stockCost = (game: Game, index: number, product: Product) =>
   game.has('overseas')
@@ -119,10 +125,10 @@ export const restock = (game: Game, index: number) => {
 export const tick = (game: Game, dt: number) => {
   const { shop, stage } = game.state
   if (!game.has('giftshop') || (stage !== 'site' && stage !== 'world')) return
-  const ids = Object.keys(shop.products).map(Number)
-  if (!ids.length) return
+  if (!game.shelves.all.length) return
   shop.trendLeft -= dt
   if (shop.trendLeft <= 0) {
+    const ids = Object.keys(shop.products).map(Number)
     const others = ids.filter((id) => id !== shop.trend)
     const always = friends.perk(game, 'hiss')
     shop.trend = (shop.trend < 0 || always) && others.length ? pick(others) : -1
@@ -132,18 +138,21 @@ export const tick = (game: Game, dt: number) => {
     game.work()
   }
   let out = false
-  for (const id of ids) {
+  for (const { id, sells, worth } of game.shelves.all) {
     const product = shop.products[id]
-    if (product.stock <= 0) continue
-    const sold = Math.min(product.stock, selling(game, id, product) * dt)
-    const amount = sold * price(game, id, product)
-    game.bank('', amount)
-    if (Math.floor(product.sold + sold) > Math.floor(product.sold)) {
+    const { stock, sold: before } = product
+    if (stock <= 0) continue
+    const sold = Math.min(stock, sells * dt)
+    const each = worth * game.cash()
+    game.bank('', sold * each)
+    // Nobody's told about this. It's only the time going by, and it happens every frame.
+    product.stock = stock - sold
+    product.sold = before + sold
+    if (Math.floor(product.sold) > Math.floor(before)) {
       shop.sold += 1
-      game.emit({ type: 'sold', product: id, amount: price(game, id, product) })
+      game.emit({ type: 'sold', product: id, amount: each })
     }
-    change(game, id, { stock: product.stock - sold, sold: product.sold + sold })
-    if (product.stock - sold <= 0) {
+    if (product.stock <= 0) {
       out = true
       game.emit({ type: 'soldout', product: id })
       game.hint('soldout', HINTS.soldout)

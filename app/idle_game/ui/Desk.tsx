@@ -106,10 +106,12 @@ const Ready = () => {
 }
 
 const Pen = () => (
-  <svg className="desk-pen" viewBox="0 0 24 24" aria-hidden>
-    <path d="M4 20l1.200-5L16 4.200a1.700 1.700 0 0 1 2.400 0l1.400 1.400a1.700 1.700 0 0 1 0 2.400L9 18.800z" />
-    <path d="M14 6.200L17.800 10" />
-  </svg>
+  <i className="desk-pen" aria-hidden>
+    <svg viewBox="0 0 24 24">
+      <path d="M4 20l1.200-5L16 4.200a1.700 1.700 0 0 1 2.400 0l1.400 1.400a1.700 1.700 0 0 1 0 2.400L9 18.800z" />
+      <path d="M14 6.200L17.800 10" />
+    </svg>
+  </i>
 )
 
 const Headlines = () => {

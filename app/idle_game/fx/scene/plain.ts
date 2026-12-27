@@ -1,5 +1,5 @@
 import { picture, place as places, type Put } from './giant'
-import { cameraAt, edgeOf, middleOf, type Sight } from './index'
+import { cameraAt, edgeOf, middleOf, type Sight } from './camera'
 import { EDGE, land, SEA, smooth } from './land'
 import { standing, type Look, type Thing } from './town'
 
@@ -25,9 +25,31 @@ const TONES: Record<string, [colour: string, wide: number, tall: number]> = {
   letter: ['#fdf6e4', 3, 5],
 }
 
+/** The ground, from the edge in, a ring at a time: the corners of each bit of it, and how high it is. */
+const groundBits = () => {
+  const bits = []
+  for (let far = 34; far >= 0; far--)
+    for (let one = 0; one < 72; one++) {
+      const corners = [
+        [far, one],
+        [far, one + 1.04],
+        [far + 1.04, one + 1.04],
+        [far + 1.04, one],
+      ].map(([a, b]) => {
+        const d = EDGE * (a / 35) ** 1.7
+        const turn = (b / 72) * Math.PI * 2
+        return { x: Math.sin(turn) * d, z: Math.cos(turn) * d }
+      })
+      const { x, z } = corners[0]
+      bits.push({ corners, high: land(x, z), near: Math.hypot(x, z) < 45 })
+    }
+  return bits
+}
+
 export const makePlain = (canvas: HTMLCanvasElement) => {
   const pen = canvas.getContext('2d')!
   let things: Thing[] = []
+  const bits = groundBits()
   let known = ''
   let drawn = ''
   const settle = (look: Look) => {
@@ -38,9 +60,7 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
     things = []
     standing(look, (_, thing) => things.push(thing))
   }
-  const draw = (now: number, _dt: number, sight: Sight) => {
-    const wide = canvas.clientWidth
-    const tall = canvas.clientHeight
+  const draw = (now: number, _dt: number, sight: Sight, wide: number, tall: number) => {
     if (!wide || !tall) return null
     const camera = cameraAt(
       sight.zoom,
@@ -102,39 +122,24 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
       pen.restore()
     }
     for (const put of puts) if (!put.front) stand(put)
-    // The ground, from the edge in, a ring at a time.
-    for (let far = 34; far >= 0; far--)
-      for (let one = 0; one < 72; one++) {
-        const corners = [
-          [far, one],
-          [far, one + 1.04],
-          [far + 1.04, one + 1.04],
-          [far + 1.04, one],
-        ].map(([a, b]) => {
-          const d = EDGE * (a / 35) ** 1.7
-          const turn = (b / 72) * Math.PI * 2
-          const [x, z] = [Math.sin(turn) * d, Math.cos(turn) * d]
-          return { x, z }
-        })
-        const { x, z } = corners[0]
-        const high = land(x, z)
-        const spots = corners.map((spot) => place(spot.x, Math.max(SEA, high), spot.z))
-        if (!spots[0].seen || spots.some(({ w }) => w < 1)) continue
-        const paved = Math.hypot(x, z) < 45 && sight.smog > 0.2
-        pen.fillStyle =
-          high < SEA
-            ? '#24516f'
-            : paved
-              ? '#77706b'
-              : high > 5
-                ? '#8d8a92'
-                : dirty
-                  ? '#6d6a3e'
-                  : '#6f9a4f'
-        pen.beginPath()
-        for (const spot of spots) pen.lineTo(spot.x, spot.y)
-        pen.fill()
-      }
+    for (const { corners, high, near } of bits) {
+      const spots = corners.map((spot) => place(spot.x, Math.max(SEA, high), spot.z))
+      if (!spots[0].seen || spots.some(({ w }) => w < 1)) continue
+      const paved = near && sight.smog > 0.2
+      pen.fillStyle =
+        high < SEA
+          ? '#24516f'
+          : paved
+            ? '#77706b'
+            : high > 5
+              ? '#8d8a92'
+              : dirty
+                ? '#6d6a3e'
+                : '#6f9a4f'
+      pen.beginPath()
+      for (const spot of spots) pen.lineTo(spot.x, spot.y)
+      pen.fill()
+    }
     const seen = things
       .map((thing) => ({ thing, at: place(thing.x, thing.y, thing.z) }))
       .filter(({ at }) => at.seen && at.w > 2)
@@ -158,6 +163,7 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
     settle,
     draw,
     ready: () => true,
+    busy: () => false,
     pose: (name: string) => void picture(name, true),
     stop: () => {},
   }

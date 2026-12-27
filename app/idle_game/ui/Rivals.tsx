@@ -147,7 +147,9 @@ export const RivalsTab = ({ children }: { children: ReactNode }) => {
   const sale = useGame((game) => rivals.forSale(game).join())
   const kept = useGame((game) => rivals.kept(game))
   const shut = useGame((game) => rivals.shut(game))
-  const adds = useGame((game) => Math.round(rivals.lift(game, game.has('redirect')) * 100))
+  const adds = useGame((game) =>
+    Math.round(rivals.lift(game) * (game.has('redirect') ? 2 : 1) * 100)
+  )
   return (
     <>
       <div className="heading">

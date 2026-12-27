@@ -1,4 +1,4 @@
-import { apart, at, CITIES, dry, land, POND, rand, RINGS, smooth, SPOKES } from './land'
+import { apart, at, CITIES, dry, high, land, POND, rand, RINGS, smooth, SPOKES } from './land'
 import type { Model } from './models'
 import { CELL, LETTERS } from './prints'
 
@@ -115,8 +115,8 @@ const TREES = (() => {
     const angle = rand(seed * 3 + 1) * 360 - 180
     const far = 9 + rand(seed * 5 + 2) ** 0.8 * 78
     const [x, z] = at(angle, far)
-    const high = land(x, z)
-    if (!dry(x, z, 0.5) || high > 13) continue
+    const up = land(x, z)
+    if (!dry(x, z, 0.5) || up > 13) continue
     // In front of the screen they'd only be in the way.
     if (far < 26 && Math.abs(angle) < 32) continue
     if (RINGS.some((ring) => Math.abs(far - ring) < 1.2)) continue
@@ -399,6 +399,7 @@ const nudge = (x: number, z: number, along: number, out: number) => {
 }
 const wellAt = (one: number) =>
   spot(-52 + (one % 4) * 9.4 + (Math.floor(one / 4) % 2) * 4, 30 + Math.floor(one / 4) * 4.6)
+const WELLS = Array.from({ length: 16 }, (_, one) => wellAt(one))
 
 /** Smoke, flames and fireworks: where they are, what sort, and how big. */
 export const SMOKE = 0
@@ -458,158 +459,137 @@ export const smoking = ({ owned, takeover }: Look, put: (puff: Puff) => void) =>
 }
 
 const CARS = ['red', 'blue', 'cream', 'black'] as const
+const MOST_CARS = 82
+/** Which road each of them's on, how fast, and where it sets off from. */
+const DRIVES = Array.from({ length: MOST_CARS }, (_, one) => {
+  const ring = RINGS[one % RINGS.length]
+  const way = one % 2 ? 1 : -1
+  return { ring, way, speed: ((1.8 + rand(one) * 1.3) / ring) * way, from: rand(one * 3) * 6.28 }
+})
+const BALLOONS = [-64, 52, -118, 116, 8, -28, 84, -150, 150]
+const BALLOONS_FAR = [20, 25, 25, 27, 38, 47, 34, 36, 40]
+const TURN = Math.PI / 180
+const [PONDX, PONDZ] = at(POND.angle, POND.far)
+
+/** It's handed over a number at a time, because there are hundreds of these for every frame. */
+export type Move = (
+  model: Model,
+  x: number,
+  y: number,
+  z: number,
+  yaw?: number,
+  size?: number,
+  tall?: number,
+  roll?: number,
+  cell?: number
+) => void
 
 /** Everything that's going somewhere. `t` is in seconds. */
-export const moving = (look: Look, t: number, put: (thing: Thing) => void) => {
+export const moving = (look: Look, t: number, put: Move) => {
   const { owned, growth, takeover } = look
+  const many = (id: string, most: number) => Math.min(most, owned[id] ?? 0)
   const has = (id: string) => owned[id] > 0
-  const turn = Math.PI / 180
 
   const cars = Math.round(8 + growth * 74)
+  const his = has('president')
   for (let one = 0; one < cars; one++) {
-    const ring = RINGS[one % RINGS.length]
-    const way = one % 2 ? 1 : -1
-    const speed = (1.8 + rand(one) * 1.3) / ring
-    const angle = (rand(one * 3) * 6.28 + t * speed * way) / turn
-    const here = spot(angle, ring + way * 0.42)
-    if (here.y < -1) continue
-    put({
-      model: CARS[has('president') && one % 3 === 0 ? 3 : one % 4],
-      ...here,
-      y: here.y + 0.06,
-      yaw: angle * turn + (way > 0 ? Math.PI / 2 : -Math.PI / 2),
-    })
+    const { ring, way, speed, from } = DRIVES[one]
+    const turn = from + t * speed
+    const far = ring + way * 0.42
+    const y = high(turn / TURN, far)
+    if (y < -1) continue
+    const model = CARS[his && one % 3 === 0 ? 3 : one % 4]
+    put(model, Math.sin(turn) * far, y + 0.06, Math.cos(turn) * far, turn + (way * Math.PI) / 2)
   }
   if (!has('oil')) {
-    put({ model: 'sails', ...lifted(-44, 35, 3.7, 0.32, 1.05), yaw: 0.3, roll: t * 0.5 })
+    const [x, z] = at(-44, 35)
+    put('sails', x + 0.32, high(-44, 35) + 3.7, z + 1.05, 0.3, 1, 1, t * 0.5)
     for (let one = 0; one < 7; one++) {
-      const [x, z] = at(POND.angle, POND.far)
       const way = one * 0.9 + t * 0.1
       const wide = 1 + (one % 3) * 0.9
-      put({
-        model: 'duck',
-        x: x + Math.cos(way) * wide,
-        y: -0.55,
-        z: z + Math.sin(way) * wide,
-        yaw: -way,
-        size: 1.5,
-      })
+      put('duck', PONDX + Math.cos(way) * wide, -0.55, PONDZ + Math.sin(way) * wide, -way, 1.5)
     }
   }
   for (let one = 0; one < 5; one++) {
-    const angle = 70 + Math.sin(t * 0.03 + one * 2) * 14
-    put({
-      model: 'boat',
-      ...onSea(angle, 38 + one * 6),
-      yaw: Math.cos(t * 0.03 + one * 2) > 0 ? 1.5 : -1.5,
-      roll: Math.sin(t + one) * 0.05,
-    })
+    const turn = (70 + Math.sin(t * 0.03 + one * 2) * 14) * TURN
+    const far = 38 + one * 6
+    const yaw = Math.cos(t * 0.03 + one * 2) > 0 ? 1.5 : -1.5
+    const roll = Math.sin(t + one) * 0.05
+    put('boat', Math.sin(turn) * far, -1.6, Math.cos(turn) * far, yaw, 1, 1, roll)
   }
   const ships = has('overseas') ? Math.round(3 + takeover * 8) : 0
   for (let one = 0; one < ships; one++) {
-    const part = (t * 0.012 + one / ships) % 1
-    put({
-      model: 'ship',
-      ...onSea(64 + (one % 3) * 9, 36 + part * 38),
-      yaw: 0.8 + (one % 3) * 0.2,
-      size: 0.85,
-    })
+    const far = 36 + ((t * 0.012 + one / ships) % 1) * 38
+    const turn = (64 + (one % 3) * 9) * TURN
+    put('ship', Math.sin(turn) * far, -1.6, Math.cos(turn) * far, 0.8 + (one % 3) * 0.2, 0.85)
   }
-  for (let one = 0; one < Math.min(5, owned.park ?? 0); one++) {
+  for (let one = 0; one < many('park', 5); one++) {
     const [angle, far] = PARKS[one]
+    const [x, z] = at(angle, far)
+    const y = high(angle, far)
     const size = 1.05
     const yaw = one ? 0 : (-angle / 180) * 0.35
-    if (has('coaster')) put({ model: 'coaster', ...lifted(angle, far, 0), size, yaw })
-    put({ model: 'wheel', ...lifted(angle, far, 4.6 * size), size, yaw, roll: t * 0.16 + one })
+    if (has('coaster')) put('coaster', x, y, z, yaw, size)
+    put('wheel', x, y + 4.6 * size, z, yaw, size, size, t * 0.16 + one)
   }
-  for (let one = 0; one < Math.min(16, owned.well ?? 0); one++) {
-    const here = wellAt(one)
-    put({
-      model: 'nod',
-      ...here,
-      y: here.y + 2.05,
-      size: 1.15,
-      yaw: 0.35,
-      roll: Math.sin(t * 1.3 + one) * 0.24,
-    })
+  for (let one = 0; one < many('well', 16); one++) {
+    const { x, y, z } = WELLS[one]
+    put('nod', x, y + 2.05, z, 0.35, 1.15, 1.15, Math.sin(t * 1.3 + one) * 0.24)
   }
   // They go where the wind takes them, which is never very far away.
-  for (let one = 0; one < Math.min(9, owned.parade ?? 0); one++) {
-    const angle = [-64, 52, -118, 116, 8, -28, 84, -150, 150][one] + Math.sin(t * 0.05 + one) * 5
-    const far = [20, 25, 25, 27, 38, 47, 34, 36, 40][one]
-    put({
-      model: 'balloon',
-      ...lifted(angle, far, 5.5 + (one % 3) * 3 + Math.sin(t * 0.5 + one) * 0.6),
-      size: 1.15 + (one % 3) * 0.2,
-      yaw: Math.sin(t * 0.13 + one) * 0.35,
-      cell: CELL.mask,
-    })
+  for (let one = 0; one < many('parade', 9); one++) {
+    const angle = BALLOONS[one] + Math.sin(t * 0.05 + one) * 5
+    const far = BALLOONS_FAR[one]
+    const y = high(angle, far) + 5.5 + (one % 3) * 3 + Math.sin(t * 0.5 + one) * 0.6
+    const [size, yaw] = [1.15 + (one % 3) * 0.2, Math.sin(t * 0.13 + one) * 0.35]
+    const turn = angle * TURN
+    put('balloon', Math.sin(turn) * far, y, Math.cos(turn) * far, yaw, size, size, 0, CELL.mask)
   }
-  if (has('parade') || has('rally'))
-    for (let one = 0; one < Math.min(90, ((owned.parade ?? 0) + (owned.rally ?? 0)) * 6); one++) {
-      const row = Math.floor(one / 4)
-      const angle = -80 + ((t * 1.4 + row * 1.9) % 160)
-      const far = 13.4 + (one % 4) * 0.42
-      const here = spot(angle, far)
-      put({
-        model: one % 9 ? 'red_coat' : 'cross',
-        ...here,
-        y: here.y + Math.abs(Math.sin(t * 6 + row)) * 0.09,
-        size: 1.25,
-        yaw: angle * turn + Math.PI / 2,
-      })
-    }
-  const drones = has('drones') ? 16 : 0
-  for (let one = 0; one < drones; one++) {
+  const marching = Math.min(90, ((owned.parade ?? 0) + (owned.rally ?? 0)) * 6)
+  for (let one = 0; one < marching; one++) {
+    const row = Math.floor(one / 4)
+    const angle = -80 + ((t * 1.4 + row * 1.9) % 160)
+    const far = 13.4 + (one % 4) * 0.42
+    const y = high(angle, far) + Math.abs(Math.sin(t * 6 + row)) * 0.09
+    const turn = angle * TURN
+    const model = one % 9 ? 'red_coat' : 'cross'
+    put(model, Math.sin(turn) * far, y, Math.cos(turn) * far, turn + Math.PI / 2, 1.25)
+  }
+  for (let one = 0; one < (has('drones') ? 16 : 0); one++) {
     const angle = one * 47 + t * (3 + (one % 4)) * (one % 2 ? 1 : -1)
-    put({
-      model: 'drone',
-      ...lifted(angle, 12 + (one % 6) * 5.2, 9 + (one % 5) * 1.6 + Math.sin(t * 2 + one) * 0.3),
-      size: 0.95,
-      yaw: angle * turn + 1.5,
-    })
+    const far = 12 + (one % 6) * 5.2
+    const y = high(angle, far) + 9 + (one % 5) * 1.6 + Math.sin(t * 2 + one) * 0.3
+    const turn = angle * TURN
+    put('drone', Math.sin(turn) * far, y, Math.cos(turn) * far, turn + 1.5, 0.95)
   }
-  if (has('neighbours'))
-    for (let one = 0; one < 14; one++) {
-      const angle = 170 - ((t * 1.3 + one * 6.4) % 340)
-      const here = spot(angle, RINGS[2])
-      if (here.y > -1)
-        put({
-          model: 'tank',
-          ...here,
-          size: 0.72,
-          yaw: angle * turn - Math.PI / 2,
-          cell: CELL.flag,
-        })
-    }
-  const clouds = 11
-  for (let one = 0; one < clouds; one++) {
+  for (let one = 0; one < (has('neighbours') ? 14 : 0); one++) {
+    const angle = 170 - ((t * 1.3 + one * 6.4) % 340)
+    const far = RINGS[2]
+    const y = high(angle, far)
+    if (y <= -1) continue
+    const turn = angle * TURN
+    const [x, z] = [Math.sin(turn) * far, Math.cos(turn) * far]
+    put('tank', x, y, z, turn - Math.PI / 2, 0.72, 0.72, 0, CELL.flag)
+  }
+  for (let one = 0; one < 11; one++) {
     const own = has('weather') && one < 6
-    const angle = own ? -62 + Math.cos(t * 0.2 + one) * 17 : one * 33 + t * 0.35
+    const turn = (own ? -62 + Math.cos(t * 0.2 + one) * 17 : one * 33 + t * 0.35) * TURN
     const far = own ? 32 + Math.sin(t * 0.2 + one) * 7 : 48 + ((one * 23) % 80)
-    put({
-      model: 'cloud',
-      ...lifted(angle, far, 0),
-      y: (own ? 12.5 : 17) + (one % 3) * 1.6,
-      size: own ? 1 : 1.5 + (one % 4) * 0.4,
-    })
+    const y = (own ? 12.5 : 17) + (one % 3) * 1.6
+    const size = own ? 1 : 1.5 + (one % 4) * 0.4
+    put('cloud', Math.sin(turn) * far, y, Math.cos(turn) * far, 0, size)
   }
+  const ads = has('spaceads')
+  const beams = has('beams')
   for (let one = 0; one < Math.min(18, (owned.satellite ?? 0) * 2); one++) {
-    const angle = one * 40 + t * 2.2
+    const turn = (one * 40 + t * 2.2) * TURN
     const far = 40 + ((one * 29) % 90)
-    const [x, z] = at(angle, far)
+    const [x, z] = [Math.sin(turn) * far, Math.cos(turn) * far]
     const y = 27 + (one % 4) * 4
-    const ads = has('spaceads')
     // Once there's a picture on it, it keeps the picture the right way round.
     const yaw = ads ? Math.sin(t * 0.3 + one) * 0.5 : t * 0.2 + one
-    put({ model: 'satellite', x, z, y, size: 1.7, yaw })
-    if (ads) put({ model: 'spacead', x, z, y, size: 1.7, yaw, cell: CELL.photos + (one % 14) })
-    if (has('beams') && one % 2 === 0)
-      put({ model: 'beam', x, z, y, size: 5, tall: y, roll: Math.sin(t * 0.5 + one) * 0.12 })
+    put('satellite', x, y, z, yaw, 1.7)
+    if (ads) put('spacead', x, y, z, yaw, 1.7, 1.7, 0, CELL.photos + (one % 14))
+    if (beams && one % 2 === 0) put('beam', x, y, z, 0, 5, y, Math.sin(t * 0.5 + one) * 0.12)
   }
-}
-
-const lifted = (angle: number, far: number, up: number, side = 0, front = 0) => {
-  const here = spot(angle, far)
-  return { x: here.x + side, y: here.y + up, z: here.z + front }
 }

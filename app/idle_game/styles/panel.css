@@ -80,9 +80,18 @@
   position: fixed;
   inset: 0;
   z-index: 60;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+.stage canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.stage canvas:first-child {
   width: 100%;
   height: 100%;
-  pointer-events: none;
 }
 
 .panel {
@@ -1273,6 +1282,12 @@
 @media (prefers-reduced-motion: reduce) {
   .pc * {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  /* It's only the one picture, then, and not a film. */
+  .pc .reel .photo:first-child,
+  .pc .reel .subtitles span:first-child {
+    opacity: 1;
   }
 }

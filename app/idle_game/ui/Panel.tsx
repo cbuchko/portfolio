@@ -15,11 +15,9 @@ import { CAUSES, FRIEND_NAMES } from '../game/story'
 import type { Lot, Price as At, Purse, Tab, Who } from '../game/types'
 import { LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
-import { Powers } from './Boss'
 import { Icon } from './icons'
-import { Friendly, Goods } from './parts'
-import { Unbought } from './Rewind'
-import { RivalsTab } from './Rivals'
+import { Friendly, Goods, Live } from './parts'
+import { end } from './late'
 import { useGame, useGameEvent, useRunner } from './runner'
 
 /**
@@ -41,14 +39,9 @@ const UNIT: Record<Purse, string> = {
 const whole = (game: Game, value: number) => (game.visiting < 0 ? value : Math.floor(value))
 
 const Figures = () => {
-  const visits = useGame((game) => short(whole(game, game.then(game.state.visits))))
-  const second = useGame((game) => short(game.then(game.rates.perSecond)))
-  const click = useGame((game) =>
-    short(whole(game, game.then(game.rates.perClick * game.hotness(), 1)))
-  )
-  const rich = useGame((game) => (game.shows('ads') ? money(game.then(game.state.money)) : ''))
+  const rich = useGame((game) => game.shows('ads'))
   const takes = useGame((game) => (game.shows('giftshop') ? money(game.then(game.takes())) : ''))
-  const votes = useGame((game) => (game.shows('mayor') ? short(game.then(game.state.votes)) : ''))
+  const votes = useGame((game) => game.shows('mayor'))
   const wins = useGame((game) => {
     const some = game.shows('mayor') ? game.then(world.winning(game)) : 0
     return some ? short(some) : ''
@@ -57,26 +50,31 @@ const Figures = () => {
     <dl className="figures">
       <div className="figure purse-main">
         <dt>visits to spend</dt>
-        <dd>{visits}</dd>
+        <Live as="dd" read={(game) => short(whole(game, game.then(game.state.visits)))} />
       </div>
       <div className="figure">
         <dt>every second</dt>
-        <dd>+{second}</dd>
+        <Live as="dd" read={(game) => `+${short(game.then(game.rates.perSecond))}`} />
       </div>
       <div className="figure">
         <dt>every click</dt>
-        <dd>+{click}</dd>
+        <Live
+          as="dd"
+          read={(game) =>
+            `+${short(whole(game, game.then(game.rates.perClick * game.hotness(), 1)))}`
+          }
+        />
       </div>
       {rich && (
         <div className="figure purse-cash">
           <dt>cash{takes && <span> +{takes}/s</span>}</dt>
-          <dd>{rich}</dd>
+          <Live as="dd" read={(game) => money(game.then(game.state.money))} />
         </div>
       )}
       {votes && (
         <div className="figure purse-votes">
           <dt>votes{wins && <span> +{wins}/s</span>}</dt>
-          <dd>{votes}</dd>
+          <Live as="dd" read={(game) => short(game.then(game.state.votes))} />
         </div>
       )}
     </dl>
@@ -471,6 +469,10 @@ const ProductRow = ({ index }: { index: number }) => {
   const craze = useGame(({ state }) => state.shop.trend === index)
   const crazed = useGame(({ state }) => (craze ? Math.ceil(state.shop.trendLeft) : 0))
   const holds = useGame((game) => shopping.holds(game))
+  // How much there is goes down all the time without anybody being told, so it has to be asked for.
+  const full = useGame(
+    ({ state }) => Math.ceil((state.shop.products[index].stock / holds) * 100) / 100
+  )
   const takes = useGame((game) =>
     money(shopping.selling(game, index, product) * shopping.price(game, index, product))
   )
@@ -478,8 +480,7 @@ const ProductRow = ({ index }: { index: number }) => {
   const better = shopping.levelCost(index, product.level)
   const can = useGame(({ state }) => state.money >= better)
   const [name] = GOODS_NAMES[index]
-  const empty = product.stock <= 0
-  const full = product.stock / holds
+  const empty = full <= 0
   return (
     <li className="product" data-empty={empty || undefined} data-craze={craze || undefined}>
       <Goods index={index} name="" />
@@ -705,8 +706,10 @@ const FriendRow = ({ who }: { who: Who }) => {
   const { act } = useRunner()
   const friend = useGame(({ state }) => state.friends[who]!)
   const { level, asleep, perks = [], shared } = friend
-  const treated = Math.ceil(friend.treat)
-  const energy = Math.round(friend.energy * 30) / 30
+  // These move by themselves without anybody being told, so they have to be asked for.
+  const treated = useGame(({ state }) => Math.ceil(state.friends[who]!.treat))
+  const energy = useGame(({ state }) => Math.round(state.friends[who]!.energy * 30) / 30)
+  const target = useGame(({ state }) => state.friends[who]!.work?.target)
   const top = level >= TOP
   const alone = top && !shared
   const cost = useGame((now) => friends.levelCost(now, who, level))
@@ -731,7 +734,7 @@ const FriendRow = ({ who }: { who: Who }) => {
             ? 'Fast asleep'
             : alone
               ? SOLO[who].doing
-              : `${doing(who, friend.work?.target)}${treated > 0 ? `, twice as fast for ${treated}s` : ''}`}
+              : `${doing(who, target)}${treated > 0 ? `, twice as fast for ${treated}s` : ''}`}
         </p>
         {!alone && (
           <span
@@ -873,6 +876,10 @@ const FriendsTab = () => {
 }
 
 // ————————————————————————————————————————————————— everybody else
+
+const RivalsTab = end.part((all) => all.RivalsTab)
+const Powers = end.part((all) => all.Powers)
+const Unbought = end.part((all) => all.Unbought)
 
 const Others = () => {
   const { once } = useOpen('rivals')

@@ -121,13 +121,14 @@ const Broken = ({ small }: { small: boolean }) => {
   const { act, game } = useRunner()
   const list = useGame(({ state }) => state.bugs.list)
   const [seen, setSeen] = useState('')
-  const next = useRef(0)
-  useFrame((_, now) => {
-    if (now < next.current) return
-    next.current = now + 250
+  useFrame(() => {
+    if (small || !game.state.bugs.list.length) {
+      if (seen) setSeen('')
+      return 0.25
+    }
     const view = document.querySelector('.pc .view')?.getBoundingClientRect()
     const dock = document.querySelector('.pc .dock')?.getBoundingClientRect()
-    if (!view) return
+    if (!view) return 0.25
     const floor = dock?.top ?? view.bottom
     const here = game.state.bugs.list
       .filter(({ part }) => {
@@ -137,6 +138,7 @@ const Broken = ({ small }: { small: boolean }) => {
       .map(({ id }) => id)
       .join()
     if (here !== seen) setSeen(here)
+    return 0.25
   })
   const near = seen.split(',')
   const away = list.filter(({ id }) => small || !near.includes(String(id)))
@@ -181,10 +183,11 @@ export const Dock = ({ small }: { small: boolean }) => {
       ],
       { duration: event.beat ? 620 : 420, easing: 'ease-out' }
     )
-    box.current?.animate(
-      [{ boxShadow: '0 0 0 4px var(--gold)' }, { boxShadow: '0 0 0 4px transparent' }],
-      { duration: event.beat ? 1600 : 900, easing: 'ease-in' }
-    )
+    box.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: event.beat ? 1600 : 900,
+      easing: 'ease-in',
+      pseudoElement: '::after',
+    })
   })
   if (!talking) return null
   return (

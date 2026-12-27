@@ -16,6 +16,8 @@ const bodoni = Bodoni_Moda({
   style: ['normal', 'italic'],
   axes: ['opsz'],
   display: 'swap',
+  // Nothing's set in it for the first half hour.
+  preload: false,
   variable: '--clicker-display',
 })
 

@@ -75,10 +75,8 @@ const breaks = (game: Game, lucky: boolean) => {
 export const tick = (game: Game, dt: number) => {
   const { bugs, stage } = game.state
   if (!game.has('moving') || (stage !== 'site' && stage !== 'world')) return
-  if (bugs.list.some(({ lucky }) => lucky))
-    bugs.list = bugs.list
-      .map((bug) => (bug.lucky ? { ...bug, left: bug.left - dt } : bug))
-      .filter(({ left }) => left > 0)
+  for (const bug of bugs.list) if (bug.lucky) bug.left -= dt
+  if (bugs.list.some(({ left }) => left <= 0)) bugs.list = bugs.list.filter(({ left }) => left > 0)
   if (friends.solo(game, 'mole'))
     for (const bug of bugs.list) if (!bug.lucky) fix(game, bug.id, false)
   bugs.next -= dt

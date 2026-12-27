@@ -38,12 +38,13 @@ export const tick = (game: Game, dt: number) => {
   const kevin = friends.solo(game, 'frog')
   if (kevin) for (const ad of ads.list) close(game, ad.id)
   if (ads.list.length) {
-    const kept = ads.list.map((ad) => ({ ...ad, age: ad.age + dt })).filter(({ age }) => age < GONE)
+    for (const ad of ads.list) ad.age += dt
+    const kept = ads.list.filter(({ age }) => age < GONE)
     if (kept.length < ads.list.length) {
       ads.missed += ads.list.length - kept.length
+      ads.list = kept
       game.emit({ type: 'missed' })
     }
-    ads.list = kept
     // From this far back it's whoever's looking at the page that closes them.
     const done = game.far() && kept.find(({ age }) => age > RIPE + 2)
     if (done) close(game, done.id)

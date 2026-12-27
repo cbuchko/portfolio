@@ -37,6 +37,16 @@ export class Shape {
   data: number[] = []
   private m = START
 
+  /** `detail` is how round the round things are. A long way off, nobody can count the sides. */
+  constructor(private detail = 1) {}
+
+  /** How many sides something gets, instead of as many as it asked for. `dot` is for when it's tiny. */
+  private few(many: number, least: number, dot: number) {
+    if (this.detail === 1) return many
+    const fewest = Math.min(many, this.detail < 0.2 ? dot : least)
+    return Math.max(fewest, Math.round(many * this.detail))
+  }
+
   /** Everything `draw` adds is moved here, and turned. */
   put(x: number, y: number, z: number, how: Place, draw: () => void) {
     const before = this.m
@@ -210,6 +220,7 @@ export class Shape {
     made = MATTE,
     sides = 14
   ) {
+    sides = this.few(sides, 5, 3)
     const slope = (bottom - top) / h
     for (let at = 0; at < sides; at++) {
       const [p, q] = [at, at + 1].map((one) => (one / sides) * Math.PI * 2)
@@ -244,7 +255,8 @@ export class Shape {
     from = 0,
     to = 1
   ) {
-    const down = Math.max(5, Math.round(round * 0.7))
+    const down = this.few(Math.max(5, Math.round(round * 0.7)), 4, 3)
+    round = this.few(round, 6, 4)
     const spot = (at: number, row: number): [Point, Point] => {
       const long = (at / round) * Math.PI * 2
       const up = (from + ((to - from) * row) / down) * Math.PI
@@ -269,7 +281,7 @@ export class Shape {
 
   /** The front of a ball, with a picture stretched over it. */
   mask(x: number, y: number, z: number, rx: number, ry: number, rz: number, made: number) {
-    const steps = 14
+    const steps = this.few(14, 7, 4)
     const spot = (u: number, v: number) => {
       const px = u * 2 - 1
       const py = v * 2 - 1
@@ -325,6 +337,8 @@ export class Shape {
     around = 28,
     sides = 6
   ) {
+    around = this.few(around, 12, 6)
+    sides = this.few(sides, 3, 3)
     const spot = (at: number, side: number): [Point, Point] => {
       const p = (at / around) * Math.PI * 2
       const q = (side / sides) * Math.PI * 2

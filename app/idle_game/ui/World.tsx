@@ -1,13 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { makeScene, pageAt, type Scene, type Sight } from '../fx/scene'
-import { makePlain } from '../fx/scene/plain'
+import { HALF, pageAt, type Sight } from '../fx/scene/camera'
 import type { Look, Owned } from '../fx/scene/town'
-import { pictureOf, type Giant } from '../fx/scene/giant'
+import type { Giant } from '../fx/scene/giant'
+import type { World as Scene } from '../fx/scene/world'
 import type { Game } from '../game/engine'
 import { UNDOING } from '../game/fight'
 import type { GameState, Mood } from '../game/types'
 import { UPGRADE, WORLDLY } from '../game/upgrades'
-import { useFrame, useGame, useGameEvent, useRunner } from './runner'
+import { scene as made } from './late'
+import { settle, useFrame, useGame, useGameEvent, usePointer, useRunner } from './runner'
 
 /** How big the site's drawn, for how far back the camera is. */
 export const scaleFor = (zoom: number) => (zoom ? Math.exp(-2.3 * zoom - 0.9 * zoom ** 3) : 1)
@@ -86,6 +87,18 @@ const airFor = (owned: Owned) => ({
   oil: owned.oil ? 1 : 0,
 })
 
+/** About as fast as anything out there goes, and how many dots it can move before anybody'd notice. */
+const FASTEST = 8
+const JUMPS = 1
+/**
+ * Seconds until anything will have moved enough to see. From right up in space that's hardly ever, so
+ * there's no sense in drawing it all again for every frame. It's never less than thirty a second.
+ */
+const restFor = (far: number, tall: number) => {
+  const rest = (JUMPS * 2 * HALF * far) / (tall * FASTEST)
+  return rest < 0.024 ? 0 : Math.min(0.0333, rest)
+}
+
 /** How far down the planet goes, to leave room for him over the top of it. */
 const LOW = -0.2
 const towards = (from: number, to: number, part: number) => from + (to - from) * part
@@ -139,8 +152,21 @@ export const World = ({ children }: { children: ReactNode }) => {
   const { game } = runner
   const land = useRef<HTMLCanvasElement>(null)
   const page = useRef<HTMLDivElement>(null)
-  const scene = useRef<Scene | ReturnType<typeof makePlain> | null>(null)
-  const at = useRef({ zoom: -1, speed: 0, lean: 0, to: 0, smog: 0, bare: 0, oil: 0, checked: 0 })
+  const scene = useRef<Scene>(null)
+  const at = useRef({
+    zoom: -1,
+    speed: 0,
+    lean: 0,
+    to: 0,
+    smog: 0,
+    bare: 0,
+    oil: 0,
+    checked: 0,
+    where: '',
+    faint: '',
+    rest: 0,
+    low: 0,
+  })
   const him = useRef<{ giant: Giant | null; nudge: [number, number, number]; low: number }>({
     giant: null,
     nudge: [0, 0, 0],
@@ -150,6 +176,8 @@ export const World = ({ children }: { children: ReactNode }) => {
   const clock = useRef(0)
   const drift = useRef(0)
   const calm = useRef(false)
+  /** How big it is on the screen. It's told, because asking means laying the whole page out. */
+  const size = useRef({ wide: 0, tall: 0 })
   const town = useRef<Look | null>(null)
   /** Whatever's been stopped on the page until it's near enough to see. */
   const waiting = useRef<Animation[]>([])
@@ -159,6 +187,30 @@ export const World = ({ children }: { children: ReactNode }) => {
   }
   useEffect(() => {
     calm.current = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const canvas = land.current!
+    const measure = () => {
+      size.current = { wide: canvas.clientWidth, tall: canvas.clientHeight }
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(canvas)
+    return () => watch.disconnect()
+  }, [])
+  useEffect(() => {
+    const box = page.current!
+    const gone = (event: Event) => {
+      if ((event as ContentVisibilityAutoStateChangeEvent).skipped) settle(event.target as Element)
+    }
+    const began = ({ target }: Event) => {
+      if (!(target as Element).checkVisibility({ contentVisibilityAuto: true }))
+        settle(target as Element)
+    }
+    box.addEventListener('contentvisibilityautostatechange', gone)
+    box.addEventListener('animationstart', began)
+    return () => {
+      box.removeEventListener('contentvisibilityautostatechange', gone)
+      box.removeEventListener('animationstart', began)
+    }
   }, [])
   useGameEvent((event) => {
     if (event.type !== 'boss' || calm.current) return
@@ -168,21 +220,19 @@ export const World = ({ children }: { children: ReactNode }) => {
   // It's all made ready a bit before it's wanted, while there's nothing much else going on.
   const soon = useGame((one) => one.has('screen') || one.has('sequence') || one.has('dark'))
 
-  useEffect(() => {
-    const move = ({ clientX }: PointerEvent) => {
-      at.current.to = (clientX / innerWidth) * 2 - 1
-    }
-    window.addEventListener('pointermove', move, { passive: true })
-    return () => window.removeEventListener('pointermove', move)
-  }, [])
+  usePointer((x) => {
+    at.current.to = (x / innerWidth) * 2 - 1
+  })
 
   useEffect(() => {
     if (!soon || !land.current) return
     let waiting = 0
     const more = () => {
       if (!land.current) return
-      scene.current ??= makeScene(land.current) ?? makePlain(land.current)
-      if (!scene.current.ready()) waiting = window.setTimeout(more, 90)
+      const all = made.now()
+      if (!all) void made.load()
+      else scene.current ??= all.makeWorld(land.current)
+      if (!scene.current?.ready()) waiting = window.setTimeout(more, 90)
     }
     waiting = window.setTimeout(more, 600)
     return () => clearTimeout(waiting)
@@ -244,6 +294,12 @@ export const World = ({ children }: { children: ReactNode }) => {
     if (!canvas || !box) return
     const back = game.state.stage === 'ending'
     const to = game.zoom()
+    const all = made.now()
+    // It stays where it is until there's a world for it to be in.
+    if (!all) {
+      if (to) void made.load()
+      return 0.1
+    }
     if (current.zoom < 0) current.zoom = to
     // It gets going slowly and it stops slowly. There's never a moment when it sets off.
     const step = Math.min(dt, 0.05)
@@ -255,19 +311,23 @@ export const World = ({ children }: { children: ReactNode }) => {
       current.speed = 0
     }
     current.lean += (current.to - current.lean) * Math.min(1, dt * 1.6)
+    // Once it's as good as there it's there, and then the page doesn't have to be moved any more.
+    if (Math.abs(current.to - current.lean) < 5e-4) current.lean = current.to
 
     if (!current.zoom) {
-      if (box.style.transform) box.style.transform = box.style.opacity = ''
+      if (current.where)
+        box.style.transform = box.style.opacity = current.where = current.faint = ''
       if (box.dataset.far) {
         delete box.dataset.far
         wake()
       }
-      runner.rest = 0
-      canvas.style.visibility = 'hidden'
-      return
+      runner.settle(0)
+      if (canvas.style.visibility !== 'hidden') canvas.style.visibility = 'hidden'
+      // There's no world yet, so all there is to do is keep an eye out for one.
+      return to ? 0 : 0.1
     }
-    canvas.style.visibility = ''
-    scene.current ??= makeScene(canvas) ?? makePlain(canvas)
+    if (canvas.style.visibility) canvas.style.visibility = ''
+    scene.current ??= all.makeWorld(canvas)
     if (process.env.NODE_ENV === 'development') Object.assign(window, { scene: scene.current })
 
     pose(dt)
@@ -284,7 +344,7 @@ export const World = ({ children }: { children: ReactNode }) => {
       const { giant } = him.current
       if (giant)
         for (const mood of ['smile', 'cross', 'rest'] as const)
-          scene.current.pose(pictureOf({ ...giant, mood }))
+          scene.current.pose(all.pictureOf({ ...giant, mood }))
     }
     const air = airFor((town.current ??= lookFor(game)).owned)
     const ease = 1 - Math.exp(-dt * 0.7)
@@ -293,19 +353,32 @@ export const World = ({ children }: { children: ReactNode }) => {
 
     const scale = scaleFor(current.zoom)
     const shown = Math.max(0, Math.min(1, (scale - PAGE_FROM) / (PAGE_TO - PAGE_FROM)))
+    const { zoom, lean, smog, bare, oil } = current
     const sight: Sight = {
-      ...current,
+      zoom,
+      lean,
+      smog,
+      bare,
+      oil,
       scale,
       page: shown < 1 ? 1 : 0,
       drift: drift.current,
       ...him.current,
     }
-    const camera = scene.current.draw(seconds, dt, sight)
+    const { wide, tall } = size.current
+    const camera = scene.current.draw(
+      seconds,
+      dt - Math.max(0, current.rest - 1 / 60),
+      sight,
+      wide,
+      tall
+    )
     if (!camera) return
     // It's all still there, but nothing on it gets worked out unless somebody can see it.
     const far = !shown ? 'gone' : scale < 0.72 ? 'off' : undefined
-    runner.rest = far === 'gone' ? Infinity : far ? 0.16 : 0
+    runner.settle(far === 'gone' ? Infinity : far ? 0.16 : 0)
     if (box.dataset.far !== far) {
+      if (far === 'gone') settle(box)
       if (far) box.dataset.far = far
       else delete box.dataset.far
       // From a long way off there's no telling whether anything on it's moving. Whatever goes on for
@@ -318,8 +391,21 @@ export const World = ({ children }: { children: ReactNode }) => {
         for (const one of waiting.current) one.pause()
       }
     }
-    box.style.opacity = shown < 1 ? String(shown) : ''
-    if (shown) box.style.transform = pageAt(camera, canvas.clientWidth, canvas.clientHeight)
+    const faint = shown < 1 ? String(shown) : ''
+    if (faint !== current.faint) box.style.opacity = current.faint = faint
+    const where = shown ? pageAt(camera, wide, tall) : current.where
+    if (where !== current.where) box.style.transform = current.where = where
+    const { nudge, giant, low } = him.current
+    const still =
+      !current.speed &&
+      current.lean === current.to &&
+      Math.abs(low - current.low) < 1e-5 &&
+      !nudge.some((one) => Math.abs(one) > 1e-4) &&
+      !(giant && (giant.shake > 0.01 || giant.swipe >= 0 || giant.up % 1 || giant.sits % 1)) &&
+      !scene.current.busy(seconds)
+    current.low = low
+    current.rest = still ? restFor(camera.far, tall) : 0
+    return current.rest
   })
 
   return (

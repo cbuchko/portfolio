@@ -53,8 +53,8 @@ export const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) =>
     }, 60)
     setTimeout(() => setShown((now) => (now?.key === key ? undefined : now)), 2100)
   })
-  useFrame(() => {
-    if (!shown || !box.current) return
+  const wake = useFrame(() => {
+    if (!shown || !box.current) return Infinity
     const target = root.current?.querySelector(shown.selector)?.getBoundingClientRect()
     const view = root.current?.querySelector('.view')?.getBoundingClientRect()
     if (!target?.width || !view) {
@@ -74,6 +74,7 @@ export const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) =>
     box.current.style.width = `${right - left}px`
     box.current.style.height = `${bottom - top}px`
   })
+  useEffect(wake, [shown, wake])
   if (!shown) return null
   return (
     <div key={shown.key} ref={box} className="changed" aria-hidden>
@@ -94,12 +95,13 @@ export const Effects = ({
   root: RefObject<HTMLDivElement | null>
   stageRef: RefObject<Stage | null>
 }) => {
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const glass = useRef<HTMLDivElement>(null)
   /** Which side of the button the last number went to. */
   const side = useRef(1)
-  const { game } = useRunner()
-  const pointer = useRef({ x: 0, y: 0, at: 0 })
+  const runner = useRunner()
+  const { game } = runner
   const pressed = useRef(0)
+  const wake = useFrame((dt) => (stageRef.current?.frame(dt) ? 0 : Infinity))
   const sold = useRef(0)
   const quiet = useRef<Partial<Record<Who, number>>>({})
   const pressing = useRef({ amount: 0, at: 0 })
@@ -116,64 +118,45 @@ export const Effects = ({
   )
 
   useEffect(() => {
-    if (!canvas.current || !root.current) return
-    const made = new Stage(canvas.current, root.current)
+    if (!glass.current || !root.current) return
+    const made = new Stage(glass.current, root.current, wake)
     stageRef.current = made
     made.calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const fit = () => made.fit()
-    const move = ({ clientX, clientY }: PointerEvent) => {
-      pointer.current = { x: clientX, y: clientY, at: performance.now() }
-    }
-    const wake = () => {
+    const press = () => {
       pressed.current = performance.now()
       sound.wake()
     }
     const hidden = () => (document.hidden ? sound.sleep() : sound.wake())
     window.addEventListener('resize', fit)
-    window.addEventListener('pointermove', move, { passive: true })
-    window.addEventListener('pointerdown', wake)
-    window.addEventListener('keydown', wake)
+    window.addEventListener('pointerdown', press)
+    window.addEventListener('keydown', press)
     document.addEventListener('visibilitychange', hidden)
     return () => {
       window.removeEventListener('resize', fit)
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerdown', wake)
-      window.removeEventListener('keydown', wake)
+      window.removeEventListener('pointerdown', press)
+      window.removeEventListener('keydown', press)
       document.removeEventListener('visibilitychange', hidden)
       sound.stop()
+      made.stop()
       stageRef.current = null
     }
-  }, [root, stageRef, game])
+  }, [root, stageRef, wake])
 
   const back = useGame(({ state }) => state.stage === 'ending')
 
   useEffect(() => sound.play(tune, musical, back), [tune, musical, back])
 
-  useFrame((dt, now) => {
-    const made = stageRef.current
-    if (!made) return
-    const { stage, owned } = game.state
-    const care = game.care()
-    made.wear(care.page, care.type)
-    // Nobody's counted one by one after a while. There are just more of them.
-    const most = innerWidth < 860 ? 8 : 18
-    const come =
-      Math.min(owned.photo ?? 0, 5) +
-      Math.floor(Math.log10(Math.max(1, game.rates.perSecond)) * 1.7)
-    made.crowd = stage === 'site' && !game.zoom() ? Math.min(most, come) : 0
-    // They're on the page as well, so they don't get left standing about on the hills.
-    if (game.zoom()) made.empty()
-    made.frame(dt, now)
-  })
-
   useGameEvent((event) => {
     const made = stageRef.current
     if (!made) return
-    const { page, button: buttoned } = game.care()
+    const { page, type, button: buttoned } = game.care()
+    const { pointer } = runner
+    made.wear(page, type)
     const at = (selector: string) => made.middle(selector)
     /** The pointer if it is what did it, or else the button. */
     const hand = () => {
-      const { x, y, at: when } = pointer.current
+      const { x, y, at: when } = pointer
       const button = document.activeElement?.matches('.refresh')
         ? document.activeElement.getBoundingClientRect()
         : null
@@ -229,7 +212,7 @@ export const Effects = ({
         const { from, amount, purse } = event
         if (purse === 'cash') {
           const spot = from.startsWith('lot-')
-            ? pointer.current
+            ? pointer
             : at(from === 'call' ? '.phone' : `[data-ad="${from.slice(3)}"]`)
           sound.coin()
           if (spot) {
@@ -239,7 +222,7 @@ export const Effects = ({
           break
         }
         if (purse === 'votes') {
-          const { x, y } = pointer.current
+          const { x, y } = pointer
           made.say(x, y - 20, `+${short(amount)} votes`, '#4a7bff', 26)
           break
         }
@@ -272,7 +255,7 @@ export const Effects = ({
       }
       case 'milestone': {
         if (handled()) sound.milestone()
-        const { x, y } = pointer.current
+        const { x, y } = pointer
         made.burst(x, y, 26, BITS, { speed: 320, up: 120 })
         made.say(x, y - 30, `${UPGRADE[event.id].title}: all worth ×2!`, '#ffb52e', 26)
         break
@@ -287,8 +270,8 @@ export const Effects = ({
         if (event.byHand && event.lucky) sound.feature()
         else if (event.byHand) sound.fixed()
         const { x, y } = event.byHand
-          ? pointer.current
-          : (at(`.walker[data-who="${event.lucky ? 'magpie' : 'mole'}"]`) ?? pointer.current)
+          ? pointer
+          : (at(`.walker[data-who="${event.lucky ? 'magpie' : 'mole'}"]`) ?? pointer)
         if (event.lucky) {
           made.say(x, y - 10, 'Lucky! ×5', '#f0a800', 34)
           made.burst(x, y, 60, ['#ffd23e', '#fff2a8', '#f08a24'], {
@@ -359,7 +342,7 @@ export const Effects = ({
       }
       case 'combined': {
         const spot = at('.mixing')
-        const { x, y } = spot ?? pointer.current
+        const { x, y } = spot ?? pointer
         if (event.found) sound.feature()
         else sound.good()
         made.say(x, y - 30, COMBOS[event.combo].name, '#ffb52e', 26)
@@ -367,7 +350,7 @@ export const Effects = ({
         break
       }
       case 'table': {
-        const { x, y } = pointer.current
+        const { x, y } = pointer
         if (event.what === 'pushed') {
           sound.streak(Math.min(8, event.chain ?? 1))
           const many = Math.round((event.by ?? 0) * 1000) / 10
@@ -383,7 +366,7 @@ export const Effects = ({
         break
       }
       case 'taken': {
-        const { x, y } = pointer.current
+        const { x, y } = pointer
         if (event.whole) {
           sound.feature()
           made.say(x, y - 40, `All three! ${KINDS[event.whole].does}`, '#ffb52e', 30)
@@ -500,5 +483,5 @@ export const Effects = ({
     }
   })
 
-  return <canvas ref={canvas} className="stage" aria-hidden />
+  return <div ref={glass} className="stage" aria-hidden />
 }

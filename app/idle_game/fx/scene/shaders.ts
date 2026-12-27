@@ -103,7 +103,8 @@ const INSTANCE = `
 layout(location = 0) in vec3 point;
 layout(location = 1) in vec3 normal;
 layout(location = 2) in vec3 paint;
-layout(location = 3) in vec3 made;
+layout(location = 3) in vec2 picture;
+layout(location = 7) in float made;
 layout(location = 4) in vec4 spotted;
 layout(location = 5) in vec4 sized;
 layout(location = 6) in vec4 timed;
@@ -142,10 +143,10 @@ void main() {
   colour = paint;
   local = point * sized.xyx;
   plain = normal;
-  uv = made.yz;
-  kind = vec2(made.x, sized.z);
+  uv = picture;
+  kind = vec2(made, sized.z);
   // No two buildings are quite the same colour, or it'd look like somebody'd only built one.
-  if (made.x > 1.5 && made.x < 3.5) {
+  if (made > 1.5 && made < 3.5) {
     float own = sized.w;
     colour *= own < 0.3 ? vec3(1.12, 0.86, 0.72) : own < 0.55 ? vec3(0.8, 0.95, 1.12) : own < 0.75 ? vec3(1.08, 1.02, 0.86) : vec3(0.74, 0.76, 0.84);
     kind.y += floor(own * 50.0) * 64.0;
@@ -465,3 +466,8 @@ void main() {
   result = vec4(lit * seen, ink.a * (behind > 0.5 ? 1.0 : dim));
 }`,
 }
+
+/** Where the page is. It isn't any colour, it's only in the way. */
+export const HOLE = `${HEAD}
+uniform vec4 corners[4];
+void main() { gl_Position = corners[gl_VertexID]; }`

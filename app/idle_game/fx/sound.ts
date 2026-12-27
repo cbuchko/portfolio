@@ -15,6 +15,10 @@ const semitones = (from: number, steps: number) => from * 2 ** (steps / 12)
 const C4 = 261.63
 /** Seconds of tune that are always ready to go, so a busy moment on the page can't put a hole in it. */
 const AHEAD = 0.9
+/** How often it gets topped up, which has to be well inside that. */
+const TOPS_UP = 250
+/** Seconds of nothing at all before the whole lot's switched off. It isn't free, even when it's quiet. */
+const RESTS = 12
 
 // Steps up from C. Sixty-four eighths, eight bars of eight.
 const TUNE = [
@@ -183,6 +187,10 @@ class Sound {
   private back = false
   private climb = 0
   private lastClick = 0
+  /** When the last thing that's been asked for finishes, and what's waiting for that. */
+  private until = 0
+  private rests = 0
+  private resting = false
   playing = false
   effectsOn = true
   musicOn = true
@@ -246,7 +254,26 @@ class Sound {
       for (let at = 0; at < data.length; at++) data[at] = Math.random() * 2 - 1
       this.level()
     }
-    if (this.audio.state === 'suspended' && !document.hidden) void this.audio.resume()
+    this.stir()
+  }
+
+  /** Switches it on, if it's off, and back off again once there's been nothing for a while. */
+  private stir() {
+    if (!this.audio || document.hidden) return
+    if (this.audio.state === 'suspended') void this.audio.resume()
+    this.resting = false
+    if (this.rests) return
+    const look = () => {
+      this.rests = 0
+      if (this.audio?.state !== 'running' || this.timer || this.song) return
+      const left = this.until + RESTS - this.audio.currentTime
+      if (left > 0) this.rests = window.setTimeout(look, left * 1000 + 100)
+      else {
+        this.resting = true
+        void this.audio.suspend()
+      }
+    }
+    this.rests = window.setTimeout(look, RESTS * 1000)
   }
 
   sleep() {
@@ -280,14 +307,18 @@ class Sound {
     this.music.gain.setTargetAtTime(on ? 0.16 : 0, this.audio.currentTime, 0.4)
     if (on && !this.timer) {
       this.next = this.audio.currentTime + 0.1
-      this.timer = window.setInterval(this.schedule, 90)
+      this.timer = window.setInterval(this.schedule, TOPS_UP)
+      this.stir()
     } else if (!on && this.timer) {
       clearInterval(this.timer)
       this.timer = 0
+      this.stir()
     }
   }
 
   stop() {
+    clearTimeout(this.rests)
+    this.rests = 0
     clearInterval(this.timer)
     this.timer = 0
     clearInterval(this.spins)
@@ -408,6 +439,7 @@ class Sound {
     tone.connect(gain).connect(to)
     tone.start(start)
     tone.stop(start + long + 0.02)
+    this.until = Math.max(this.until, start + long)
   }
 
   private noise(
@@ -436,10 +468,14 @@ class Sound {
     source.connect(filter).connect(gain).connect(to)
     source.start(start, Math.random() * 0.5)
     source.stop(start + long + 0.02)
+    this.until = Math.max(this.until, start + long)
   }
 
   private ready() {
-    return this.effectsOn && this.audio?.state === 'running'
+    if (!this.effectsOn || !this.audio || document.hidden) return false
+    if (!this.resting) return this.audio.state === 'running'
+    this.stir()
+    return true
   }
 
   private run(steps: number[], gap: number, long: number, shape: Shape, loud: number) {
@@ -530,6 +566,7 @@ class Sound {
     this.song = this.muted ? null : song
     this.level()
     if (!this.audio || !this.deck) return
+    this.stir()
     const { currentTime: now } = this.audio
     // Whatever was left of the last one goes with it.
     this.deck.disconnect()
@@ -541,7 +578,7 @@ class Sound {
     this.noise(0.05, 700, 0.5, { to: this.deck })
     this.groove = 0
     this.down = now + 0.35
-    this.spins = window.setInterval(this.goRound, 90)
+    this.spins = window.setInterval(this.goRound, TOPS_UP)
   }
 
   /** A hand on it stops it, for as long as it's there. */

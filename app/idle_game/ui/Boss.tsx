@@ -51,9 +51,11 @@ const Cursors = () => {
               } as CSSProperties
             }
           >
-            <svg viewBox="0 0 14 20">
-              <path d="M1 1v15.500l3.700-3.500 2.500 5.800 2.600-1.100-2.500-5.700h4.900z" />
-            </svg>
+            <b>
+              <svg viewBox="0 0 14 20">
+                <path d="M1 1v15.500l3.700-3.500 2.500 5.800 2.600-1.100-2.500-5.700h4.900z" />
+              </svg>
+            </b>
           </i>
         )
       })}
@@ -94,8 +96,8 @@ const Handle = () => {
   const frame = useRef<HTMLSpanElement>(null)
   useFrame(() => {
     const now = game.state.planet.attack
-    if (frame.current && now)
-      frame.current.style.transform = `translate(${now.x * 100}%, ${now.y * 100}%) rotate(${now.turn}deg)`
+    if (!frame.current || !now) return 0.1
+    frame.current.style.transform = `translate(${now.x * 100}%, ${now.y * 100}%) rotate(${now.turn}deg)`
   })
   if (!shoved) return null
   const down = (event: PointerEvent<HTMLDivElement>) => {
@@ -135,6 +137,7 @@ const Handle = () => {
 
 /** What goes over the top of the planet. */
 export const BossView = () => {
+  useControls()
   const frozen = useGame(({ state }) => state.planet.frozen > 0)
   const over = useGame(({ state }) => state.planet.phase === 'beaten')
   const shouting = useGame(({ state }) => state.planet.attack?.sort === 'rant')
@@ -184,7 +187,7 @@ const pauseHim = (game: Parameters<typeof boss.pause>[0]) => {
 }
 
 /** The keys, for anybody who'd rather. */
-export const useControls = () => {
+const useControls = () => {
   const { act, game } = useRunner()
   const planet = useGame(({ state }) => state.stage === 'planet')
   useEffect(() => {

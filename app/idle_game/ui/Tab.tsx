@@ -91,12 +91,13 @@ export const Tab = () => {
     }
     look()
     // The page's own title can turn up after this one.
-    const keep = setInterval(() => {
+    const keep = new MutationObserver(() => {
       if (!document.hidden && document.title !== name) document.title = name
-    }, 1000)
+    })
+    keep.observe(document.head, { childList: true, characterData: true, subtree: true })
     document.addEventListener('visibilitychange', look)
     return () => {
-      clearInterval(keep)
+      keep.disconnect()
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', look)
     }

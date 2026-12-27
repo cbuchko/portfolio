@@ -7,9 +7,8 @@ import { CAUSES, SPEECHES } from '../game/story'
 import type { Wants } from '../game/types'
 import { TEMPERS } from '../game/words'
 import { company, Logo } from './parts'
-import { Bidding, Deciding } from './Rivals'
 import { useGame, useRunner } from './runner'
-import { Table } from './Table'
+import { end } from './late'
 
 /**
  * Everything that wants an answer, one at a time. Each of them is a different object, so it's plain
@@ -169,6 +168,8 @@ const Speech = () => {
 
 // ————————————————————————————————————————————————— a protest
 
+/** How many different times they all nod at. */
+const BEATS = 7
 const HEADS = Array.from({ length: 26 }, (_, at) => ({
   x: at * 24 + ((at * 37) % 11),
   y: 30 + ((at * 53) % 14),
@@ -220,16 +221,25 @@ const Protest = () => {
           </span>
         </Placard>
       </div>
-      <svg className="heads" viewBox="0 0 620 60" preserveAspectRatio="none" aria-hidden>
-        {HEADS.map(({ x, y, r }, at) => (
-          <g key={at} style={{ animationDelay: `${(at % 7) * -0.19}s` }}>
-            <circle cx={x} cy={y} r={r} />
-            <path
-              d={`M${x - r * 1.7} 64 Q${x - r * 1.6} ${y + r} ${x} ${y + r} T${x + r * 1.7} 64z`}
-            />
-          </g>
+      <div className="heads" aria-hidden>
+        {Array.from({ length: BEATS }, (_, beat) => (
+          <i key={beat} style={{ animationDelay: `${beat * -0.19}s` }}>
+            <svg viewBox="0 0 620 60" preserveAspectRatio="none">
+              {HEADS.map(
+                ({ x, y, r }, at) =>
+                  at % BEATS === beat && (
+                    <g key={at} fill={at % 3 === 2 ? '#241d17' : undefined}>
+                      <circle cx={x} cy={y} r={r} />
+                      <path
+                        d={`M${x - r * 1.7} 64 Q${x - r * 1.6} ${y + r} ${x} ${y + r} T${x + r * 1.7} 64z`}
+                      />
+                    </g>
+                  )
+              )}
+            </svg>
+          </i>
         ))}
-      </svg>
+      </div>
     </div>
   )
 }
@@ -285,6 +295,10 @@ const Waiting = () => {
     </p>
   )
 }
+
+const Bidding = end.part((all) => all.Bidding)
+const Deciding = end.part((all) => all.Deciding)
+const Table = end.part((all) => all.Table)
 
 export const Wanted = () => {
   const what = useGame((game) => queue.front(game))

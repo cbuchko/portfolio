@@ -783,8 +783,8 @@ export const MODELS = {
 } satisfies Record<string, (s: Shape) => void>
 
 export type Model = keyof typeof MODELS
-export const build = (name: Model) => {
-  const shape = new Shape()
+export const build = (name: Model, detail = 1) => {
+  const shape = new Shape(detail)
   ;(MODELS[name] as (s: Shape) => void)(shape)
-  return new Float32Array(shape.data)
+  return shape.data
 }

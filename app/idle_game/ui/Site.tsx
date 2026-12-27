@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { SIGN, WORN, WORN_WORD } from '../game/story'
 import { full, long, short } from '../game/numbers'
 import { film } from '../game/captions'
@@ -10,8 +10,18 @@ import type { Post } from '../game/types'
 import { combined, website } from '../game/websites'
 import { Mashed, MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
-import { Arcade, Asked, Cameras, Globe, Lenses, Pond, Records, Search, Stickers } from './Pages'
+import { pages } from './late'
 import { useFrame, useGame, usePageFrame, useRunner, write } from './runner'
+
+const Arcade = pages.part((all) => all.Arcade)
+const Asked = pages.part((all) => all.Asked)
+const Cameras = pages.part((all) => all.Cameras)
+const Globe = pages.part((all) => all.Globe)
+const Lenses = pages.part((all) => all.Lenses)
+const Pond = pages.part((all) => all.Pond)
+const Records = pages.part((all) => all.Records)
+const Search = pages.part((all) => all.Search)
+const Stickers = pages.part((all) => all.Stickers)
 
 /** The line that was here before anybody was. One word of it's gone, until it isn't. */
 export const Sign = () => {
@@ -34,14 +44,20 @@ export const Sign = () => {
 const HOLD_AFTER = 0.28
 const HOLD_EVERY = 0.12
 
-const Refresh = () => {
-  const { act, game } = useRunner()
+/** `main` is the one that's on the page. */
+const Refresh = ({ main }: { main?: boolean }) => {
+  const runner = useRunner()
+  const { act, game } = runner
   const held = useRef(-1)
   const button = useRef<HTMLButtonElement>(null)
+  const warmth = useRef('')
   const press = () => act((now) => now.press())
   useFrame((dt) => {
-    button.current?.style.setProperty('--heat', game.state.heat.toFixed(2))
-    if (held.current < 0) return
+    const heat = game.state.heat.toFixed(2)
+    if (heat !== warmth.current) button.current?.style.setProperty('--heat', heat)
+    warmth.current = heat
+    // It's woken up by whoever presses it.
+    if (held.current < 0) return game.state.heat > 0 ? 0.05 : Infinity
     held.current += dt
     if (!game.has('hold')) return
     while (held.current > HOLD_AFTER) {
@@ -49,6 +65,21 @@ const Refresh = () => {
       press()
     }
   })
+  useEffect(() => {
+    const view = button.current?.closest('.view')
+    if (!main || !button.current || !view) return
+    const watch = new IntersectionObserver(
+      (all) => {
+        runner.away = !all.at(-1)!.isIntersecting
+      },
+      { root: view, rootMargin: '-20px 0px' }
+    )
+    watch.observe(button.current)
+    return () => {
+      watch.disconnect()
+      runner.away = true
+    }
+  }, [main, runner])
   useEffect(() => {
     const up = () => (held.current = -1)
     window.addEventListener('pointerup', up)
@@ -94,7 +125,8 @@ const Refresh = () => {
 /** Whichever of the buttons can be seen right now. */
 export const buttonBox = () =>
   (
-    document.querySelector('.pc .pinned .refresh') ?? document.querySelector('.pc .site .refresh')
+    document.querySelector('.pc .pinned .refresh') ??
+    document.querySelector('.pc .view:not([data-small]) .site .refresh')
   )?.getBoundingClientRect()
 
 /**
@@ -102,18 +134,9 @@ export const buttonBox = () =>
  * press. It stays at the top, so there's never any going back to look for it.
  */
 export const Pinned = ({ small }: { small: boolean }) => {
-  const [away, setAway] = useState(false)
-  const next = useRef(0)
-  useFrame((_, now) => {
-    if (now < next.current) return
-    next.current = now + 100
-    const button = document.querySelector('.pc .site .refresh')?.getBoundingClientRect()
-    const view = document.querySelector('.pc .view')?.getBoundingClientRect()
-    if (!view) return
-    const gone = small || !button || button.bottom < view.top + 20 || button.top > view.bottom - 20
-    if (gone !== away) setAway(gone)
-  })
-  if (!away) return null
+  const runner = useRunner()
+  const away = useGame(() => runner.away)
+  if (!small && !away) return null
   return (
     <div className="pinned">
       <Refresh />
@@ -135,6 +158,7 @@ const Counter = () => {
       Math.floor(game.then(game.state.lifetime))
     )
     write(number.current, count < 1e15 ? full(count) : long(count))
+    return game.visiting < 0 ? 0.1 : 0
   }, number)
   return (
     <p className="count" data-bit>
@@ -214,6 +238,40 @@ const Nav = () => {
   )
 }
 
+/** Seconds between one gleam and the next, how long it takes, and how long it waits to start with. */
+const GLEAM = { every: 9, lasts: 5, first: 2 }
+
+/** A light going slowly over the title. It has to be painted, so it's only painted when it moves. */
+const Name = ({ name, gleams }: { name: string; gleams: boolean }) => {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const since = useRef(-GLEAM.first)
+  const calm = useRef(false)
+  useEffect(() => {
+    calm.current = matchMedia('(prefers-reduced-motion: reduce)').matches
+  }, [])
+  usePageFrame((dt) => {
+    if (!heading.current || !gleams || calm.current) return Infinity
+    since.current += dt
+    const at = since.current / GLEAM.lasts
+    if (at < 0) return -since.current
+    if (at >= 1) {
+      heading.current.style.backgroundPosition = '100% 0'
+      since.current = GLEAM.lasts - GLEAM.every
+      return -since.current
+    }
+    const eased = at < 0.5 ? 2 * at * at : 1 - 2 * (1 - at) ** 2
+    heading.current.style.backgroundPosition = `${((1 - eased) * 100).toFixed(1)}% 0`
+    return 0.033
+  }, heading)
+  return (
+    <h1 ref={heading} className="name" data-bit>
+      {name.split(' ').map((word) => (
+        <span key={word}>{word} </span>
+      ))}
+    </h1>
+  )
+}
+
 const Hero = () => {
   const care = useGame((game) => game.care().hero)
   const titled = useGame((game) => game.shows('title'))
@@ -235,13 +293,7 @@ const Hero = () => {
       )}
       <div className="hero-words">
         {care > 3 && <p className="presents">A film by, about and for</p>}
-        {titled && (
-          <h1 className="name" data-bit key={name}>
-            {name.split(' ').map((word) => (
-              <span key={word}>{word} </span>
-            ))}
-          </h1>
-        )}
+        {titled && <Name key={`${name} ${care > 3}`} name={name} gleams={care > 3} />}
         {tagline && care > 0 && (
           <p className="tagline" data-bit>
             {tagline}
@@ -249,7 +301,7 @@ const Hero = () => {
         )}
         {!boxed && <div className="plain">{plain ? <Words key={line} /> : <Sign />}</div>}
         <Counter />
-        <Refresh />
+        <Refresh main />
       </div>
     </Part>
   )

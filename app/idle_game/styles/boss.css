@@ -177,9 +177,12 @@
   stroke: #15171c;
   stroke-linejoin: round;
   stroke-width: 1.3;
+}
+.cursors b {
+  display: block;
   animation: cursor-press 1.6s var(--wait) infinite;
 }
-.cursors[data-quick] svg {
+.cursors[data-quick] b {
   animation-duration: 0.8s;
 }
 @keyframes cursor-in {
@@ -244,13 +247,18 @@
   border-color: var(--bar-ink);
 }
 .pc .power[data-first] {
+  position: relative;
   border-color: var(--go);
-  animation: power-first 0.7s ease-in-out infinite alternate;
 }
-@keyframes power-first {
-  to {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--go) 35%, transparent);
-  }
+.pc .power[data-first]::after {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--go) 35%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: glow 0.7s ease-in-out infinite alternate;
+  content: '';
 }
 .pc .power[data-always] {
   border-color: transparent;

@@ -8,63 +8,19 @@ type Mote = {
   life: number
   size: number
   colour: string
-  turn: number
-  spin: number
   round?: boolean
-}
-type Words = {
-  x: number
-  y: number
-  text: string
-  age: number
-  size: number
-  colour: string
-  toss: number
-}
-type Visitor = {
-  x: number
-  y: number
-  toX: number
-  toY: number
-  wait: number
-  press: number
-  colour: number
-  name: string
-  clicker: boolean
-  leaving: boolean
 }
 const MOST_MOTES = 420
 /** Everything that's nearer than the page is. */
 const IN_FRONT = '.dock, .card, .popup, .cards-left > *, .table, .desk, .desk-ready'
 const MOST_WORDS = 36
-
-/** How the visitors look, going by how the page does. The first of them are all the same arrow. */
-const COATS = [
-  ['#ffffff'],
-  ['#ffffff', '#1f4fe0', '#e23b2e', '#12a05c'],
-  ['#ffffff', '#ffe9a8', '#cfe4ff', '#d9f3c4'],
-  ['#ffffff', '#ffd76a', '#ff9f9f', '#a7d2ff'],
-  ['#ffffff'],
-]
-const NAMES = [
-  'Keith',
-  'Somebody’s mother',
-  'A dentist',
-  'Belgium',
-  'Just looking',
-  'Here for the mug',
-  'Lost',
-  'A neighbour',
-  'Bored at work',
-  'The cat',
-  'Denmark',
-  'Sent by a cousin',
-  'Looking for the exit',
-  'A retired judge',
-  'Meant to be asleep',
-  'Second visit today',
-  'Three children in a coat',
-]
+/** How long some words last, in seconds, and how many places they're put in on the way. */
+const LASTS = 0.95
+const STOPS = 19
+/** How much bigger they get as they turn up. They're drawn this big, so that they're never blurred. */
+const POPS = 1.15
+/** Milliseconds between looking at what's in front of the page. */
+const LOOKS = 300
 
 const FONTS = [
   '"Times New Roman", Times, serif',
@@ -73,60 +29,60 @@ const FONTS = [
   'Archivo, "Helvetica Neue", sans-serif',
 ]
 
-const arrow = (pen: CanvasRenderingContext2D) => {
-  pen.beginPath()
-  pen.moveTo(0, 0)
-  pen.lineTo(0, 15.5)
-  pen.lineTo(3.7, 12)
-  pen.lineTo(6.2, 17.8)
-  pen.lineTo(8.8, 16.7)
-  pen.lineTo(6.3, 11)
-  pen.lineTo(11.2, 11)
-  pen.closePath()
-}
+const popAt = (age: number) =>
+  age < 0.09 ? 0.7 + (age / 0.09) * 0.45 : Math.max(1, POPS - (age - 0.09) * 1.5)
 
-/** One sheet of glass over the whole page, for everything that flies, falls or walks about. */
+/**
+ * One sheet of glass over the whole page, for everything that flies or falls. It's only there while
+ * something is. Words are drawn the once, and the browser does the moving.
+ */
 export class Stage {
-  private pen: CanvasRenderingContext2D
+  private glass = document.createElement('canvas')
+  private pen = this.glass.getContext('2d')!
   private motes: Mote[] = []
-  private words: Words[] = []
-  private visitors: Visitor[] = []
-  private arrows = new Map<string, HTMLCanvasElement>()
-  private places: DOMRect[] = []
-  /** Things in front of the page. Visitors go behind them. */
+  private words: HTMLElement[] = []
+  /** Things in front of the page. Words go behind them. */
   private covers: DOMRect[] = []
-  private button: DOMRect | null = null
-  private look = 0
-  private width = 0
-  private height = 0
-  /** Visitors keep to the page. They've got no business with the list. */
-  private bounds = { left: 0, right: 0, bottom: 0 }
+  private looked = -Infinity
   private ratio = 1
-  private blank = true
-  /** How far along the colours and the type are. Everybody visiting dresses to match. */
+  /** What was drawn on last time, so that's all there is to clean. */
+  private left = 0
+  private top = 0
+  private right = 0
+  private bottom = 0
+  /** How far along the colours and the type are. */
   private coat = 0
   private font = 0
   ink = '#000'
-  crowd = 0
-  clickers = 0
   calm = false
-  onVisitorClick?: (x: number, y: number) => void
 
+  /** `busy` is told as soon as there's something to be drawn. */
   constructor(
-    private canvas: HTMLCanvasElement,
-    private root: HTMLElement
+    private box: HTMLElement,
+    private root: HTMLElement,
+    private busy: () => void
   ) {
-    this.pen = canvas.getContext('2d')!
+    this.glass.hidden = true
+    box.append(this.glass)
     this.fit()
   }
 
   fit() {
     this.ratio = Math.min(window.devicePixelRatio || 1, 2)
-    this.width = window.innerWidth
-    this.height = window.innerHeight
-    this.canvas.width = Math.round(this.width * this.ratio)
-    this.canvas.height = Math.round(this.height * this.ratio)
-    this.look = 0
+    this.glass.width = Math.round(window.innerWidth * this.ratio)
+    this.glass.height = Math.round(window.innerHeight * this.ratio)
+    this.looked = -Infinity
+  }
+
+  stop() {
+    this.motes = []
+    this.words = []
+    this.box.replaceChildren()
+  }
+
+  wear(coat: number, font: number) {
+    this.coat = coat
+    this.font = font
   }
 
   middle(selector: string) {
@@ -134,10 +90,63 @@ export class Stage {
     return box?.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null
   }
 
+  private covered(x: number, y: number) {
+    return this.covers.some(
+      ({ left, right, top, bottom }) => x > left && x < right && y > top && y < bottom + 20
+    )
+  }
+
   /** `toss` throws it to one side to fall away, instead of letting it rise. */
   say(x: number, y: number, text: string, colour = this.ink, size = 16, toss = 0) {
-    if (this.words.length >= MOST_WORDS) this.words.shift()
-    this.words.push({ x, y, text, age: 0, size, colour, toss })
+    const now = performance.now()
+    if (now - this.looked > LOOKS) {
+      this.looked = now
+      this.covers = [...this.root.querySelectorAll(IN_FRONT)].map((one) =>
+        one.getBoundingClientRect()
+      )
+    }
+    if (this.words.length >= MOST_WORDS) this.words.shift()?.remove()
+    const { canvas, wide, tall } = this.letters(text, colour, size)
+    this.box.append(canvas)
+    this.words.push(canvas)
+    const steps = Array.from({ length: STOPS + 1 }, (_, step) => {
+      const done = step / STOPS
+      const age = done * LASTS
+      const right = x + toss * age
+      const down = toss ? y - 150 * age + 230 * age ** 2 : y - (1 - (1 - done) ** 3) * 52
+      return {
+        transform: `translate(${(right - wide / 2).toFixed(1)}px, ${(down - tall / 2).toFixed(1)}px) scale(${(popAt(age) / POPS).toFixed(3)})`,
+        // Never over something that's being read.
+        opacity: this.covered(right, down) ? 0 : done < 0.6 ? 1 : (1 - done) / 0.4,
+      }
+    })
+    canvas.animate(steps, { duration: LASTS * 1000, fill: 'forwards' }).onfinish = () => {
+      canvas.remove()
+      this.words = this.words.filter((one) => one !== canvas)
+    }
+  }
+
+  private letters(text: string, colour: string, size: number) {
+    const canvas = document.createElement('canvas')
+    const pen = canvas.getContext('2d')!
+    const font = `700 ${size * POPS}px ${FONTS[this.font]}`
+    pen.font = font
+    const wide = Math.ceil(pen.measureText(text).width + 10)
+    const tall = Math.ceil(size * POPS * 2)
+    canvas.width = wide * this.ratio
+    canvas.height = tall * this.ratio
+    canvas.style.width = `${wide}px`
+    canvas.style.height = `${tall}px`
+    pen.scale(this.ratio, this.ratio)
+    pen.font = font
+    pen.textAlign = 'center'
+    pen.lineJoin = 'round'
+    pen.strokeStyle = this.coat > 3 ? 'rgba(0,0,0,.75)' : 'rgba(255,255,255,.85)'
+    pen.lineWidth = 3
+    pen.strokeText(text, wide / 2, tall / 2)
+    pen.fillStyle = colour
+    pen.fillText(text, wide / 2, tall / 2)
+    return { canvas, wide, tall }
   }
 
   burst(
@@ -175,270 +184,46 @@ export class Stage {
         life: life * (0.6 + Math.random() * 0.6),
         size: size * (0.6 + Math.random() * 0.8),
         colour: colours[made % colours.length],
-        turn: Math.random() * 6,
-        spin: (Math.random() - 0.5) * 10,
         round,
       })
     }
+    this.busy()
   }
 
-  frame(dt: number, now: number) {
-    const { pen } = this
-    const busy = this.motes.length || this.words.length || this.visitors.length || this.crowd
-    if (!busy && this.blank) return
+  /** Moves everything on a bit, and says whether there's still anything to move. */
+  frame(dt: number) {
+    const { pen, glass, motes } = this
+    if (!motes.length && glass.hidden) return false
     pen.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
-    pen.clearRect(0, 0, this.width, this.height)
-    this.blank = !busy
-    if (!busy) return
-    this.moveVisitors(dt, now)
-    this.moveMotes(dt)
-    this.moveWords(dt)
-  }
-
-  private moveMotes(dt: number) {
-    const { pen } = this
+    pen.clearRect(this.left, this.top, this.right - this.left, this.bottom - this.top)
+    glass.hidden = !motes.length
+    this.left = this.top = 1e5
+    this.right = this.bottom = 0
     let kept = 0
-    for (const mote of this.motes) {
+    for (const mote of motes) {
       mote.age += dt
       if (mote.age >= mote.life) continue
-      this.motes[kept++] = mote
+      motes[kept++] = mote
       mote.vy += mote.fall * dt
       mote.x += mote.vx * dt
       mote.y += mote.vy * dt
-      mote.turn += mote.spin * dt
+      const { x, y, size, round } = mote
       const left = 1 - mote.age / mote.life
+      const half = size / 2
       pen.globalAlpha = Math.min(1, left * 2)
-      const half = mote.size / 2
-      if (mote.round) {
-        pen.fillStyle = mote.colour
+      pen.fillStyle = mote.colour
+      if (round) {
         pen.beginPath()
-        pen.arc(mote.x, mote.y, half * (0.4 + left * 0.6), 0, 7)
+        pen.arc(x, y, half * (0.4 + left * 0.6), 0, 7)
         pen.fill()
-      } else {
-        pen.fillStyle = mote.colour
-        pen.fillRect(
-          mote.x - half,
-          mote.y - half,
-          mote.size,
-          mote.vy > 400 && !mote.fall ? 9 : mote.size
-        )
-      }
+      } else pen.fillRect(x - half, y - half, size, size)
+      this.left = Math.min(this.left, x - half - 1)
+      this.top = Math.min(this.top, y - half - 1)
+      this.right = Math.max(this.right, x + half + 1)
+      this.bottom = Math.max(this.bottom, y + half + 1)
     }
-    this.motes.length = kept
+    motes.length = kept
     pen.globalAlpha = 1
-  }
-
-  private covered(x: number, y: number) {
-    return this.covers.some(
-      ({ left, right, top, bottom }) => x > left && x < right && y > top && y < bottom + 20
-    )
-  }
-
-  private moveWords(dt: number) {
-    const { pen } = this
-    let kept = 0
-    pen.textAlign = 'center'
-    pen.lineJoin = 'round'
-    const dark = this.coat > 3
-    for (const word of this.words) {
-      word.age += dt
-      if (word.age >= 0.95) continue
-      this.words[kept++] = word
-      // Never over something that's being read.
-      if (this.covered(word.x, word.y)) continue
-      const done = word.age / 0.95
-      const rise = 1 - (1 - done) ** 3
-      pen.globalAlpha = done < 0.6 ? 1 : (1 - done) / 0.4
-      const pop =
-        word.age < 0.09
-          ? 0.7 + (word.age / 0.09) * 0.45
-          : Math.max(1, 1.15 - (word.age - 0.09) * 1.5)
-      pen.font = `700 ${word.size * pop}px ${FONTS[this.font]}`
-      pen.strokeStyle = dark ? 'rgba(0,0,0,.75)' : 'rgba(255,255,255,.85)'
-      pen.lineWidth = 3
-      const x = word.x + word.toss * word.age
-      const y = word.toss ? word.y - 150 * word.age + 230 * word.age ** 2 : word.y - rise * 52
-      pen.strokeText(word.text, x, y)
-      pen.fillStyle = word.colour
-      pen.fillText(word.text, x, y)
-    }
-    this.words.length = kept
-    pen.globalAlpha = 1
-  }
-
-  // ————————————————————————————————————————————————— everybody else
-
-  private arrowFor(colour: string) {
-    const kept = this.arrows.get(colour)
-    if (kept) return kept
-    const canvas = document.createElement('canvas')
-    canvas.width = 32
-    canvas.height = 44
-    const pen = canvas.getContext('2d')!
-    pen.scale(2, 2)
-    pen.translate(2, 2)
-    arrow(pen)
-    pen.fillStyle = colour
-    pen.strokeStyle = '#000'
-    pen.lineWidth = 1.3
-    pen.lineJoin = 'round'
-    pen.stroke()
-    pen.fill()
-    this.arrows.set(colour, canvas)
-    return canvas
-  }
-
-  /** Everybody goes at once. */
-  empty() {
-    this.visitors = []
-  }
-
-  wear(coat: number, font: number) {
-    this.font = font
-    if (coat === this.coat) return
-    this.coat = coat
-    this.arrows.clear()
-  }
-
-  /** Reads the page a couple of times a second at most, never every frame. */
-  private lookAround(now: number) {
-    if (now < this.look) return
-    this.look = now + 300
-    this.button =
-      (
-        this.root.querySelector('.pinned .refresh') ?? this.root.querySelector('.site .refresh')
-      )?.getBoundingClientRect() ?? null
-    const view = this.root.querySelector('.view')?.getBoundingClientRect()
-    if (view) this.bounds = { left: view.left, right: view.right, bottom: view.bottom }
-    this.covers = [...this.root.querySelectorAll(IN_FRONT)].map((one) =>
-      one.getBoundingClientRect()
-    )
-    this.places = []
-    for (const element of this.root.querySelectorAll('.site [data-bit]')) {
-      const box = element.getBoundingClientRect()
-      if (box.bottom > 40 && box.top < this.bounds.bottom - 160 && box.width) this.places.push(box)
-    }
-  }
-
-  private moveVisitors(dt: number, now: number) {
-    const { pen, visitors } = this
-    this.lookAround(now)
-    const staying = visitors.filter(({ leaving }) => !leaving).length
-    if (staying < this.crowd && Math.random() < dt * 5) this.arrive()
-    else if (staying > this.crowd) {
-      const one = visitors.find(({ leaving }) => !leaving)
-      if (one) {
-        one.leaving = true
-        one.toX = -40
-        one.toY = one.y + (Math.random() - 0.5) * 300
-      }
-    }
-    let kept = 0
-    let clicking = 0
-    for (const visitor of visitors) {
-      visitor.clicker = !visitor.leaving && clicking < this.clickers
-      if (visitor.clicker) clicking += 1
-      this.walk(visitor, dt)
-      if (visitor.leaving && (visitor.x < -30 || visitor.x > this.width + 30)) continue
-      visitors[kept++] = visitor
-      const { x, y } = visitor
-      if (x > this.bounds.right - 14 || y > this.bounds.bottom - 18) continue
-      if (
-        this.covers.some(
-          ({ left, right, top, bottom }) => x > left - 14 && x < right && y > top - 20 && y < bottom
-        )
-      )
-        continue
-      const coats = COATS[this.coat]
-      const colour = coats[visitor.colour % coats.length]
-      const size = 1 - visitor.press * 0.22
-      pen.save()
-      pen.translate(visitor.x, visitor.y)
-      pen.scale(size, size)
-      pen.globalAlpha = visitor.leaving ? 0.6 : 0.92
-      pen.drawImage(this.arrowFor(colour), -2, -2, 16, 22)
-      if (this.coat > 2 && visitor.colour % 6 === 0) {
-        pen.font = `600 10px ${FONTS[this.font]}`
-        pen.textAlign = 'left'
-        const wide = pen.measureText(visitor.name).width
-        pen.fillStyle = colour
-        pen.beginPath()
-        pen.rect(11, 14, wide + 10, 15)
-        pen.fill()
-        pen.fillStyle = '#120f0e'
-        pen.fillText(visitor.name, 16, 25)
-      }
-      pen.restore()
-    }
-    visitors.length = kept
-    pen.globalAlpha = 1
-  }
-
-  private arrive() {
-    const { right, bottom } = this.bounds
-    const side = Math.random() < 0.5
-    const id = Math.floor(Math.random() * 1000)
-    this.visitors.push({
-      x: side ? -20 : Math.random() * right,
-      y: side ? Math.random() * bottom : bottom + 20,
-      toX: this.width / 2,
-      toY: this.height / 2,
-      wait: 0,
-      press: 0,
-      colour: id,
-      name: NAMES[Math.floor(Math.random() * NAMES.length)],
-      clicker: false,
-      leaving: false,
-    })
-  }
-
-  private walk(visitor: Visitor, dt: number) {
-    const dx = visitor.toX - visitor.x
-    const dy = visitor.toY - visitor.y
-    const away = Math.hypot(dx, dy)
-    visitor.press = Math.max(0, visitor.press - dt * 7)
-    if (visitor.leaving) {
-      visitor.x += (dx / (away || 1)) * 260 * dt
-      visitor.y += (dy / (away || 1)) * 260 * dt
-      return
-    }
-    if (away > 3) {
-      // Quick across the page and slow at the end, the way a hand does it.
-      const step = Math.min(away, Math.max(26, away * 3.4) * dt)
-      visitor.x += (dx / away) * step
-      visitor.y += (dy / away) * step
-      return
-    }
-    visitor.wait -= dt
-    if (visitor.wait > 0) return
-    if (visitor.clicker && this.button) {
-      const { left, top, width, height } = this.button
-      const home =
-        visitor.toX >= left &&
-        visitor.toX <= left + width &&
-        visitor.toY >= top &&
-        visitor.toY <= top + height
-      if (home) {
-        visitor.press = 1
-        this.onVisitorClick?.(visitor.x, visitor.y)
-        visitor.wait = 0.8 + Math.random() * 1.4
-        if (Math.random() < 0.8) return
-      }
-      visitor.toX = left + width * (0.12 + Math.random() * 0.76)
-      visitor.toY = top + height * (0.35 + Math.random() * 0.55)
-      return
-    }
-    const place = this.places[Math.floor(Math.random() * this.places.length)]
-    if (!place) {
-      visitor.wait = 1
-      return
-    }
-    visitor.toX = Math.min(this.bounds.right - 16, place.left + Math.random() * place.width)
-    visitor.toY = Math.max(
-      10,
-      Math.min(this.bounds.bottom - 150, place.top + Math.random() * place.height)
-    )
-    visitor.wait = 0.4 + Math.random() * 3
-    if (Math.random() < 0.4) visitor.press = 1
+    return true
   }
 }
