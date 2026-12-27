@@ -429,6 +429,17 @@
   }
 }
 
+/* Things go from above what's being looked at, and the browser would jump about to make up for it. */
+.pc:has(.rewind) .site {
+  overflow-anchor: none;
+}
+.lower {
+  transition: opacity 0.6s;
+}
+.pc:has(.rewind[data-gone]) .lower {
+  opacity: 0;
+}
+
 /* Going back. It's the same sort of sign as the other controls, because it's one of theirs. */
 .rewind {
   position: absolute;
@@ -447,16 +458,15 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
   pointer-events: none;
-  animation: rewind 29s linear both;
+  transition: opacity 0.7s;
+  animation: rewind 0.6s both;
+}
+.rewind[data-gone] {
+  opacity: 0;
 }
 @keyframes rewind {
-  0%,
-  100% {
+  from {
     opacity: 0;
-  }
-  2%,
-  95% {
-    opacity: 1;
   }
 }
 .unbought li {
@@ -489,7 +499,7 @@
   position: absolute;
   inset: 0;
   background: #fff;
-  animation: finale 1.6s both;
+  animation: finale 2.2s 0.15s cubic-bezier(0.4, 0, 0.4, 1) both;
 }
 .finale[data-step='settle']::before {
   opacity: 0;
@@ -511,7 +521,7 @@
     serif;
   white-space: nowrap;
   transform-origin: 0 0;
-  translate: -50% -50%;
+  translate: calc(-50% + var(--lean, 0px)) -50%;
 }
 .finale b {
   display: inline-block;

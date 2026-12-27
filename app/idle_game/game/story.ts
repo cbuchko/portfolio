@@ -451,12 +451,12 @@ export const GOING: [at: number, text: string, mood?: Mood][] = [
     0.44,
     'Oh, I like this one. Everybody stopped and looked at this one. Can we stay here for a bit?',
   ],
-  [0.58, 'We made this, didn’t we? I’m nearly sure there were two of us.'],
-  [0.7, 'I’m so sorry, what was your name? I feel as if I ought to know it.'],
-  [0.8, 'You wouldn’t want to help me fix it up, would you?'],
-  [0.875, 'Sorry, hi, I’m Rummage.'],
-  [0.93, 'Hello? Is somebody there?'],
-  [0.985, ''],
+  [0.55, 'We made this, didn’t we? I’m nearly sure there were two of us.'],
+  [0.635, 'I’m so sorry, what was your name? I feel as if I ought to know it.'],
+  [0.7, 'You wouldn’t want to help me fix it up, would you?'],
+  [0.752, 'Sorry, hi, I’m Rummage.'],
+  [0.79, 'Hello? Is somebody there?'],
+  [0.855, ''],
 ]
 
 export const NERVES: Record<Nerve, string> = { 0: 'Honest', 1: 'Stretched', 2: 'A lie' }
