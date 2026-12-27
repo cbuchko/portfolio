@@ -38,6 +38,7 @@
 }
 
 .score {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -47,10 +48,28 @@
   container-type: inline-size;
 }
 
+/*
+ * The number is as big as it can be, and never wider than the panel. It gives up some of that for
+ * Rummage, and there's always room above it for however much further up he pushes it.
+ */
+.score > * {
+  --size: min(calc(100cqw / (var(--digits) * 0.62)), clamp(150px, 34svh, 300px));
+  --shrunk: 0.56;
+  --head: clamp(196px, var(--size) * 0.92, 264px);
+  --up: calc(var(--head) * 0.7);
+  --further: calc(var(--up) - var(--size) * (1 - var(--shrunk)));
+}
+
+/* Only on the way up. Going back to a bare page is meant to be over before anybody looks. */
+.score[data-built] > * {
+  transition: transform 700ms cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
 /* Fills up as the score gets there. */
 .upgrade {
   position: relative;
   overflow: hidden;
+  margin-top: var(--further);
   padding: 8px 18px;
   border: 2px solid currentcolor;
   border-radius: 8px;
@@ -71,18 +90,60 @@
   transform-origin: left;
 }
 
-/* As big as it can be, and never wider than the panel. It stands on the bottom edge. */
 .score strong {
+  position: relative;
+  z-index: 1;
   font-family: 'Poppins', sans-serif;
-  font-size: min(calc(100cqw / (var(--digits) * 0.62)), clamp(150px, 34svh, 300px));
+  font-size: var(--size);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1;
   margin: 8px 0 -0.06em;
+  transform-origin: 50% 100%;
+}
+
+.score[data-built] strong {
+  transform: translateY(calc(var(--up) * -1)) scale(var(--shrunk));
+}
+
+.score[data-built] .upgrade {
+  transform: translateY(calc(var(--further) * -1));
+}
+
+/* Three of him side by side: looking, blinking, and pleased to see somebody. */
+.rummage {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--head) / 2);
+  width: var(--head);
+  aspect-ratio: 560 / 412;
+  background: url('/home/rummage.webp') 0 0 / 300% 100%;
+  transform: translateY(105%);
+}
+
+.score[data-built] .rummage {
+  transform: none;
+  animation: blink 5.2s 1.4s step-end infinite;
+}
+
+@keyframes blink {
+  0%,
+  97% {
+    background-position-x: 0;
+  }
+
+  94% {
+    background-position-x: 50%;
+  }
 }
 
 @media (max-width: 640px) {
+  /* It's small enough already. */
+  .score > * {
+    --shrunk: 0.86;
+  }
+
   .pointer {
     right: 2px;
     bottom: -10px;
@@ -94,5 +155,20 @@
 @media (hover: hover) and (pointer: fine) {
   a:hover .pointer svg {
     visibility: hidden;
+  }
+
+  a:hover .score[data-built] .rummage {
+    background-position-x: 100%;
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score[data-built] > * {
+    transition: none;
+  }
+
+  .score[data-built] .rummage {
+    animation: none;
   }
 }

@@ -22,7 +22,7 @@ const bodoni = Bodoni_Moda({
 // The game itself runs in the browser, so its title has to come from here.
 export const metadata = pageMetadata({
   title: 'Portfolio Clicker',
-  description: 'An idle game where every upgrade builds the page you’re on.',
+  description: 'An idle game about helping a raccoon rebuild his long-lost website.',
   path: '/idle_game',
 })
 

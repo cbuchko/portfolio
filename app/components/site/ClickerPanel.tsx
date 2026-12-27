@@ -4,13 +4,13 @@ import { CSSProperties, useEffect, useRef, useState } from 'react'
 import styles from './clickerPanel.module.css'
 import { Panel } from './Panel'
 
-// Buying one does to this panel what it says.
+// Buying one does to this panel what it says. Most of them are from the game.
 const UPGRADES = [
-  { title: 'Center Align', cost: 5 },
-  { title: 'Body Text', cost: 25 },
-  { title: 'Clicker Upgrade', cost: 50 },
-  { title: 'Update Title', cost: 100 },
-  { title: 'Make It Pop', cost: 250 },
+  { title: 'Centered page', cost: 5 },
+  { title: 'Body text', cost: 25 },
+  { title: 'Coloured button', cost: 50 },
+  { title: 'Proper typeface', cost: 100 },
+  { title: 'Colour scheme', cost: 250 },
 ]
 // What a click is worth with that many upgrades bought: about five clicks to the next one.
 const POWER = [1, 4, 5, 10, 30, 40]
@@ -36,7 +36,10 @@ const click = ({ clicks, score, bought }: Play): Play => {
   }
 }
 
-/** Portfolio Clicker in one panel: it starts as a bare web page and gets clicked into shape. */
+/**
+ * The game in one panel: it starts as a bare web page and gets clicked into shape. Once it's done,
+ * the raccoon whose page it is comes up from the bottom, with the number on his head.
+ */
 export const ClickerPanel = () => {
   const art = useRef<HTMLDivElement>(null)
   const pointer = useRef<HTMLSpanElement>(null)
@@ -92,7 +95,7 @@ export const ClickerPanel = () => {
       look="clicker"
       stage={bought}
       title="Portfolio Clicker"
-      line="An idle game where every upgrade builds the page you’re on."
+      line="An idle game about helping a raccoon rebuild his long-lost website."
       href="/idle_game"
       button={
         <>
@@ -119,6 +122,7 @@ export const ClickerPanel = () => {
       <div
         ref={art}
         className={styles.score}
+        data-built={built || undefined}
         style={{ '--digits': Math.max(count.length, 6) } as CSSProperties}
         aria-hidden
       >
@@ -135,6 +139,7 @@ export const ClickerPanel = () => {
           )}
         </span>
         <strong>{count}</strong>
+        <span className={styles.rummage} />
       </div>
     </Panel>
   )
