@@ -7,6 +7,12 @@ import * as friends from './friends'
  * and nobody who's waiting gives up, because their time only runs while they're being looked at.
  */
 
+/** Longer than this without a letter and they've wandered off, so it's somebody else's turn. */
+const WANDERED = 15
+
+/** Somebody in the middle of writing something shouldn't be made to stop. */
+const writing = ({ state: { blog } }: Game) => (blog.choosing || blog.out) && blog.pause < WANDERED
+
 /** A breath in between, so the last press on one of them can't land on the next. */
 const BREATH = 0.7
 
@@ -38,7 +44,9 @@ export const tick = (game: Game, dt: number) => {
   const kept = line.filter((one) => now[one])
   const next = [
     ...kept,
-    ...(Object.keys(now) as Wants[]).filter((one) => now[one] && !kept.includes(one)),
+    ...(kept.length || !writing(game) ? (Object.keys(now) as Wants[]) : []).filter(
+      (one) => now[one] && !kept.includes(one)
+    ),
   ]
   const moved = line.length > 0 && next.length > 0 && next[0] !== line[0]
   const left = moved ? BREATH : Math.max(0, breath - dt)

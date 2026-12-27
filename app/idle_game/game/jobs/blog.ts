@@ -58,6 +58,7 @@ export const about = (game: Game, topic: number) => {
   const { blog } = game.state
   if (blog.choosing || blog.typed > 0 || blog.rest > 0 || !blog.ideas.includes(topic)) return
   blog.out = true
+  blog.pause = 0
   blog.topic = topic
 }
 
@@ -66,6 +67,7 @@ export const takeOut = (game: Game) => {
   const { blog } = game.state
   if (blog.rest > 0) return
   blog.out = true
+  blog.pause = 0
   if (blog.hot) game.hint('hot', HINTS.hot)
 }
 export const putAway = (game: Game) => {
@@ -143,10 +145,8 @@ export const tick = (game: Game, dt: number) => {
     publish(game, friends.perk(game, 'nose') ? 1 : 0, true)
   blog.rest = Math.max(0, blog.rest - dt)
   blog.trust = Math.min(1, blog.trust + dt * 0.0012)
-  if (blog.typed > 0 && !blog.choosing && blog.flowing) {
-    blog.pause += dt
-    if (blog.pause > PAUSE) blog.flowing = false
-  }
+  if (blog.out || blog.choosing) blog.pause += dt
+  if (blog.typed > 0 && !blog.choosing && blog.pause > PAUSE) blog.flowing = false
   // Nobody hears about any of that until they know how the rest of it goes.
   if (!open(game) || blog.posts.length < 2 || blog.rest > 0 || blog.asked === blog.made) return
   // It's decided once for each time round, as it comes up.

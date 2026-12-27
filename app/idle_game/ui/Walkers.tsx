@@ -56,6 +56,29 @@ const gait = (
   }
 }
 
+/**
+ * How big it all is and how far down they've scrolled. The first of them each frame has a look and
+ * tells the rest, because looking again after somebody's moved means laying out the whole page.
+ */
+let looked = { time: -1, layer: null as DOMRect | null, size: 0, scrolled: 0 }
+const lookRound = (one: HTMLElement, time: number) => {
+  if (looked.time !== time || !looked.layer)
+    looked = {
+      time,
+      layer: one.parentElement?.getBoundingClientRect() ?? null,
+      size: one.offsetWidth,
+      scrolled: document.querySelector('.pc .site')?.scrollTop ?? 0,
+    }
+  return looked
+}
+
+/** Only if it's any different, because it all gets looked at again when it is. */
+const mark = (one: HTMLElement, name: 'dig' | 'working', on: boolean) => {
+  if (name in one.dataset === on) return
+  if (on) one.dataset[name] = ''
+  else delete one.dataset[name]
+}
+
 const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) => {
   const { act, game } = useRunner()
   const me = useRef<HTMLButtonElement>(null)
@@ -84,13 +107,12 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
     if (event.type === 'woke' && event.who === who) now.current.pop = 1.6
   })
   useFrame((dt, time) => {
-    const layer = me.current?.parentElement?.getBoundingClientRect()
-    if (!me.current || !body.current || !layer) return
+    if (!me.current || !body.current) return
+    const { layer, size, scrolled } = lookRound(me.current, time)
+    if (!layer) return
     const one = now.current
-    const size = me.current.offsetWidth
     const friend = game.state.friends[who]
     const t = time / 1000 + at * 1.7
-    const scrolled = document.querySelector('.pc .site')?.scrollTop ?? 0
     if (one.onPage) {
       const by = scrolled - one.scrolled
       one.toY -= by
@@ -161,12 +183,12 @@ const Walker = ({ who, at, small }: { who: Who; at: number; small: boolean }) =>
     me.current.style.transform = `translate(${one.x}px, ${one.y - lift - one.pop * 10}px)`
     body.current.style.transform = `scale(${one.face}, 1) rotate(${over}deg) scale(1, ${(squash - busy * 0.05).toFixed(3)})`
     // Doris goes underneath, and all anybody sees is the earth moving.
-    me.current.dataset.dig = who === 'mole' && moving && one.there ? '' : 'no'
+    mark(me.current, 'dig', who === 'mole' && moving && one.there)
     if (bar.current) {
       const done = friend?.work?.done ?? 0
       const shows = work && who !== 'pigeon' && who !== 'dog'
-      bar.current.style.opacity = shows ? '1' : '0'
-      bar.current.style.setProperty('--part', String(done))
+      mark(me.current, 'working', shows)
+      if (shows) bar.current.style.setProperty('--part', done.toFixed(2))
     }
     if (tongue.current) {
       const ad =

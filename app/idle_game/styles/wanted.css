@@ -802,6 +802,17 @@
   .offer {
     font-size: 13px;
   }
+  /* The picture says who it is, and there isn't the height to say it twice. */
+  .phone .helping {
+    display: none;
+  }
+  .phone-moves {
+    grid-template-columns: 1.5fr 1fr;
+  }
+  .phone-moves small {
+    font-size: 12px;
+    white-space: nowrap;
+  }
   .pc .phone-moves button {
     min-height: 30px;
     padding: 3px 8px;
@@ -812,22 +823,23 @@
     font-size: 14px;
   }
   .podium {
-    padding: 26px 12px 34px;
+    padding: 25px 12px 13px;
   }
   .podium-top b {
     font-size: 17px;
   }
   .podium-top {
     font-size: 13px;
+    line-height: 1.25;
   }
   .cues {
     grid-template-columns: minmax(0, 1fr);
-    gap: 7px;
-    margin-top: 8px;
+    gap: 6px;
+    margin-top: 7px;
   }
   .pc .cues button {
     grid-template: auto / minmax(0, 1fr) auto;
-    padding: 9px 11px;
+    padding: 7px 11px;
     background: #fff;
     transform: none !important;
   }
@@ -842,8 +854,9 @@
   .cues em {
     font-size: 14px;
   }
+  /* There isn't the height for it. */
   .lectern {
-    width: 100px;
+    display: none;
   }
   .pc .march {
     padding-bottom: 30px;

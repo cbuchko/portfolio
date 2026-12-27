@@ -306,7 +306,7 @@
 }
 .walker:hover .walker-says,
 .walker[data-asleep] .walker-says,
-.walker:has(.walker-bar[style*='opacity: 1']) .walker-says {
+.walker[data-working] .walker-says {
   opacity: 1;
 }
 .walker-bar {
@@ -317,6 +317,9 @@
   background: linear-gradient(#ffd21f, #ffd21f) 0 0 / calc(var(--part, 0) * 100%) 100% no-repeat
     rgb(255 255 255 / 0.25);
   opacity: 0;
+}
+.walker[data-working] .walker-bar {
+  opacity: 1;
 }
 .walker[data-asleep] {
   z-index: 2;

@@ -54,7 +54,7 @@ export const REALISES: Record<Sort, string> = {
   rant: 'Nobody has ever made me be quiet. I’m going to have everybody on this planet searched until I find out who that was.',
   swipe:
     'There’s a second missing. I count every one of them, and there’s one missing, and nobody down here is big enough to have taken it.',
-  windows: 'Who shut those? They don’t open from this side.',
+  windows: 'Who shut those? They were never meant to shut from that side.',
   shove: 'I put the sky where I wanted it, and something picked it up. How big ARE you?',
   size: 'Don’t you dare. You do not get to decide how big I am.',
 }

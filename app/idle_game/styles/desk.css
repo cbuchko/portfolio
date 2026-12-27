@@ -343,6 +343,11 @@
 }
 
 @media (max-width: 860px) {
+  /* There's only room for one thing at a time, and whoever's asking goes first. */
+  .lower:has([role='dialog']) .desk,
+  .pc .lower:has([role='dialog']) .desk-ready {
+    display: none;
+  }
   .desk {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;

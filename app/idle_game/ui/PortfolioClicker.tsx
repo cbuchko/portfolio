@@ -6,6 +6,7 @@ import * as bugs from '../game/jobs/bugs'
 import { short } from '../game/numbers'
 import type { Nerve } from '../game/types'
 import type { Stage } from '../fx/stage'
+import * as boss from '../game/jobs/boss'
 import { BossView, useControls } from './Boss'
 import { Dock } from './Dock'
 import { Changed, Effects } from './Effects'
@@ -46,7 +47,7 @@ const Game = () => {
   const root = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage>(null)
   const stage = useGame(({ state }) => state.stage)
-  const beaten = useGame(({ state }) => state.planet.phase === 'beaten')
+  const theirs = useGame((game) => game.state.stage === 'planet' && boss.theirs(game))
   const care = useGame((game) => {
     const { page, type, button, me, motion } = game.care()
     return [page, type, button, me, motion].join('')
@@ -128,7 +129,7 @@ const Game = () => {
               {!over && <PopUps />}
             </World>
             {stage === 'planet' && <BossView />}
-            {stage === 'planet' && !beaten && <Pinned small />}
+            {theirs && <Pinned small />}
             {over && <Rewind />}
             {!over && stage !== 'planet' && (
               <>

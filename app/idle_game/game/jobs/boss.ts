@@ -111,7 +111,7 @@ const keep = (game: Game, amount: number) => {
 }
 
 /** Whether there's anything to be had out of pressing yet. */
-const theirs = ({ state: { planet } }: Game) =>
+export const theirs = ({ state: { planet } }: Game) =>
   planet.phase === 'on' || (planet.phase === 'rising' && planet.time > HELPS_HIMSELF + EMPTIES)
 
 export const press = (game: Game) => {
