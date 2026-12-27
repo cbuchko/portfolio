@@ -54,6 +54,10 @@ const Game = () => {
   })
   const [page, type, button, me, motion] = care
   const looks = useGame(({ state }) => `${state.looks[3] ?? 0}${state.looks[4] ?? 0}`)
+  // What he's put on it so far, before anybody told him about other people's eyes.
+  const loud = useGame((game) =>
+    ['headings', 'borders', 'dots'].filter((id) => game.shows(id)).join(' ')
+  )
   const small = useGame((game) => game.far())
   const hot = useGame(({ state }) => state.frenzy > 0)
   const confetti = useGame((game) => game.shows('confetti'))
@@ -110,6 +114,7 @@ const Game = () => {
           data-button={button}
           data-me={me}
           data-motion={motion}
+          data-loud={loud}
           data-look={looks[0]}
           data-dark={looks[1]}
           data-hot={hot || undefined}

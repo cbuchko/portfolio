@@ -32,14 +32,19 @@
   stroke-linejoin: round;
   stroke-width: 1.7;
 }
+.desk,
+.pc .desk-ready {
+  pointer-events: auto;
+}
 .pc .desk-ready {
   display: flex;
   gap: 8px;
   align-items: center;
   width: max-content;
-  margin: 0 10px -8px auto;
-  padding: 7px 14px 15px 10px;
-  border-radius: 5px 5px 0 0;
+  min-height: 40px;
+  margin: 0 10px 0 auto;
+  padding: 8px 16px 8px 11px;
+  border-radius: 7px 7px 0 0;
   background: linear-gradient(#f6f1e4, #ebe3cf);
   color: #26221a;
   box-shadow: 0 -3px 16px rgb(0 0 0 / 0.16);
@@ -59,8 +64,7 @@
 }
 .lower:not(:has(.dock)) .desk-ready {
   margin: 0 0 0 auto;
-  padding-bottom: 7px;
-  border-radius: 5px;
+  border-radius: 7px;
 }
 .pc .desk-ask button {
   justify-self: start;

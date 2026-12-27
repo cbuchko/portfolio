@@ -93,7 +93,8 @@ export const type = (game: Game, letters: number, byHand = true) => {
   // The first key only gets it out, so that nothing's ever written by accident.
   if (byHand && !blog.out) return takeOut(game)
   // If nobody's said what it's about, he goes with what people want. Gus doesn't follow the news.
-  if (blog.topic === null) blog.topic = (byHand && blog.hot?.draft) || blog.ideas[0]
+  if (blog.topic === null)
+    blog.topic = ((byHand || friends.perk(game, 'tipoffs')) && blog.hot?.draft) || blog.ideas[0]
   const { text } = draft(blog.topic)
   if (!blog.typed) blog.flowing = byHand
   if (byHand) blog.pause = 0
@@ -140,7 +141,7 @@ export const publish = (game: Game, nerve: Nerve, quiet = false, his = false) =>
   blog.pause = 0
   blog.choosing = false
   blog.out = false
-  blog.rest = blog.posts.length < 4 ? EARLY : REST
+  blog.rest = (blog.posts.length < 4 ? EARLY : REST) / (friends.perk(game, 'scoop') ? 2 : 1)
   blog.waits = blog.rest
   game.work()
   const seconds = BURSTS[nerve] * (hot ? HOT.brings : 1) * (flowing ? FLOWS : 1) * (his ? HIS : 1)
@@ -169,6 +170,6 @@ export const tick = (game: Game, dt: number) => {
   if (!open(game) || blog.posts.length < 2 || blog.rest > 0 || blog.asked === blog.made) return
   // It's decided once for each time round, as it comes up.
   blog.asked = blog.made
-  if (blog.hot || !chance(HOT.odds)) return
+  if (blog.hot || !(friends.perk(game, 'tipoffs') || chance(HOT.odds))) return
   blog.hot = { draft: pick(blog.ideas.filter((one) => one !== blog.topic)) }
 }

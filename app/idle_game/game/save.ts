@@ -19,7 +19,7 @@ const WAS = {
 export const load = (): GameState | null => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as GameState | null
-    if (saved?.version !== SAVE_VERSION) return null
+    if (!saved || saved.version < 6) return null
     // Closing it at the very end is as good as watching the rest of it.
     if (saved.stage === 'ending' || (saved.stage as string) === 'blank') return null
 
@@ -73,6 +73,34 @@ export const load = (): GameState | null => {
       state.done = Object.fromEntries(
         Object.entries(state.done).filter(([id]) => !id.startsWith('u-'))
       )
+    // The colours used to come all in one go.
+    for (const [now, before] of [
+      ['headings', 'pop'],
+      ['borders', 'unpop'],
+      ['dots', 'unpop'],
+    ])
+      if (before in state.done && !(now in state.done))
+        state.done = { ...state.done, [now]: state.done[before] }
+    // Friends used to go up to ten, and only learn something twice on the way.
+    if (saved.version < SAVE_VERSION) {
+      const friends = Object.entries(state.friends).map(([who, friend]) => {
+        const { level, perks = [] } = friend
+        const now =
+          level >= 10 ? 5 + Math.min(3, level - 10) : level >= 6 ? 4 : level >= 3 ? 3 : level
+        return [who, { ...friend, level: Math.max(now, perks.length + 1) }]
+      })
+      state.friends = Object.fromEntries(friends)
+      state.asked = {}
+      // Nobody who's already out in the world has to go back and win it.
+      if ('screen' in state.done)
+        state.done = {
+          ...state.done,
+          mash: state.done.screen,
+          table: state.done.screen,
+          won: state.done.screen,
+        }
+      state.version = SAVE_VERSION
+    }
     // He used to come with his box, so nobody who's got this far has it taken off them.
     if ('hold' in state.done && !('box' in state.done))
       state.done = { ...state.done, box: state.done.hold }

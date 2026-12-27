@@ -16,7 +16,7 @@ import {
 import { BRANDS } from '../game/brands'
 import { shot } from '../game/shots'
 import type { Mood, Who } from '../game/types'
-import { useFrame, useGame, useGameEvent, useRunner } from './runner'
+import { useFrame, useGame, useGameEvent, useRunner, write } from './runner'
 
 /** How many dots across his photo is, the better it's been looked after. */
 const SHARP = [34, 34, 72, 320, 480, 640]
@@ -235,7 +235,12 @@ export const ContactSheet = ({
   const at = useRef({ next: 0, key: '' })
   const { level, sly } = useArt(2)
   const rough = useGame((game) => game.care().me < 2)
-  useFrame(() => {
+  const runner = useRunner()
+  const looked = useRef(0)
+  useFrame((_, time) => {
+    // Once it's all drawn it only has to notice when the page changes shape.
+    if (runner.rest || (at.current.next >= count && time < looked.current)) return
+    looked.current = time + 400
     const element = canvas.current
     const wide = element?.parentElement?.clientWidth ?? 0
     if (!element || !wide || !count) return
@@ -396,14 +401,16 @@ export const Words = () => {
   const text = useGame(({ state }) => state.line.text)
   const shown = useRef<HTMLSpanElement>(null)
   const rest = useRef<HTMLSpanElement>(null)
+  const was = useRef({ text: '', at: -1 })
   useFrame(() => {
     if (!shown.current || !rest.current) return
     const { line, lineAge } = game.state
     const at = Math.min(line.text.length, Math.floor(lineAge * TYPES))
-    if (shown.current.textContent?.length === at && at === line.text.length) return
+    if (was.current.at === at && was.current.text === line.text) return
+    was.current = { text: line.text, at }
     // What's still to come takes up its room already, so the words don't jump about.
-    shown.current.textContent = line.text.slice(0, at)
-    rest.current.textContent = line.text.slice(at)
+    write(shown.current, line.text.slice(0, at))
+    write(rest.current, line.text.slice(at))
   })
   return (
     <p className="words" aria-live="polite" aria-label={text}>

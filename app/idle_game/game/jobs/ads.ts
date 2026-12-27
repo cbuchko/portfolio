@@ -1,6 +1,8 @@
 import type { Game } from '../engine'
 import { HINTS } from '../story'
+import { getLucky } from './bugs'
 import * as friends from './friends'
+import * as shop from './shop'
 import { ADS } from '../words'
 import { between, deal, newId } from '../random'
 
@@ -11,15 +13,22 @@ const EVERY = 30
 /** Any quicker than this and nobody could keep up. Whatever's left over goes on the price. */
 const QUICKEST = 2.2
 
-const often = (game: Game) => EVERY / 1.15 ** game.count('admail')
+/** Seconds of the shop's takings that one's worth, and how gently that grows with what they pay. */
+const SHARE = 1.2
+const GENTLY = 0.4
+
+const often = (game: Game) =>
+  EVERY / 1.15 ** game.count('admail') / (friends.perk(game, 'sticky') ? 2 : 1)
 
 export const pays = (game: Game, age = RIPE) =>
-  game.cash() *
-  4 *
-  1.5 ** game.count('adsize') *
-  Math.max(1, QUICKEST / often(game)) *
-  (0.25 + 0.75 * Math.min(1, age / RIPE)) *
-  game.pays('ads')
+  (game.cash() *
+    4 *
+    1.5 ** game.count('adsize') *
+    Math.max(1, QUICKEST / often(game)) ** GENTLY *
+    game.pays('ads') +
+    shop.takes(game) * SHARE * game.pays('ads') ** GENTLY) *
+    (0.25 + 0.75 * Math.min(1, age / RIPE)) +
+  (friends.perk(game, 'chewer') ? game.takes() : 0)
 
 export const tick = (game: Game, dt: number) => {
   const { ads, stage } = game.state
@@ -62,6 +71,7 @@ const eat = (game: Game) => {
 /** A few of the people who sent it stop to look round. */
 const leftovers = (game: Game, from: string) => {
   if (friends.perk(game, 'leftovers')) game.earn(from, 3 * game.rates.perSecond)
+  if (friends.perk(game, 'burp') && game.state.ads.closed % 10 === 0) getLucky(game)
 }
 
 export const close = (game: Game, id: number) => {

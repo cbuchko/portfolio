@@ -1,5 +1,7 @@
 /** The other websites. They're all somebody's, and somebody's been looking after every one of them. */
 
+import type { Job } from './types'
+
 export type Kind = 'pictures' | 'news' | 'shops' | 'town'
 export type Motif =
   | 'duck'
@@ -14,7 +16,6 @@ export type Motif =
   | 'bus'
   | 'plate'
   | 'leaf'
-  | 'book'
 
 export type Website = {
   name: string
@@ -31,7 +32,7 @@ export type Website = {
 
 /** What you get for having all three of a kind. */
 export const KINDS: Record<Kind, { name: string; does: string }> = {
-  pictures: { name: 'Pictures', does: 'Photos ×5' },
+  pictures: { name: 'Pictures', does: '+1% visits per photo' },
   news: { name: 'News', does: 'Posts ×2' },
   shops: { name: 'Shops', does: 'Shop cash ×2' },
   town: { name: 'Town', does: 'All visits ×1.5' },
@@ -149,16 +150,6 @@ export const WEBSITES: Website[] = [
     says: 'Somebody asked about their tomatoes at two in the morning and got nine replies. Imagine having that many people awake and not selling them anything.',
   },
 ]
-/** The one he can't have. */
-export const LIBRARY: Website = {
-  name: 'The Library',
-  about: 'Marjorie Plank says it isn’t for sale',
-  kind: 'town',
-  motif: 'book',
-  colours: ['#f7f1e3', '#2c2a4a', '#8c2f39'],
-  size: 1,
-}
-
 const OWNERS = [
   'Pauline',
   'Graham',
@@ -202,3 +193,101 @@ export const BUYERS = [
   { name: 'Fernwick Petroleum', out: 'goes to make a call' },
   { name: 'A man with two phones', out: 'shakes both of them' },
 ] as const
+
+/** What each thing's called when it's stuck on to something else: in front of it, and behind it. */
+const STUCK: Record<Motif, [before: string, after: string]> = {
+  duck: ['Duck', 'Ducks'],
+  cloud: ['Cloud', 'Clouds'],
+  door: ['Door', 'Doors'],
+  cat: ['Cat', 'Cats'],
+  sun: ['Sunny', 'Weather'],
+  boat: ['Boat', 'Boats'],
+  hat: ['Hat', 'Hats'],
+  jumper: ['Knitted', 'Jumpers'],
+  spoon: ['Spoon', 'Spoons'],
+  bus: ['Bus', 'Buses'],
+  plate: ['Dinner', 'Dinners'],
+  leaf: ['Marrow', 'Marrows'],
+}
+/** What two websites are called once they're one website. */
+export const combined = (a: number, b: number) => {
+  const [first, second] = [website(a).motif, website(b).motif]
+  return first === second
+    ? `Even More ${STUCK[first][1]}`
+    : `${STUCK[first][0]} ${STUCK[second][1]}`
+}
+
+export type Combo = {
+  name: string
+  does: string
+  says: string
+  times?: number
+  clicks?: number
+  per?: Record<string, number>
+  pays?: Partial<Record<Job, number>>
+}
+/** What comes of putting one kind with another. Nobody knows until they've tried it. */
+export const COMBOS: Record<string, Combo> = {
+  'pictures+pictures': {
+    name: 'Double exposure',
+    does: '+1% visits per photo',
+    per: { photo: 0.01 },
+    says: 'I laid one on top of the other and you can’t tell what either of them is now. People are staring at it for ages.',
+  },
+  'pictures+news': {
+    name: 'Gossip page',
+    does: 'Posts bring ×1.5',
+    pays: { blog: 1.5 },
+    says: 'If you put a picture next to some news, everybody thinks it’s a picture of the news. I didn’t know it was that easy.',
+  },
+  'pictures+shops': {
+    name: 'Catalogue',
+    does: 'Shop cash ×1.5',
+    pays: { shop: 1.5 },
+    says: 'They used to have a nice look at the pictures and then go home. Now all the pictures have got a price on.',
+  },
+  'pictures+town': {
+    name: 'Postcards',
+    does: '+1% visits per country',
+    per: { place: 0.01 },
+    says: 'It’s our town, but on a card, so you can send it to somebody and they’ll wonder what they did wrong.',
+  },
+  'news+news': {
+    name: 'Breaking news',
+    does: 'All clicks ×2',
+    clicks: 2,
+    says: 'It’s the same news twice, but the second one says “breaking”. People keep pressing refresh to see if it’s finished.',
+  },
+  'news+shops': {
+    name: 'Advice column',
+    does: 'Sponsors and pop-ups pay ×1.5',
+    pays: { sponsors: 1.5, ads: 1.5 },
+    says: 'People write in with their problems, and it turns out the answer to every one of them is something we sell.',
+  },
+  'news+town': {
+    name: 'Town crier',
+    does: 'All visits ×1.3',
+    times: 1.3,
+    says: 'If you want to know when your bus is, you’ve got to read about me first. It’s only four pages.',
+  },
+  'shops+shops': {
+    name: 'Shopping centre',
+    does: 'Shop cash ×2',
+    pays: { shop: 2 },
+    says: 'I put the two shops together and took the way out away. Everybody’s stayed so much longer.',
+  },
+  'shops+town': {
+    name: 'High street',
+    does: 'All cash ×1.25',
+    pays: { shop: 1.25, ads: 1.25, sponsors: 1.25 },
+    says: 'The noticeboard’s still up. You just have to go through the shop to get to it, and out again through the other shop.',
+  },
+  'town+town': {
+    name: 'One-stop town',
+    does: 'All visits ×1.4',
+    times: 1.4,
+    says: 'Everything anybody needs is in the one place now, and it’s my place. They used to have to go for a walk.',
+  },
+}
+export const comboOf = (a: Kind, b: Kind) =>
+  [a, b].sort((x, y) => EVERY_KIND.indexOf(x) - EVERY_KIND.indexOf(y)).join('+')

@@ -135,7 +135,8 @@ const PAGE_FROM = 0.11
  * cuts: it's the same page and the same world, getting smaller, until you can see all of it.
  */
 export const World = ({ children }: { children: ReactNode }) => {
-  const { game } = useRunner()
+  const runner = useRunner()
+  const { game } = runner
   const land = useRef<HTMLCanvasElement>(null)
   const page = useRef<HTMLDivElement>(null)
   const scene = useRef<Scene | ReturnType<typeof makePlain> | null>(null)
@@ -149,6 +150,13 @@ export const World = ({ children }: { children: ReactNode }) => {
   const clock = useRef(0)
   const drift = useRef(0)
   const calm = useRef(false)
+  const town = useRef<Look | null>(null)
+  /** Whatever's been stopped on the page until it's near enough to see. */
+  const waiting = useRef<Animation[]>([])
+  const wake = () => {
+    for (const one of waiting.current) one.play()
+    waiting.current = []
+  }
   useEffect(() => {
     calm.current = matchMedia('(prefers-reduced-motion: reduce)').matches
   }, [])
@@ -249,7 +257,12 @@ export const World = ({ children }: { children: ReactNode }) => {
     current.lean += (current.to - current.lean) * Math.min(1, dt * 1.6)
 
     if (!current.zoom) {
-      if (box.style.transform) box.style.transform = box.style.visibility = box.style.opacity = ''
+      if (box.style.transform) box.style.transform = box.style.opacity = ''
+      if (box.dataset.far) {
+        delete box.dataset.far
+        wake()
+      }
+      runner.rest = 0
       canvas.style.visibility = 'hidden'
       return
     }
@@ -265,14 +278,15 @@ export const World = ({ children }: { children: ReactNode }) => {
     const seconds = clock.current
     if (seconds > current.checked) {
       current.checked = seconds + 0.2
-      scene.current.settle(lookFor(game), seconds)
+      town.current = lookFor(game)
+      scene.current.settle(town.current, seconds)
       // His other faces, before he needs them.
       const { giant } = him.current
       if (giant)
         for (const mood of ['smile', 'cross', 'rest'] as const)
           scene.current.pose(pictureOf({ ...giant, mood }))
     }
-    const air = airFor(lookFor(game).owned)
+    const air = airFor((town.current ??= lookFor(game)).owned)
     const ease = 1 - Math.exp(-dt * 0.7)
     for (const key of ['smog', 'bare', 'oil'] as const)
       current[key] += (air[key] - current[key]) * ease
@@ -288,7 +302,22 @@ export const World = ({ children }: { children: ReactNode }) => {
     }
     const camera = scene.current.draw(seconds, dt, sight)
     if (!camera) return
-    box.style.visibility = shown ? '' : 'hidden'
+    // It's all still there, but nothing on it gets worked out unless somebody can see it.
+    const far = !shown ? 'gone' : scale < 0.72 ? 'off' : undefined
+    runner.rest = far === 'gone' ? Infinity : far ? 0.16 : 0
+    if (box.dataset.far !== far) {
+      if (far) box.dataset.far = far
+      else delete box.dataset.far
+      // From a long way off there's no telling whether anything on it's moving. Whatever goes on for
+      // ever can wait. Things that only happen the once still do.
+      if (!far) wake()
+      else if (!waiting.current.length) {
+        waiting.current = box
+          .getAnimations({ subtree: true })
+          .filter(({ effect }) => effect?.getTiming().iterations === Infinity)
+        for (const one of waiting.current) one.pause()
+      }
+    }
     box.style.opacity = shown < 1 ? String(shown) : ''
     if (shown) box.style.transform = pageAt(camera, canvas.clientWidth, canvas.clientHeight)
   })

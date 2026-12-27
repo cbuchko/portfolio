@@ -263,6 +263,14 @@
   font-variant-numeric: tabular-nums;
   line-height: 17px;
 }
+.badge[data-bad] {
+  background: #d8281b;
+  color: #fff;
+}
+.badge[data-craze] {
+  background: linear-gradient(120deg, #7a2ce0, #d02b8f 60%, #ff7a2e);
+  color: #fff;
+}
 
 .list {
   flex: 1;
@@ -370,6 +378,13 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
+}
+.what .comes {
+  color: var(--cash);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .what span:empty {
   display: none;
@@ -511,12 +526,11 @@
   font-size: 16px;
 }
 .for-sale .what small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 7px;
   color: var(--bar-soft);
   font-size: 13px;
-}
-.pc .not-for-sale {
-  grid-template-columns: 84px minmax(0, 1fr);
-  border-style: dashed;
 }
 .sets {
   display: grid;
@@ -551,6 +565,91 @@
 .sets li[data-whole] > span:last-child {
   color: var(--cash);
   font-weight: 700;
+}
+.for-sale mark {
+  padding: 1px 7px 2px;
+  border-radius: 5px;
+  background: var(--cash);
+  color: var(--bar);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.for-sale mark[data-new] {
+  background: var(--gold);
+}
+.spares {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.pc .spares button {
+  display: block;
+  width: 100%;
+  padding: 4px 4px 3px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: var(--bar-fill);
+  color: var(--bar-soft);
+  font-size: 12px;
+}
+.pc .spares button[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--bar-ink);
+}
+.spares .mini-site {
+  margin-bottom: 2px;
+}
+.mixing {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 11px;
+  border-radius: 11px;
+  background: var(--bar-fill);
+  line-height: 1.25;
+  animation: card-in 0.3s both;
+}
+.mixing b {
+  display: block;
+  font-size: 16px;
+}
+.mixing span span {
+  color: var(--bar-soft);
+  font-size: 14px;
+}
+.combos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+.combos li {
+  padding: 7px 10px 8px;
+  border: 1px dashed var(--bar-line);
+  border-radius: 8px;
+  color: var(--bar-soft);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.combos b,
+.combos span {
+  display: block;
+}
+.combos b {
+  font-weight: 500;
+}
+.combos li[data-found] {
+  border: 1px solid var(--gold);
+}
+.combos li[data-found] b {
+  color: var(--bar-ink);
+  font-weight: 700;
+}
+.combos li[data-found] span {
+  color: var(--cash);
 }
 .tally {
   padding: 18px 8px 0;
@@ -865,9 +964,6 @@
   border-radius: 2px;
   background: var(--bar-fill);
 }
-.climb i[data-perk] {
-  height: 12px;
-}
 .climb i[data-top] {
   height: 16px;
 }
@@ -905,7 +1001,8 @@
   border-color: var(--cash);
 }
 .train-buy[aria-disabled='true'] strong {
-  background: var(--bar-fill);
+  background: linear-gradient(var(--bar-line), var(--bar-line)) 0 0 / calc(var(--part) * 100%) 100%
+    no-repeat var(--bar-fill);
   color: inherit;
 }
 .train-next {
@@ -940,21 +1037,58 @@
   font-size: 15px;
 }
 .learned {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  display: grid;
+  gap: 2px;
+  color: var(--bar-soft);
   font-size: 13px;
 }
-.learned span {
-  padding: 2px 8px;
-  border-radius: 99px;
-  background: var(--bar-fill);
+.learned b {
+  margin-right: 3px;
+  color: var(--bar-ink);
+  font-weight: 600;
+}
+.train-buy small {
+  display: block;
+  color: var(--bar-soft);
+  font-size: 13px;
+}
+.train-buy small b {
+  display: inline;
+  color: var(--gold);
+  font-size: 13px;
 }
 
 /* The mark on the bar is where they stop writing letters and start turning up. */
+.unrest {
+  margin-top: 10px;
+}
+.pc .unrest-top {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  margin-bottom: 6px;
+  font-size: 15px;
+  text-align: left;
+}
+.unrest-top em {
+  margin-left: auto;
+  padding: 2px 10px 3px;
+  border-radius: 6px;
+  background: var(--bad);
+  color: var(--bar);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+.unrest-rows {
+  max-height: 34vh;
+  margin-top: 4px;
+  overflow-y: auto;
+}
 .unrest-bar {
   position: relative;
-  margin: 2px 8px 0;
+  margin: 0;
   padding-bottom: 24px;
   font-size: 13px;
 }
@@ -1112,6 +1246,21 @@
   }
   .flag {
     font-size: 12px;
+  }
+  /* All on the one line, because the list needs the room more. */
+  .pc .unrest {
+    position: relative;
+    margin-top: 2px;
+  }
+  .unrest .unrest-bar {
+    position: absolute;
+    top: 12px;
+    right: 100px;
+    left: 158px;
+    margin: 0;
+  }
+  .unrest-bar span {
+    display: none;
   }
   .tabs button {
     padding: 8px 4px 7px;

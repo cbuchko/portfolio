@@ -445,30 +445,39 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   let slow = 0
   let quick = 0
   let before = 0
-  let decided = false
+  let fixed = false
+  /** Not worth trying again until then, or until the camera's gone somewhere else. */
+  let until = 0
+  let tried = 0
   let turns = 0
   let settled = 0
   let shade: Float32Array = new Float32Array(16)
   /**
    * Goes by how long frames really take. Some browsers only ever do thirty a second, to save the
-   * battery, and doing with less doesn't help that. So if it didn't help, it's put back.
+   * battery, and doing with less doesn't help that. So if it didn't help, it's put back, and it has
+   * another go later on, because by then there'll be a lot more out there.
    */
-  const keepUp = (dt: number) => {
+  const keepUp = (dt: number, zoom: number) => {
     settled += dt
+    until -= dt
     // The first second's all getting things ready, and a tab that's been away proves nothing.
-    if (settled < 1.2 || dt > 0.25 || decided) return
+    if (settled < 1.2 || dt > 0.4 || fixed) return
     usual += (dt - usual) * 0.04
-    if (before && settled > 2.6) {
+    if (before) {
+      if (settled < 2.6) return
       if (usual > before * 0.88) {
         grade -= 1
-        decided = true
+        until = 25
+        tried = zoom
       }
       before = 0
+      settled = slow = 0
       return
     }
+    if (until > 0 && Math.abs(zoom - tried) < 0.12) return
     slow = dt > 1 / 42 ? slow + dt : Math.max(0, slow - dt * 0.6)
     quick = dt < 1 / 55 ? quick + dt : 0
-    if (slow > 0.9 && !before && grade < GRADES.length - 1) {
+    if (slow > 1.5 && !before && grade < GRADES.length - 1) {
       before = usual
       grade += 1
       slow = 0
@@ -486,7 +495,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     const wide = canvas.clientWidth
     const tall = canvas.clientHeight
     if (!wide || !tall) return null
-    keepUp(dt)
+    keepUp(dt, sight.zoom)
     const { dots, most, shade: across, soft, every, people } = GRADES[grade]
     const scale = Math.min(dots, devicePixelRatio || 1, Math.sqrt(most / (wide * tall)))
     const [w, h] = [Math.round(wide * scale), Math.round(tall * scale)]
@@ -711,7 +720,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     grade: () => grade,
     regrade: (to: number) => {
       grade = to
-      decided = true
+      fixed = true
     },
     count: () => [...kinds.values()].reduce((sum, { count, many }) => sum + (count / 3) * many, 0),
     stop: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),

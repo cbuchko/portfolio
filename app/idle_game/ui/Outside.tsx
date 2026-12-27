@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { drawPortrait } from '../fx/photos'
 import { sound } from '../fx/sound'
-import { useFrame, useGame, useRunner } from './runner'
+import { useFrame, useGame, useRunner, write } from './runner'
 
 /**
  * What the game's in. For most of it there's nothing out here, because the game is the whole of the
@@ -243,10 +243,13 @@ const Clock = () => {
   useFrame((_, now) => {
     if (now < next.current || !text.current) return
     next.current = now + 1000
-    text.current.textContent = new Date().toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-    })
+    write(
+      text.current,
+      new Date().toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    )
   })
   return <span className="out-clock" ref={text} />
 }
@@ -309,7 +312,7 @@ export const Outside = ({ children }: { children: ReactNode }) => {
   const { game } = useRunner()
   const machine = useRef<HTMLDivElement>(null)
   const room = useRef<HTMLDivElement>(null)
-  const outside = useRef<HTMLDivElement>(null)
+  const glass = useRef<HTMLDivElement>(null)
   const at = useRef({ out: -1, speed: 0, moving: false })
   const [there, setThere] = useState(false)
   const [phone, setPhone] = useState(false)
@@ -345,13 +348,13 @@ export const Outside = ({ children }: { children: ReactNode }) => {
     }
     const { scale, x, y } = placeFor(now.out, innerWidth, innerHeight, frame)
     one.style.transform = `translate(${x * scale}px, ${y * scale}px) scale(${scale})`
-    outside.current?.style.setProperty('--out', now.out.toFixed(3))
+    if (glass.current) glass.current.style.opacity = (now.out * 1.5 - 0.35).toFixed(3)
     // Further off, so it doesn't seem to go as far.
     if (room.current) room.current.style.transform = `scale(${1.35 - 0.35 * now.out})`
   })
 
   return (
-    <div className="outside" ref={outside} data-phone={phone || undefined}>
+    <div className="outside" data-phone={phone || undefined}>
       {there && (
         <div className="out-room" ref={room} aria-hidden>
           <i />
@@ -376,7 +379,7 @@ export const Outside = ({ children }: { children: ReactNode }) => {
           </>
         )}
         {children}
-        {there && <div className="out-glass" style={box(add(browser, desktop))} />}
+        {there && <div className="out-glass" ref={glass} style={box(add(browser, desktop))} />}
       </div>
     </div>
   )

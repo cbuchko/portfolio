@@ -26,7 +26,7 @@ import { place } from '../game/words'
 import { Part } from './parts'
 import { EVERYBODY } from '../game/jobs/friends'
 import type { Who } from '../game/types'
-import { useFrame, useGame, useRunner } from './runner'
+import { useFrame, useGame, usePageFrame, useRunner, write } from './runner'
 
 /**
  * The things there can always be another one of, that aren't pictures of him. None of them is a list.
@@ -59,12 +59,13 @@ const useDrawing = (
     return () => watch.disconnect()
   }, [])
   const since = useRef(0)
+  const runner = useRunner()
   useFrame((dt, now) => {
     const element = drawn.current
     if (!element || !seen.current) return
     // Thirty a second's plenty for a pond, and it leaves the rest of the computer for somebody else.
     since.current += dt
-    if (since.current < 0.031) return
+    if (since.current < Math.max(0.031, runner.rest)) return
     const passed = Math.min(0.1, since.current)
     since.current = 0
     const { clientWidth, clientHeight } = element
@@ -91,7 +92,37 @@ const useHas = (id: string) => useGame((game) => game.shows(id))
 const DESIGNS = 9
 /** Once they're detailed there's twice as many of them, and some of them are photographs. */
 const DETAILED = 18
-const Sticker = ({ kind, detailed }: { kind: number; detailed: boolean }) => {
+/** Leaves only the lines, like a page out of a colouring book. */
+const inPen = (dots: CanvasRenderingContext2D, size: number) => {
+  const image = dots.getImageData(0, 0, size, size)
+  const { data } = image
+  const light = new Float32Array(size * size)
+  for (let at = 0; at < light.length; at++) {
+    const from = at * 4
+    const [red, green, blue, there] = [data[from], data[from + 1], data[from + 2], data[from + 3]]
+    // What isn't there counts as white.
+    light[at] = 255 - ((255 - (red * 0.3 + green * 0.59 + blue * 0.11)) * there) / 255
+  }
+  for (let at = 0; at < light.length; at++) {
+    if (!data[at * 4 + 3]) continue
+    const edge =
+      Math.abs(light[at] - (light[at + 2] ?? 255)) +
+      Math.abs(light[at] - (light[at + size * 2] ?? 255))
+    const drawn = light[at] < 62 || edge > 46
+    data[at * 4] = data[at * 4 + 1] = data[at * 4 + 2] = drawn ? 26 : 255
+  }
+  dots.putImageData(image, 0, 0)
+}
+
+const Sticker = ({
+  kind,
+  detailed,
+  coloured,
+}: {
+  kind: number
+  detailed: boolean
+  coloured: boolean
+}) => {
   const canvas = useRef<HTMLCanvasElement>(null)
   const sly = useGame((game) => Math.round(game.greed() * 3) / 3)
   useEffect(() => {
@@ -146,6 +177,7 @@ const Sticker = ({ kind, detailed }: { kind: number; detailed: boolean }) => {
       dots.translate(0, -12)
       drawPhoto(dots, `shot/${kind * 5}`, how)
     }
+    if (!coloured) inPen(dots, size)
     pen.setTransform(1, 0, 0, 1, 0, 0)
     pen.clearRect(0, 0, size, size)
     for (let at = 0; at < 20; at++) {
@@ -159,7 +191,7 @@ const Sticker = ({ kind, detailed }: { kind: number; detailed: boolean }) => {
     pen.drawImage(plain, 0, 0)
     // So that the shine only goes where the sticker is.
     pen.canvas.parentElement?.style.setProperty('--shape', `url(${pen.canvas.toDataURL()})`)
-  }, [kind, sly, detailed])
+  }, [kind, sly, detailed, coloured])
   const sharp = detailed ? 240 : 160
   return <canvas key={sharp} ref={canvas} width={sharp} height={sharp} />
 }
@@ -185,6 +217,7 @@ export const Stickers = () => {
   const movable = has.includes('movable')
   const googly = has.includes('googly')
   const detailed = has.includes('detailed')
+  const coloured = has.includes('coloured')
 
   useEffect(() => {
     if (!googly) return
@@ -274,7 +307,11 @@ export const Stickers = () => {
               sound.key()
             }}
           >
-            <Sticker kind={latest % (detailed ? DETAILED : DESIGNS)} detailed={detailed} />
+            <Sticker
+              kind={latest % (detailed ? DETAILED : DESIGNS)}
+              detailed={detailed}
+              coloured={coloured}
+            />
             {googly && (
               <span className="googly" aria-hidden>
                 <i />
@@ -364,24 +401,42 @@ export const Records = () => {
   const scratches = useHas('scratch')
   const dancing = useHas('discolights')
   const held = useRef<{ turn: number; heard: number } | null>(null)
+  /** Whether it's been pushed about since it was touched, so letting go isn't a click. */
+  const moved = useRef(false)
+  /** Which one's on, and whether it's going round. */
   const [picked, setPicked] = useState<number | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const over = useGame(({ state }) => state.stage === 'planet' || state.stage === 'ending')
   const disc = useRef<SVGGElement>(null)
   const cones = useRef<HTMLDivElement>(null)
-  const spin = useRef({ at: 0, speed: 1 })
+  const spin = useRef({ at: 0, speed: 0 })
+  useEffect(() => {
+    if (!over) return
+    sound.putOn(null)
+  }, [over])
+  useEffect(() => () => sound.putOn(null), [])
+  const round = playing && !over
   useFrame((dt, now) => {
     const { current } = spin
     // Not while there's a hand on it.
     if (!held.current) {
-      current.speed += (1 - current.speed) * Math.min(1, dt * 2)
+      current.speed += (+round - current.speed) * Math.min(1, dt * 2)
       current.at = (current.at + dt * 200 * current.speed) % 360
     }
     if (disc.current) disc.current.style.transform = `rotate(${current.at}deg)`
     if (cones.current)
-      cones.current.style.setProperty('--thump', String(Math.max(0, Math.sin(now / 130)) ** 6))
+      cones.current.style.setProperty(
+        '--thump',
+        String(round ? Math.max(0, Math.sin(now / 130)) ** 6 : 0)
+      )
   })
   if (!count) return null
   const on = Math.min(picked ?? count - 1, count - 1)
   const { title, hue } = record(on)
+  const letGo = () => {
+    held.current = null
+    sound.holdOn(false)
+  }
   /** Which way round the record somebody's hand is, in degrees. */
   const turned = ({ clientX, clientY, currentTarget }: PointerEvent<SVGSVGElement>) => {
     const { left, top, width } = currentTarget.getBoundingClientRect()
@@ -389,10 +444,12 @@ export const Records = () => {
     return (Math.atan2(clientY - top - 75 * scale, clientX - left - 82 * scale) * 180) / Math.PI
   }
   const put = (index: number) => {
+    // Pressing the one that's on takes it off again.
+    const off = playing && index === on
     setPicked(index)
-    // It takes a moment to get going.
-    spin.current.speed = 0.1
-    sound.record(record(index).riff)
+    setPlaying(!off)
+    sound.wake()
+    sound.putOn(off ? null : record(index))
   }
   return (
     <Part id="records" care={care}>
@@ -405,8 +462,13 @@ export const Records = () => {
           className="turntable"
           data-bit
           data-scratch={scratches || undefined}
+          data-playing={round || undefined}
           aria-hidden
+          onClick={() => {
+            if (!moved.current) put(on)
+          }}
           onPointerDown={(event) => {
+            moved.current = false
             if (!scratches) return
             event.currentTarget.setPointerCapture(event.pointerId)
             held.current = { turn: turned(event), heard: 0 }
@@ -415,6 +477,11 @@ export const Records = () => {
             if (!held.current) return
             const turn = turned(event)
             const by = ((turn - held.current.turn + 540) % 360) - 180
+            if (!moved.current) {
+              if (Math.abs(by) < 2) return
+              moved.current = true
+              sound.holdOn(true)
+            }
             held.current.turn = turn
             spin.current.at += by
             spin.current.speed = 0
@@ -423,12 +490,8 @@ export const Records = () => {
             held.current.heard = now
             sound.scratch(by)
           }}
-          onPointerUp={() => {
-            held.current = null
-          }}
-          onPointerCancel={() => {
-            held.current = null
-          }}
+          onPointerUp={letGo}
+          onPointerCancel={letGo}
         >
           <rect x="4" y="6" width="192" height="138" rx="7" className="deck-wood" />
           <circle cx="82" cy="75" r="62" fill="#1b191d" />
@@ -447,29 +510,38 @@ export const Records = () => {
             <circle cx="82" cy="75" r="2.4" fill="#eee" />
           </g>
           <circle cx="172" cy="30" r="12" fill="#c9c4bb" />
-          <path
-            d="M172 30 V84 L128 104"
-            fill="none"
-            stroke="#e9e5dc"
-            strokeWidth="5"
-            strokeLinejoin="round"
-          />
-          <rect
-            x="116"
-            y="98"
-            width="17"
-            height="10"
-            rx="2"
-            fill="#4a4550"
-            transform="rotate(-24 124 103)"
-          />
+          <g className="needle">
+            <path
+              d="M172 30 V84 L128 104"
+              fill="none"
+              stroke="#e9e5dc"
+              strokeWidth="5"
+              strokeLinejoin="round"
+            />
+            <rect
+              x="116"
+              y="98"
+              width="17"
+              height="10"
+              rx="2"
+              fill="#4a4550"
+              transform="rotate(-24 124 103)"
+            />
+          </g>
           <circle cx="172" cy="122" r="8" fill="#4a4550" />
         </svg>
         {care > 0 && <Speaker />}
         {dancing && <Dancing />}
         <p className="deck-says" aria-live="polite">
-          <small>{scratches ? 'Now playing. Put your hand on it' : 'Now playing'}</small>
+          <small>
+            {round
+              ? scratches
+                ? 'Now playing. Drag the record to scratch it'
+                : 'Now playing. Click the record to stop'
+              : 'Click a record to play it'}
+          </small>
           <b>{title}</b>
+          {round && sound.muted && <small>The sound’s turned off, at the bottom of the list</small>}
         </p>
       </div>
       <div className="crate" data-bit>
@@ -481,7 +553,7 @@ export const Records = () => {
                 key={index}
                 title={one.title}
                 aria-label={`Play ${one.title}`}
-                aria-pressed={index === on}
+                aria-pressed={round && index === on}
                 style={
                   {
                     '--hue': one.hue,
@@ -678,13 +750,13 @@ type Sees = { ducks: number; zoom: boolean; faces: boolean }
 const Feed = ({ index, ducks, zoom, faces }: Sees & { index: number }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
   const next = useRef(0)
-  useFrame((_, now) => {
+  usePageFrame((_, now) => {
     // Nobody's paying for more than a few pictures a second.
     if (now < next.current) return
     next.current = now + 150 + index * 7
     const pen = canvas.current?.getContext('2d')
     if (pen) drawFeed(pen, index, now, { ducks, zoom, faces })
-  })
+  }, canvas)
   return <canvas ref={canvas} width={128} height={80} />
 }
 
@@ -730,6 +802,7 @@ export const Cameras = () => {
 const MOUNTED = 14
 /** The cameras themselves. There's one more on the page with every one that's bought, and they turn. */
 export const Lenses = () => {
+  const runner = useRunner()
   const count = useMany('camera')
   const lit = useGame((game) => game.care().cameras > 0)
   const box = useRef<HTMLDivElement>(null)
@@ -742,16 +815,24 @@ export const Lenses = () => {
     return () => removeEventListener('pointermove', move)
   }, [])
   const next = useRef(0)
+  const turned = useRef('')
   useFrame((_, now) => {
-    if (!box.current || now < next.current) return
+    if (!box.current || runner.rest || now < next.current) return
     next.current = now + 60
-    for (const one of box.current.children) {
+    // They've nothing to do unless the pointer's gone somewhere, or the page has under it.
+    const { x, y } = pointer.current
+    const where = `${x},${y},${count},${box.current.closest('.site')?.scrollTop}`
+    if (where === turned.current) return
+    turned.current = where
+    const all = [...box.current.children] as HTMLElement[]
+    const turns = all.map((one) => {
       const { left, top, width, height } = one.getBoundingClientRect()
-      if (top < -100 || top > innerHeight + 100) continue
-      const { x, y } = pointer.current
-      const turn = Math.atan2(y - top - height / 2, x - left - width / 2)
-      ;(one as HTMLElement).style.setProperty('--turn', `${turn}rad`)
-    }
+      if (top < -100 || top > innerHeight + 100) return null
+      return Math.atan2(y - top - height / 2, x - left - width / 2)
+    })
+    turns.forEach(
+      (turn, at) => turn !== null && all[at].style.setProperty('--turn', `${turn.toFixed(2)}rad`)
+    )
   })
   if (!count) return null
   return (
@@ -784,7 +865,7 @@ export const Search = ({ count }: { count: number }) => {
   const at = useRef({ index: 0, age: 0, count })
   const asker = useRef<HTMLElement>(null)
   const signed = useHas('askers')
-  useFrame((dt) => {
+  usePageFrame((dt) => {
     const now = at.current
     // A new one gets asked straight away.
     if (now.count !== count) at.current = { index: 0, age: 0, count }
@@ -792,21 +873,17 @@ export const Search = ({ count }: { count: number }) => {
     const ask = answer(count - 1 - (now.index % count))
     const letters = Math.floor(now.age * 17)
     const done = letters - ask.length
-    if (typed.current) typed.current.textContent = ask.slice(0, letters)
+    write(typed.current, ask.slice(0, letters))
     if (reply.current) {
-      const text = REPLIES[(count - 1 - (now.index % count)) % REPLIES.length]
-      if (reply.current.textContent !== text) reply.current.textContent = text
+      write(reply.current, REPLIES[(count - 1 - (now.index % count)) % REPLIES.length])
       reply.current.style.opacity = done > 7 ? '1' : '0'
     }
-    if (asker.current) {
-      const name = `asked by ${ASKERS[(count * 3 + now.index * 5) % ASKERS.length]}`
-      if (asker.current.textContent !== name) asker.current.textContent = name
-    }
+    write(asker.current, `asked by ${ASKERS[(count * 3 + now.index * 5) % ASKERS.length]}`)
     if (done > 75) {
       now.index += 1
       now.age = 0
     }
-  })
+  }, reply)
   return (
     <div className="search" data-bit>
       <p className="search-box">

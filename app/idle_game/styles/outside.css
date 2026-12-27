@@ -3,7 +3,6 @@
  * drawn to go round the outside of the game, so that it can go back without anything jumping.
  */
 .outside {
-  --out: 0;
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -330,7 +329,7 @@
   box-shadow:
     inset 0 0 0 2px #0a0b0e,
     inset 0 0 130px rgb(0 0 20 / 0.5);
-  opacity: calc(var(--out) * 1.5 - 0.35);
+  opacity: 0;
   pointer-events: none;
 }
 

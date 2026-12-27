@@ -3,6 +3,7 @@ import { BRANDS } from '../brands'
 import type { Call, Temper } from '../types'
 import { TEMPERS } from '../words'
 import * as friends from './friends'
+import * as shop from './shop'
 import { crowded, front } from './queue'
 import { between, chance, deal, newId, pick } from '../random'
 
@@ -26,22 +27,27 @@ const often = (game: Game) =>
   EVERY / 1.25 ** game.count('secondline') / (friends.perk(game, 'louder') ? 2 : 1)
 
 /** How likely they are to hang up if you try it. */
-export const risk = (call: Call, move: Move) => {
-  if (move === 'flatter') return 0
+export const risk = (game: Game, call: Call, move: Move) => {
+  if (move === 'flatter' || friends.perk(game, 'namedrop')) return 0
   const nerves = (1 - call.patience) ** 1.25
   return Math.min(0.95, move === 'ask' ? nerves : TAKES[call.temper].bluff + nerves * 0.6)
 }
 
-/** What an offer comes to: something now, and something every second after. */
+/**
+ * What an offer comes to: something now, and something every second after. They've seen the shop, so
+ * they know what they'd have to offer for it to be worth picking up.
+ */
 export const upfront = (game: Game, offer: number) =>
   offer *
-  game.cash() *
-  14 *
+  Math.max(game.cash() * 20, shop.takes(game) * 28) *
   game.pays('sponsors') *
   Math.max(1, QUICKEST / often(game)) *
   (friends.perk(game, 'upfront') ? 3 : 1)
 export const retainer = (game: Game, offer: number) =>
-  offer * game.cash() * 0.05 * game.pays('sponsors') * (friends.perk(game, 'contract') ? 2 : 1)
+  offer *
+  Math.max(game.cash() * 0.07, shop.takes(game) * 0.035) *
+  game.pays('sponsors') *
+  (friends.perk(game, 'contract') ? 2 : 1)
 
 /** Nobody's ever rung before, so there's nothing to go on yet. */
 export const first = ({ state: { sponsors } }: Game) => !sponsors.signed.length && !sponsors.lost
@@ -91,7 +97,7 @@ export const haggle = (game: Game, move: Move) => {
   const { sponsors } = game.state
   const { call } = sponsors
   if (!call) return
-  if (chance(risk(call, move))) return hangUp(game)
+  if (chance(risk(game, call, move))) return hangUp(game)
   const takes = TAKES[call.temper]
   const tone = TEMPERS[call.temper]
   const next = { ...call, left: Math.max(call.left, 12) }
@@ -112,12 +118,19 @@ export const haggle = (game: Game, move: Move) => {
   sponsors.call = next
 }
 
+/** Now and then there's somebody else on the line who'd like one as well. */
+const join = (game: Game, brand: number, offer: number) => {
+  const { sponsors } = game.state
+  const both = friends.perk(game, 'twice') && chance(0.25)
+  sponsors.signed = [...sponsors.signed, brand, ...(both ? [deal('brands', BRANDS.length)] : [])]
+  sponsors.retainer += offer * (both ? 2 : 1)
+}
+
 /** Sal's picked up before it's finished ringing. */
 const takeIt = (game: Game, call: Call) => {
-  const { sponsors, friends: here } = game.state
+  const { friends: here } = game.state
   const offer = call.offer * friends.haggles(here.parrot!.level)
-  sponsors.signed = [...sponsors.signed, call.brand]
-  sponsors.retainer += offer
+  join(game, call.brand, offer)
   const amount = upfront(game, offer)
   game.bank('', amount)
   rest(game)
@@ -130,8 +143,7 @@ export const sign = (game: Game) => {
   const { call } = sponsors
   if (!call) return
   game.emit({ type: 'signed' })
-  sponsors.signed = [...sponsors.signed, call.brand]
-  sponsors.retainer += call.offer
+  join(game, call.brand, call.offer)
   game.bank('call', upfront(game, call.offer))
   rest(game)
   game.work()

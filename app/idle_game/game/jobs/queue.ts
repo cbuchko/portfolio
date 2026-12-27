@@ -29,8 +29,10 @@ const wanting = (game: Game): Record<Wants, boolean> => {
 export const front = ({ state }: Game): Wants | null =>
   state.wants.breath > 0 ? null : (state.wants.line[0] ?? null)
 
-/** Whether the line's long enough that nobody else should join it. */
-export const crowded = ({ state }: Game) => state.wants.line.length > 1
+/** Whether the line's long enough that nobody else should join it. Nobody talks over the story
+ * either, or turns up in the middle of a fight. */
+export const crowded = (game: Game) =>
+  game.state.wants.line.length > 1 || game.telling() || !!game.state.rivals.table
 
 /** Has somebody dealt with now, whoever they were behind. */
 export const bring = ({ state }: Game, who: Wants) => {

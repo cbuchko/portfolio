@@ -14,6 +14,8 @@ export const PRICES = [
 /** People will pay anything for whatever everybody else has. */
 const CRAZE = { times: 4, cheeky: 0.9 }
 const CRAZE_LASTS = 50
+/** Anything under this much of a full shelf is nearly gone. */
+export const LOW = 0.15
 const RATE = 0.22
 
 export const holds = (game: Game) =>
@@ -24,7 +26,10 @@ export const lowest = (game: Game) => {
   for (const id in products) if (products[id].stock < holds(game) * 0.25) return +id
   return -1
 }
-const customers = (game: Game) => (game.has('shelf') ? 2 : 1) * (game.has('flagship') ? 4 : 1)
+const customers = (game: Game) =>
+  (game.has('shelf') ? 2 : 1) *
+  (game.has('flagship') ? 4 : 1) *
+  (friends.perk(game, 'orderly') ? 1.5 : 1)
 
 /** What one of them sells for. */
 export const price = (game: Game, index: number, { level, price: at }: Product) =>
@@ -34,6 +39,7 @@ export const price = (game: Game, index: number, { level, price: at }: Product) 
   1.3 ** (level - 1) *
   PRICES[at].price *
   (game.has('window') ? 2 : 1) *
+  (friends.perk(game, 'gun') ? 1.4 : 1) *
   game.pays('shop')
 
 /** How many of them go in a second. */
@@ -118,9 +124,11 @@ export const tick = (game: Game, dt: number) => {
   shop.trendLeft -= dt
   if (shop.trendLeft <= 0) {
     const others = ids.filter((id) => id !== shop.trend)
-    shop.trend = shop.trend < 0 && others.length ? pick(others) : -1
+    const always = friends.perk(game, 'hiss')
+    shop.trend = (shop.trend < 0 || always) && others.length ? pick(others) : -1
     shop.trendLeft =
       CRAZE_LASTS * (shop.trend < 0 ? between(0.6, 1) : friends.perk(game, 'trends') ? 2 : 1)
+    if (shop.trend >= 0) game.emit({ type: 'craze', product: shop.trend })
     game.work()
   }
   let out = false

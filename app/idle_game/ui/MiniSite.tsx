@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { website, type Motif, type Website } from '../game/websites'
+import { combined, website, type Motif, type Website } from '../game/websites'
 
 /**
  * Somebody else's website, from far enough away to see all of it. They're made with about as much
@@ -130,22 +130,6 @@ const MOTIFS: Record<Motif, (ink: string, pop: string) => ReactNode> = {
       <path d="M14 29h20l-3 10H17z" fill={pop} />
     </>
   ),
-  book: (ink, pop) => (
-    <>
-      <path
-        d="M24 12C18 7 10 8 5 10v26c5-2 13-3 19 2 6-5 14-4 19-2V10c-5-2-13-3-19 2z"
-        fill="#fff"
-        stroke={pop}
-        strokeWidth="2.400"
-      />
-      <path
-        d="M24 12v26M10 17c4-1 7 0 10 1M10 23c4-1 7 0 10 1M38 17c-4-1-7 0-10 1M38 23c-4-1-7 0-10 1"
-        fill="none"
-        stroke={ink}
-        strokeWidth="1.300"
-      />
-    </>
-  ),
 }
 
 /** His face, as a sticker. It goes on everything he owns. */
@@ -173,6 +157,18 @@ const Sticker = ({
     <circle cx="7.500" cy="1.300" r="1.200" fill="#241b26" />
   </g>
 )
+
+/** Two of them, taped together down the middle, with the one name across the both of them. */
+export const Mashed = ({ a, b }: { a: number; b: number }) => {
+  const name = combined(a, b)
+  return (
+    <span className="mashed" aria-hidden>
+      <MiniSite site={a - (a % 3)} of={{ ...website(a), name }} />
+      <MiniSite site={b - (b % 3)} of={{ ...website(b), name }} />
+      <i />
+    </span>
+  )
+}
 
 export const MiniSite = ({
   site,

@@ -1,5 +1,17 @@
-import { CAUSES, FRIEND_LINES, HINTS, MUSINGS, SIGN, WAKING } from './story'
-import type { Aside, Care, GameEvent, GameState, Job, Mood, Stage, Tab, Who, Purse } from './types'
+import { BEATS, CAUSES, FRIEND_LINES, HINTS, MUSINGS, SIGN, WAKING } from './story'
+import type {
+  Aside,
+  Care,
+  GameEvent,
+  GameState,
+  Job,
+  Line,
+  Mood,
+  Stage,
+  Tab,
+  Who,
+  Purse,
+} from './types'
 import { baseCost, MINE_MORE, MORE, OUT, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
 import * as ads from './jobs/ads'
 import * as blog from './jobs/blog'
@@ -11,12 +23,13 @@ import * as friends from './jobs/friends'
 import * as rivals from './jobs/rivals'
 import * as shop from './jobs/shop'
 import * as sponsors from './jobs/sponsors'
+import * as table from './jobs/table'
 import * as town from './jobs/town'
 import * as world from './jobs/world'
 import { WEBSITES } from './websites'
 import { between, chance, idsFrom, newId, pick } from './random'
 
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 
 /** Owning this many of something doubles it, and so does every fifty after the last. */
 const MILESTONES = [10, 25, 50, 100]
@@ -112,6 +125,8 @@ export const freshState = (): GameState => ({
     auction: null,
     deciding: null,
     sites: [],
+    mashes: [],
+    table: null,
     lost: 0,
   },
   friends: {},
@@ -138,8 +153,10 @@ export const freshState = (): GameState => ({
 const FAR = 0.22
 
 /** Seconds of what's coming in that anything can cost, once it's past the first half hour or so. */
-const ASKS = { cash: 150, votes: 95, again: 40 }
-const SETTLES = 45
+const ASKS = { cash: 320, votes: 120, again: 80 }
+/** Anybody who's been saving up gets asked for some of that as well, so there's still a choice in it. */
+const SAVED = { once: 0.5, again: 0.15 }
+const SETTLES = 44
 
 export type Rates = {
   perSecond: number
@@ -171,6 +188,7 @@ export class Game {
       state.ads.list,
       state.asides,
       state.rivals.sites,
+      state.rivals.mashes,
       [state.line, ...state.queue],
       [state.sponsors.call, state.world.speech, state.world.protest, state.planet.attack].filter(
         (one) => one !== null
@@ -216,6 +234,7 @@ export class Game {
     let times = 1
     let base = 0
     const boosts: Record<string, number> = {}
+    const per: Record<string, number> = {}
     const paid: Partial<Record<Job, number>> = {}
     for (const id in done) {
       const one = UPGRADE[id]
@@ -226,6 +245,7 @@ export class Game {
       times *= one.times ?? 1
       base += one.steady ?? 0
       for (const other in one.boosts) boosts[other] = (boosts[other] ?? 1) * one.boosts[other]
+      for (const other in one.per) per[other] = (per[other] ?? 0) + one.per[other]
       for (const job in one.pays) {
         const name = job as Job
         paid[name] = (paid[name] ?? 1) * one.pays[name]!
@@ -234,18 +254,30 @@ export class Game {
     if ('island' in done)
       for (const job of ['ads', 'sponsors', 'shop'] as const) paid[job] = (paid[job] ?? 1) * 2
     const { 3: first, 4: second } = s.looks
-    if (first === 0) boosts.photo = (boosts.photo ?? 1) * 2
+    if (first === 0) per.photo = (per.photo ?? 0) + 0.005
     if (first === 1) clickTimes *= 3
     if (first === 2) paid.blog = (paid.blog ?? 1) * 2
-    if (second === 0) boosts.film = (boosts.film ?? 1) * 2
+    if (second === 0) per.film = (per.film ?? 0) + 0.005
     if (second === 1) paid.shop = (paid.shop ?? 1) * 2
     if (second === 2) clickTimes *= 3
     const sets = rivals.wholeSets(this)
-    if (sets.includes('pictures')) boosts.photo = (boosts.photo ?? 1) * 5
+    if (sets.includes('pictures')) per.photo = (per.photo ?? 0) + 0.01
     if (sets.includes('news')) paid.blog = (paid.blog ?? 1) * 2
     if (sets.includes('shops')) paid.shop = (paid.shop ?? 1) * 2
     if (sets.includes('town')) times *= 1.5
-    friends.adds(this, paid, boosts)
+    for (const { combo } of rivals.combos(this)) {
+      times *= combo.times ?? 1
+      clickTimes *= combo.clicks ?? 1
+      for (const other in combo.per) per[other] = (per[other] ?? 0) + combo.per[other]
+      for (const job in combo.pays) {
+        const name = job as Job
+        paid[name] = (paid[name] ?? 1) * combo.pays[name]!
+      }
+    }
+    const helped = friends.adds(this, paid, boosts, per)
+    times *= helped.times
+    clickTimes *= helped.clicks
+    if (friends.perk(this, 'tricks')) clickShare += 0.01
     this.paid = paid
 
     const each: Record<string, number> = {}
@@ -257,6 +289,7 @@ export class Game {
       each[id] = many * brings * 2 ** milestones(many) * (boosts[id] ?? 1)
       base += each[id]
     }
+    for (const id in per) times *= 1 + per[id] * ((owned[id] ?? 0) + (id === 'photo' ? s.gifts : 0))
     const broken = s.bugs.list.filter(({ lucky }) => !lucky).length
     const all =
       times *
@@ -300,6 +333,11 @@ export class Game {
   takes() {
     if (this.state.stage !== 'site' && this.state.stage !== 'world') return 0
     return shop.takes(this) + this.steady()
+  }
+
+  /** All the cash that's really coming in, evened out, so nothing's priced off one good moment. */
+  takings() {
+    return Math.max(this.state.rivals.takings, this.takes() * 0.5)
   }
 
   private retainers() {
@@ -370,10 +408,15 @@ export class Game {
   // ————————————————————————————————————————————————— what gets said
 
   /** Something Rummage says. What matters goes to the front, and nothing gets cut off. */
-  say(text: string, mood?: Mood, soon = false) {
+  say(text: string, mood?: Mood, soon = false, beat = false) {
     const s = this.state
-    const line = { id: newId(), text, mood }
-    s.queue = soon ? [line, ...s.queue.slice(0, 1)] : [...s.queue.slice(-2), line]
+    const line: Line = { id: newId(), text, mood, ...(beat && { beat }) }
+    // The story's never dropped to make room for anything else.
+    const told = s.queue.filter((one) => one.beat)
+    const chat = s.queue.filter((one) => !one.beat)
+    if (beat) s.queue = [...told, line, ...chat.slice(0, 1)]
+    else if (soon) s.queue = [...told, line, ...chat.slice(0, 1)]
+    else s.queue = [...told, ...chat.slice(-2), line]
   }
 
   private speak() {
@@ -385,7 +428,7 @@ export class Game {
     s.lineAge = 0
     s.log = [...s.log.slice(1 - LOG), { who: 'rummage', text: line.text }]
     s.nextMusing = between(...MUSES)
-    this.emit({ type: 'said' })
+    this.emit({ type: 'said', beat: !!line.beat })
   }
 
   aside(who: Who, text: string) {
@@ -405,8 +448,14 @@ export class Game {
   }
 
   /** How long a line needs before the next one can have the box. */
-  private reads(text: string) {
-    return Math.max(2.6, 1.2 + text.length / 24)
+  private reads(text: string, beat = false) {
+    return beat ? Math.max(6, 2.5 + text.length / 17) : Math.max(2.6, 1.2 + text.length / 24)
+  }
+
+  /** Whether he's in the middle of something that everybody ought to hear. */
+  telling() {
+    const { line, lineAge, queue: next } = this.state
+    return (!!line.beat && lineAge < this.reads(line.text, true)) || !!next[0]?.beat
   }
 
   private mood() {
@@ -428,7 +477,9 @@ export class Game {
         .filter(({ age, text }) => age < Math.max(ASIDE_STAYS, this.reads(text) + 1))
       s.asides = kept
     }
-    if (s.queue.length && s.lineAge > this.reads(s.line.text)) return this.speak()
+    // What matters doesn't wait for the end of a chat about spoons.
+    const done = s.queue[0]?.beat && !s.line.beat ? 0.5 : this.reads(s.line.text, s.line.beat)
+    if (s.queue.length && s.lineAge > done) return this.speak()
     // Once he's king, everything he says is about whatever's happening.
     if (s.clicks < 13 || s.queue.length || s.stage === 'planet') return
     s.nextMusing -= dt
@@ -441,6 +492,7 @@ export class Game {
         this.say(text)
       }
     }
+    if (this.telling()) return
     s.nextAside -= dt
     if (s.nextAside > 0) return
     s.nextAside = between(...ASIDES)
@@ -490,10 +542,9 @@ export class Game {
       const rate = rates[one.purse]
       if (!rate || one.at < SETTLES || one.id in asked || this.owns(one.id) || !this.seen(one))
         continue
-      asked[one.id] = Math.min(
-        baseCost(one),
-        rate * (one.grows ? ASKS.again : one.purse === 'votes' ? ASKS.votes : ASKS.cash)
-      )
+      const seconds = one.grows ? ASKS.again : one.purse === 'votes' ? ASKS.votes : ASKS.cash
+      const saved = this.purse(one) * (one.grows ? SAVED.again : SAVED.once)
+      asked[one.id] = Math.min(baseCost(one), Math.max(rate * seconds, saved))
     }
   }
 
@@ -519,7 +570,7 @@ export class Game {
     if (one.purse === 'mine') return boss.seen(this, one)
     if (!(one.needs ?? []).every((id) => this.owns(id))) return false
     // Nobody wants to be sold a better one of something they haven't got.
-    if (Object.keys(one.boosts ?? {}).some((id) => !this.count(id))) return false
+    if (Object.keys({ ...one.boosts, ...one.per }).some((id) => !this.count(id))) return false
     if (one.tab === 'site' && s.clicks < 13) return false
     if (one.posts && s.blog.posts.length < one.posts) return false
     if (one.sites && s.rivals.sites.length < one.sites) return false
@@ -618,7 +669,8 @@ export class Game {
     } else s.done = { ...s.done, [id]: s.playedFor }
     if (one.picks) s.looks = { ...s.looks, [one.picks]: look }
     // Out there he says it there and then, because there's a lot going on.
-    if (one.says && first && one.purse !== 'mine') this.say(one.says, undefined, true)
+    if (one.says && first && one.purse !== 'mine')
+      this.say(one.says, undefined, true, BEATS.has(id))
     if (one.upsets) world.upset(this, one.upsets[0], one.upsets[1] * many)
     if (one.purse === 'mine') boss.bought(this, id)
     else this.arrive(id)
@@ -637,6 +689,7 @@ export class Game {
     } else if (id === 'giftshop')
       s.shop.products = { 0: { level: 1, stock: shop.holds(this), price: 1, sold: 0 } }
     else if (id === 'rivals') rivals.open(this)
+    else if (id === 'table') table.start(this)
     else if (id === 'screen') this.go('world')
     else if (id === 'crown') {
       s.ads.list = []
@@ -842,6 +895,7 @@ export class Game {
       (crit ? CONFETTI.times : 1)
     s.visits += amount
     s.lifetime += amount
+    if (byHand) table.press(this)
     this.emit({ type: 'click', amount, crit, byHand })
     const line = WAKING[s.clicks]
     if (byHand && line) {
@@ -872,6 +926,7 @@ export class Game {
     sponsors.tick(this, dt)
     shop.tick(this, dt)
     rivals.tick(this, dt)
+    table.tick(this, dt)
     friends.tick(this, dt)
     world.tick(this, dt)
     boss.tick(this, dt)

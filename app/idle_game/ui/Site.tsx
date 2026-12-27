@@ -7,11 +7,11 @@ import { shot } from '../game/shots'
 import { draft, GOODS_NAMES, LANGUAGES } from '../game/words'
 import * as blogging from '../game/jobs/blog'
 import type { Post } from '../game/types'
-import { website } from '../game/websites'
-import { MiniSite } from './MiniSite'
+import { combined, website } from '../game/websites'
+import { Mashed, MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
 import { Arcade, Asked, Cameras, Globe, Lenses, Pond, Records, Search, Stickers } from './Pages'
-import { useFrame, useGame, useRunner } from './runner'
+import { useFrame, useGame, usePageFrame, useRunner, write } from './runner'
 
 /** The line that was here before anybody was. One word of it's gone, until it isn't. */
 export const Sign = () => {
@@ -128,16 +128,14 @@ export const LAST_FEW = 10
 const Counter = () => {
   const { game } = useRunner()
   const number = useRef<HTMLElement>(null)
-  useFrame(() => {
-    if (!number.current) return
+  usePageFrame(() => {
     // On the way back the last few are saved for the very end.
     const count = Math.max(
       game.visiting > 0 ? LAST_FEW : 0,
       Math.floor(game.then(game.state.lifetime))
     )
-    const text = count < 1e15 ? full(count) : long(count)
-    if (number.current.textContent !== text) number.current.textContent = text
-  })
+    write(number.current, count < 1e15 ? full(count) : long(count))
+  }, number)
   return (
     <p className="count" data-bit>
       You are visitor number <b ref={number} />
@@ -223,6 +221,7 @@ const Hero = () => {
   const centered = useGame((game) => game.shows('center'))
   // Until he's got a box to talk from, his words go in the page with everything else.
   const plain = useGame((game) => !game.shows('box') && game.state.line.text !== '')
+  const line = useGame(({ state }) => state.line.id)
   const boxed = useGame((game) => game.shows('box'))
   const name = useName()
   const tagline = useTagline()
@@ -248,7 +247,7 @@ const Hero = () => {
             {tagline}
           </p>
         )}
-        {!boxed && <div className="plain">{plain ? <Words /> : <Sign />}</div>}
+        {!boxed && <div className="plain">{plain ? <Words key={line} /> : <Sign />}</div>}
         <Counter />
         <Refresh />
       </div>
@@ -541,17 +540,28 @@ const Answers = () => {
 /** Everybody else's websites, and whose they are now. */
 const Family = () => {
   const all = useGame(({ state }) => state.rivals.sites)
+  const mashes = useGame(({ state }) => state.rivals.mashes)
   const care = useGame((game) => game.care().family)
   const until = useGame((game) => (game.visiting < 0 ? Infinity : game.visiting))
   const back = useGame((game) => game.shows('u-sites'))
   const sites = all.filter(({ at }) => at <= until)
+  const taped = mashes.filter(({ at }) => at <= until)
+  const used = taped.flatMap(({ a, b }) => [a, b])
+  const loose = sites.filter(({ site }) => !used.includes(site)).reverse()
   if (!sites.length || back) return null
   return (
     <Part id="family" care={care}>
       <h2>The Rummage family</h2>
       <p>Your favourite websites, all in one safe pair of paws.</p>
       <ul className="relatives">
-        {[...sites].reverse().map(({ id, site, kept }) => (
+        {[...taped].reverse().map(({ id, a, b }) => (
+          <li key={id} data-bit>
+            <Mashed a={a} b={b} />
+            <b>{combined(a, b)}</b>
+            <small>Used to be two websites</small>
+          </li>
+        ))}
+        {loose.map(({ id, site, kept }) => (
           <li key={id} data-bit>
             <MiniSite site={site} state={kept ? 'kept' : 'shut'} />
             <b>{website(site).name}</b>
@@ -632,7 +642,6 @@ export const Site = () => {
   const root = useRef<HTMLDivElement>(null)
   // Things that arrive slowly only do it once, when they're first looked at.
   const arrives = useGame((game) => game.care().motion > 1)
-  const pieces = useGame((game) => LINKS.map(([, needs]) => +game.shows(needs)).join(''))
   useEffect(() => {
     if (!arrives || !root.current) return
     const seen = new IntersectionObserver(
@@ -640,11 +649,21 @@ export const Site = () => {
         for (const { isIntersecting, target } of list)
           if (isIntersecting) (target as HTMLElement).dataset.here = ''
       },
-      { root: root.current, threshold: 0.08 }
+      { root: root.current, threshold: 0.02 }
     )
-    for (const part of root.current.querySelectorAll('.part')) seen.observe(part)
-    return () => seen.disconnect()
-  }, [arrives, pieces])
+    const page = root.current.firstElementChild!
+    // Anything that's on the page has to be looked at, however late it turned up.
+    const look = () => {
+      for (const part of page.querySelectorAll('.part:not([data-here])')) seen.observe(part)
+    }
+    look()
+    const grows = new MutationObserver(look)
+    grows.observe(page, { childList: true })
+    return () => {
+      seen.disconnect()
+      grows.disconnect()
+    }
+  }, [arrives])
   return (
     <div className="site" ref={root}>
       <div className="page">

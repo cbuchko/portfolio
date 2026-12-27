@@ -583,8 +583,64 @@
   font-size: 17px;
   font-weight: 600;
 }
-.room[data-ours] .room-price b {
+/* Whether it's going well. It's the biggest thing in the room, because it's all anybody's asking. */
+.room-how {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  margin: -18px -22px 14px;
+  padding: 8px 22px;
+  background: #2b1a06;
+  transition: background-color 0.2s;
+}
+.room[data-how='up'] .room-how {
+  background: #14753a;
+}
+.room[data-how='down'] .room-how {
+  background: #c4281a;
+  animation: outbid 0.36s;
+}
+@keyframes outbid {
+  20% {
+    transform: translateX(-9px);
+  }
+  55% {
+    transform: translateX(7px);
+  }
+  80% {
+    transform: translateX(-3px);
+  }
+}
+.room-how > p:first-child b {
+  display: block;
+  font-size: 25px;
+  line-height: 1.1;
+}
+.room-how > p:first-child span {
+  font-size: 15px;
+}
+.room-count {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.room-count b {
+  min-width: 0.7em;
+  font-size: 42px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: raised 0.26s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.room[data-how='up'] .room-price b {
   color: #9af0b6;
+}
+.room[data-how='down'] .room-price b {
+  color: #ffb0a4;
 }
 .room-price em {
   min-height: 1.3em;
@@ -888,6 +944,21 @@
     padding: 9px 10px 10px;
     border-width: 3px;
   }
+  .room-how {
+    min-height: 42px;
+    margin: -9px -10px 8px;
+    padding: 4px 10px;
+  }
+  .room-how > p:first-child b {
+    font-size: 15px;
+  }
+  .room-how > p:first-child span,
+  .room-count {
+    font-size: 12.5px;
+  }
+  .room-count b {
+    font-size: 28px;
+  }
   .room-lesson {
     margin-bottom: 6px;
     font-size: 13px;
@@ -931,7 +1002,7 @@
     font-size: 11px;
   }
   .room-do {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1.35fr auto;
     gap: 5px;
     margin-top: 8px;
   }
@@ -943,9 +1014,6 @@
   .room-do button small {
     display: block;
     font-size: 11px;
-  }
-  .pc .room-do button:last-child {
-    grid-column: 1 / -1;
   }
   .room-sold {
     gap: 12px;

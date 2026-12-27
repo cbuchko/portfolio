@@ -16,9 +16,11 @@
 /* Picked out by him, for people standing far away. */
 .pc[data-page='1'] {
   --ground: #ffee00;
+}
+.pc[data-page='1'][data-loud~='dots'] {
   --ink: #1b00c8;
   --soft: #d4006e;
-  --pop: #ff00a8;
+  --pop: #e0008f;
   --pop-ink: #ffff66;
 }
 .pc[data-page='2'] {
@@ -112,7 +114,7 @@
   min-height: 100%;
   padding: 8px 8px 190px;
 }
-.pc[data-page='1'] .page {
+.pc[data-page='1'][data-loud~='dots'] .page {
   background-image: radial-gradient(#ff00a8 16%, transparent 17%);
   background-size: 26px 26px;
 }
@@ -133,13 +135,15 @@
   color: var(--pop);
   text-decoration: underline;
 }
-.pc[data-page='1'] .part-in {
+.pc[data-page='1'][data-loud~='borders'] .part-in {
   padding: 10px;
   border: 5px ridge #00d5ff;
   background: #fff36b;
 }
-.pc[data-page='1'] .part :is(h1, h2) {
+.pc:is([data-page='0'], [data-page='1'])[data-loud~='headings'] .part :is(h1, h2) {
   color: #ff00a8;
+}
+.pc[data-page='1'][data-loud~='borders'] .part :is(h1, h2) {
   text-shadow: 2px 2px 0 #00d5ff;
 }
 /* From here on there's a measure, and everything lines up with it. */
@@ -213,7 +217,7 @@
 .pc :is(.site, .pinned) .refresh:active {
   border-style: inset;
 }
-.pc:not([data-page='0']) :is(.site, .pinned) .refresh {
+.pc:not([data-page='0'], [data-page='1']) :is(.site, .pinned) .refresh {
   padding: 9px 22px;
   font-size: 18px;
 }
@@ -307,7 +311,7 @@
 .hero[data-care='0'] .name {
   margin: 8px 0;
 }
-.pc:not([data-page='0']) .hero[data-care='0'] .me .photo {
+.pc:not([data-page='0'], [data-page='1']) .hero[data-care='0'] .me .photo {
   width: 190px;
 }
 .hero[data-care='1'] .part-in {

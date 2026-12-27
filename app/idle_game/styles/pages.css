@@ -75,10 +75,6 @@
   width: 100%;
   height: 100%;
 }
-/* He hasn't got any felt tips yet. */
-.stickers:not([data-has~='coloured']) canvas {
-  filter: grayscale(1) contrast(1.35) brightness(1.12);
-}
 .stickers[data-has~='movable'] button {
   cursor: grab;
   touch-action: none;
@@ -169,6 +165,17 @@
 }
 .deck-wood {
   fill: #7d5433;
+}
+.turntable {
+  cursor: pointer;
+}
+.needle {
+  transform: rotate(-13deg);
+  transform-origin: 172px 30px;
+  transition: transform 0.5s;
+}
+.turntable[data-playing] .needle {
+  transform: none;
 }
 .turntable[data-scratch] {
   cursor: grab;

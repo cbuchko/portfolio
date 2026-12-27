@@ -4,7 +4,7 @@ import { HINTS } from '../story'
 import * as friends from './friends'
 import { bring, front } from './queue'
 import { between, chance, newId, pick } from '../random'
-import { BUYERS, EVERY_KIND, website, WEBSITES, type Kind } from '../websites'
+import { BUYERS, COMBOS, comboOf, EVERY_KIND, website, type Kind } from '../websites'
 
 /**
  * Buying other people's websites. It's what the money's for: cash goes in, and everybody who used to
@@ -24,7 +24,7 @@ const BIG = 1.6
 /** How likely a big bid is to put somebody off who could've gone on. */
 const SCARES = 0.35
 /** Going once, going twice, gone. */
-export const GOING = 1.7
+export const GOING = 2
 export const GONE = GOING * 3
 /** How long the hammer's looked at. */
 const AFTER = 2.2
@@ -32,35 +32,74 @@ const AFTER = 2.2
 /** What each adds to all visits for good, and the seconds of visits that come with it. */
 export const KEEPS = { lift: 0.03, most: 0.12, brings: 0 }
 export const SHUTS = { lift: 0.07, brings: 30 }
+/** What being stuck to another one does for it. */
+const TOGETHER = 2
 /** One that's left alone goes on growing. This is how long it takes to get as big as it'll get. */
 const GROWS = 8 * 60
 
 export const forSale = ({ state }: Game) => state.rivals.queue.slice(0, FOR_SALE)
 /** About what it'll go for. */
-export const worth = ({ state }: Game, site: number) => state.rivals.base * website(site).size
+export const worth = (game: Game, site: number) =>
+  game.state.rivals.base * website(site).size * (friends.perk(game, 'fingers') ? 0.75 : 1)
 
 export const owned = ({ state }: Game, kind: Kind) =>
-  state.rivals.sites.filter(({ site }) => site < WEBSITES.length && website(site).kind === kind)
-    .length
+  state.rivals.sites.filter(({ site }) => website(site).kind === kind).length
 export const whole = (game: Game, kind: Kind) => owned(game, kind) >= 3
 export const wholeSets = (game: Game) => EVERY_KIND.filter((kind) => whole(game, kind))
 
 export const lift = (game: Game, doubled: boolean) => {
   const { state } = game
   let sum = 0
-  for (const { kept, at } of state.rivals.sites)
+  const both = new Set(state.rivals.mashes.flatMap(({ a, b }) => [a, b]))
+  for (const { site, kept, at } of state.rivals.sites)
     sum += kept
-      ? KEEPS.lift + (KEEPS.most - KEEPS.lift) * Math.min(1, (state.playedFor - at) / GROWS)
+      ? (KEEPS.lift + (KEEPS.most - KEEPS.lift) * Math.min(1, (state.playedFor - at) / GROWS)) *
+        (both.has(site) ? TOGETHER : 1)
       : SHUTS.lift
   return sum * (doubled ? 2 : 1) * (friends.perk(game, 'guests') ? 1.5 : 1)
 }
 export const kept = ({ state }: Game) => state.rivals.sites.filter((one) => one.kept).length
 export const shut = ({ state }: Game) => state.rivals.sites.filter((one) => !one.kept).length
 
+/** How many of them are helping, counting the ones that are stuck together twice. */
+export const many = ({ state: { rivals } }: Game) => rivals.sites.length + rivals.mashes.length * 2
+
+/** The ones that are still running, and still by themselves. */
+export const loose = ({ state: { rivals } }: Game) => {
+  const used = new Set(rivals.mashes.flatMap(({ a, b }) => [a, b]))
+  return rivals.sites.filter(({ kept, site }) => kept && !used.has(site)).map(({ site }) => site)
+}
+/** What every pair that's been made turned out to be. */
+export const combos = ({ state: { rivals } }: Game) =>
+  rivals.mashes.map(({ a, b }) => {
+    const id = comboOf(website(a).kind, website(b).kind)
+    return { id, combo: COMBOS[id] }
+  })
+export const found = (game: Game) => new Set(combos(game).map(({ id }) => id))
+
+/** Sticks two of them together, so they're one website and nobody gets to look after either. */
+export const combine = (game: Game, a: number, b: number) => {
+  const { state } = game
+  const free = loose(game)
+  if (!game.has('mash') || a === b || !free.includes(a) || !free.includes(b)) return
+  const id = comboOf(website(a).kind, website(b).kind)
+  const known = found(game).has(id)
+  state.rivals.mashes = [...state.rivals.mashes, { id: newId(), a, b, at: state.playedFor }]
+  game.work()
+  if (!known) game.say(COMBOS[id].says, undefined, true)
+  game.emit({ type: 'combined', combo: id, found: !known })
+}
+
+/** What winning this one would let us make that we haven't made yet. */
+export const wouldMake = (game: Game, site: number) => {
+  if (!game.has('mash')) return false
+  const known = found(game)
+  return loose(game).some((one) => !known.has(comboOf(website(one).kind, website(site).kind)))
+}
+
 /** The first prices. After that they go by what the last one was worth. */
 export const open = (game: Game) => {
   const { rivals } = game.state
-  rivals.takings = game.takes()
   rivals.base = Math.max(LEAST, rivals.takings * COSTS)
 }
 
@@ -186,14 +225,20 @@ export const decide = (game: Game, keep: boolean) => {
 
 export const tick = (game: Game, dt: number) => {
   const { rivals, stage } = game.state
-  if (!game.has('rivals') || (stage !== 'site' && stage !== 'world')) return
-  // Evened out, so that a good minute doesn't put the prices up.
-  rivals.takings += (game.takes() - rivals.takings) * Math.min(1, dt / 60)
+  if (stage !== 'site' && stage !== 'world') return
+  // Everything that's come in, however it did, and evened out so a good minute doesn't put prices up.
+  const { earned } = game.state
+  const came = (earned - (rivals.counted ?? earned)) / dt
+  rivals.counted = earned
+  rivals.takings += (came - rivals.takings) * Math.min(1, dt / 90)
+  if (!game.has('rivals')) return
   const { auction } = rivals
   if (!auction || auction.stage === 'ready' || front(game) !== 'auction') return
   // There's no sense in hanging about once everybody else has gone home.
   const alone = auction.stage === 'live' && auction.buyers.every(({ out }) => out)
-  const since = auction.since + dt * (alone ? 2 : 1)
+  // There's longer to think about it while it's going to somebody else.
+  const hurry = auction.stage !== 'live' ? 1 : alone ? 2 : auction.leader === 'us' ? 1.2 : 0.75
+  const since = auction.since + dt * hurry
   change(game, { since })
   if (auction.stage !== 'live') {
     if (since < AFTER) return

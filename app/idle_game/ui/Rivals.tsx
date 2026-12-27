@@ -1,8 +1,8 @@
-import { type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import * as rivals from '../game/jobs/rivals'
 import { money } from '../game/numbers'
-import { BUYERS, EVERY_KIND, KINDS, LIBRARY, website } from '../game/websites'
-import { MiniSite } from './MiniSite'
+import { BUYERS, combined, comboOf, COMBOS, EVERY_KIND, KINDS, website } from '../game/websites'
+import { Mashed, MiniSite } from './MiniSite'
 import { useGame, useRunner } from './runner'
 
 // ————————————————————————————————————————————————— the list
@@ -13,6 +13,8 @@ const ForSale = ({ site }: { site: number }) => {
   const cost = useGame((game) => rivals.worth(game, site))
   const part = useGame(({ state }) => Math.min(1, Math.round((state.money / cost) * 50) / 50))
   const busy = useGame(({ state }) => !!state.rivals.auction || state.rivals.deciding !== null)
+  const has = useGame((game) => rivals.owned(game, kind))
+  const makes = useGame((game) => rivals.wouldMake(game, site))
   const can = part >= 1 && !busy
   return (
     <li>
@@ -26,7 +28,11 @@ const ForSale = ({ site }: { site: number }) => {
         <span className="what">
           <b>{name}</b>
           <span>{about}</span>
-          <small>{KINDS[kind].name}</small>
+          <small>
+            {KINDS[kind].name}
+            {has === 2 ? <mark>Finishes the set</mark> : has < 2 ? ` ${has + 1} of 3` : null}
+            {makes && <mark data-new>New combination</mark>}
+          </small>
         </span>
         <span className="price-tag" data-purse="cash" style={{ '--part': part } as CSSProperties}>
           {money(cost)}
@@ -59,6 +65,83 @@ const Sets = () => {
   )
 }
 
+/** Pick two that are still running, and see what they turn into. */
+const Combine = () => {
+  const { act } = useRunner()
+  const can = useGame((game) => game.has('mash'))
+  const list = useGame((game) => rivals.loose(game).join())
+  const known = useGame((game) => [...rivals.found(game)].join())
+  const [picked, setPicked] = useState<number[]>([])
+  if (!can) return null
+  const free = list ? list.split(',').map(Number) : []
+  const on = picked.filter((site) => free.includes(site))
+  const [a, b] = on
+  const both = on.length === 2 && comboOf(website(a).kind, website(b).kind)
+  const pick = (site: number) =>
+    setPicked(on.includes(site) ? on.filter((one) => one !== site) : [...on.slice(-1), site])
+  return (
+    <>
+      <div className="heading">
+        <h2>Combine two</h2>
+        <span className="makes">both bring ×2</span>
+      </div>
+      {free.length < 2 ? (
+        <p className="about">
+          You need two websites that are still running. Win one more and keep it open.
+        </p>
+      ) : (
+        <ul className="spares">
+          {free.map((site) => (
+            <li key={site}>
+              <button aria-pressed={on.includes(site)} onClick={() => pick(site)}>
+                <MiniSite site={site} />
+                <span>{KINDS[website(site).kind].name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {both && (
+        <div className="mixing" key={on.join()}>
+          <Mashed a={a} b={b} />
+          <span>
+            <b>{combined(a, b)}</b>
+            <span>
+              {known.includes(both) ? COMBOS[both].does : 'You haven’t tried this one yet'}
+            </span>
+          </span>
+          <button
+            className="btn go"
+            onClick={() => {
+              act((game) => rivals.combine(game, a, b))
+              setPicked([])
+            }}
+          >
+            Combine
+          </button>
+        </div>
+      )}
+      <Book known={known.split(',')} />
+    </>
+  )
+}
+
+/** Every pair there is, and what the ones that have been tried turned out to do. */
+const Book = ({ known }: { known: string[] }) => (
+  <ul className="combos" aria-label="Combinations">
+    {Object.keys(COMBOS).map((id) => {
+      const [a, b] = id.split('+') as (keyof typeof KINDS)[]
+      const found = known.includes(id)
+      return (
+        <li key={id} data-found={found || undefined}>
+          <b>{found ? COMBOS[id].name : `${KINDS[a].name} + ${KINDS[b].name}`}</b>
+          <span>{found ? COMBOS[id].does : '?'}</span>
+        </li>
+      )
+    })}
+  </ul>
+)
+
 /** `children` is whatever else there is to buy that goes with them. */
 export const RivalsTab = ({ children }: { children: ReactNode }) => {
   const sale = useGame((game) => rivals.forSale(game).join())
@@ -78,18 +161,12 @@ export const RivalsTab = ({ children }: { children: ReactNode }) => {
         {sale.split(',').map((site) => (
           <ForSale key={site} site={Number(site)} />
         ))}
-        <li className="buy for-sale not-for-sale">
-          <MiniSite site={0} of={LIBRARY} />
-          <span className="what">
-            <b>{LIBRARY.name}</b>
-            <span>{LIBRARY.about}</span>
-          </span>
-        </li>
       </ul>
       <div className="heading">
         <h2>Collect 3 of a kind</h2>
       </div>
       <Sets />
+      <Combine />
       {children}
       {kept + shut > 0 && (
         <p className="tally">
@@ -103,6 +180,7 @@ export const RivalsTab = ({ children }: { children: ReactNode }) => {
 // ————————————————————————————————————————————————— the bidding
 
 const CALLS = ['', 'Going once…', 'Going twice…', 'Gone!']
+const WAIT = [3, 2, 1, 0]
 
 export const Bidding = () => {
   const { act } = useRunner()
@@ -116,17 +194,26 @@ export const Bidding = () => {
   const { name } = website(site)
   const over = stage === 'won' || stage === 'lost'
   const ours = leader === 'us'
-  const calls = stage === 'live' ? CALLS[Math.min(3, Math.floor(since / rivals.GOING))] : ''
-  const says =
+  const called = Math.min(3, Math.floor(since / rivals.GOING))
+  const calls = stage === 'live' ? CALLS[called] : ''
+  const short = !ours && !small && !over
+  const them = typeof leader === 'number' ? BUYERS[leader].name : 'Nobody'
+  // Whichever it is, it's in the same place, it's a different colour, and it says what to do.
+  const how =
+    stage === 'won' || (stage === 'live' && ours) ? 'up' : stage === 'ready' ? 'open' : 'down'
+  const [says, then] =
     stage === 'ready'
-      ? 'Nobody’s bid yet'
+      ? ['Nobody’s bid yet', 'It starts when you do']
       : stage === 'won'
-        ? 'Sold to you!'
+        ? ['Sold to you!', '']
         : stage === 'lost'
-          ? 'Somebody else got it'
+          ? [`${them} got it`, 'It’ll be back']
           : ours
-            ? 'You’re winning'
-            : `${typeof leader === 'number' ? BUYERS[leader].name : 'Nobody'} is winning`
+            ? ['You’re winning', 'Nothing to do but wait']
+            : [
+                `${them} is beating you`,
+                short ? 'You can’t afford the next bid' : 'Bid again or lose it',
+              ]
   const paddles = [
     {
       name: 'You',
@@ -154,7 +241,7 @@ export const Bidding = () => {
       className="room"
       role="dialog"
       aria-label="An auction"
-      data-ours={ours || undefined}
+      data-how={how}
       data-over={over ? stage : undefined}
     >
       {learning && !over && (
@@ -162,14 +249,34 @@ export const Bidding = () => {
           Your first auction! Whoever bid last when the hammer comes down gets the website.
         </p>
       )}
+      <div className="room-how" key={`${how}${stage}`}>
+        <p>
+          <b>{says}</b>
+          <span>{then}</span>
+        </p>
+        {stage === 'live' && (
+          <p className="room-count" key={called}>
+            <span>{ours ? 'Yours in' : 'Gone in'}</span>
+            <b>{WAIT[called]}</b>
+          </p>
+        )}
+      </div>
       <div className="room-stage">
         <div className="lot">
           <MiniSite site={site} />
           <p>{name}</p>
         </div>
         <div className="room-price">
+          <span>
+            {stage === 'ready'
+              ? 'Starts at'
+              : over
+                ? 'Went for'
+                : ours
+                  ? 'Your bid'
+                  : `${them}’s bid`}
+          </span>
           <b key={price}>{money(price)}</b>
-          <span>{says}</span>
           <em>{calls}</em>
         </div>
         <Gavel
@@ -200,7 +307,8 @@ export const Bidding = () => {
             {ours ? 'Your bid’s in' : `Bid ${money(rivals.nextBid(auction))}`}
           </button>
           <button aria-disabled={!big} onClick={() => act((game) => rivals.bid(game, true))}>
-            Bid {money(rivals.nextBid(auction, true))} <small>might scare them off</small>
+            {ours ? 'Bid big' : `Bid big, ${money(rivals.nextBid(auction, true))}`}{' '}
+            <small>might scare them off</small>
           </button>
           <button aria-disabled={ours} onClick={() => act((game) => rivals.walkAway(game))}>
             Let it go

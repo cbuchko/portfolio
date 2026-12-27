@@ -21,6 +21,35 @@ export const WORN = '[worn]'
 export const WORN_WORD = 'intentionally'
 export const SIGN = `This page is ${WORN} blank.`
 
+/** What he says when these are bought is the story, so it's said so that nobody can miss it. */
+export const BEATS = new Set([
+  'title',
+  'box',
+  'blog',
+  'giftshop',
+  'headlines',
+  'help',
+  'dark',
+  'rivals',
+  'mash',
+  'table',
+  'sequence',
+  'screen',
+  'mayor',
+  'treasury',
+  'techco',
+  'selloff',
+  'overseas',
+  'oil',
+  'president',
+  'papers',
+  'compulsory',
+  'forest',
+  'neighbours',
+  'election',
+  'crown',
+])
+
 type Said = string | [string, Mood]
 
 /** By how many times the button has been pressed. */
@@ -84,7 +113,7 @@ export const MUSINGS: Record<string, string[]> = {
   ],
   town: [
     'I’ve been shaking so many hands. I wash mine after, of course, but I’d wash them anyway, it’s a raccoon thing.',
-    'You can see right into the library from up here. She’s in there at all hours, stamping things.',
+    'You can see right into everybody’s kitchens from up here. There’s one with a really good fruit bowl.',
     'I told a man I’d fix his road and he cried. I haven’t looked into roads yet, but wasn’t that nice of him?',
     'They named a bin after me! Well, I named it. But they had to use the name, it was on the form.',
     'I’d like you to stop calling it “our” website in meetings. It confuses people, and they start asking who you are.',
@@ -255,14 +284,36 @@ export const HINTS = {
     'Did you just refresh the actual page? Partner, that’s a visitor. That counts. I’m counting it.',
   auction:
     'That’s one website that’s ours! If you get three of the same sort, something good happens. The man said so, and he had a little hammer.',
-  perk: 'Somebody’s ready to learn something! Have a look in Friends and pick which. You only get the one, so I’d think about it, but not in front of them.',
+  perk: 'Somebody’s ready to learn something! Have a look in Friends and pick which. They learn one new thing for every level, so I’d think about it, but not in front of them.',
   solo: 'They don’t need either of us now! They’ll do the whole job by themselves and you won’t have to look at any of it. If you miss it, you can always ask for it back.',
   unrest:
-    'Some people have gone off me! That’s unrest, and it means fewer visits. The World tab says what they’re cross about, and you can pay to put it right whenever you like.',
+    'Some people have gone off me! That’s unrest, and it means fewer visits. It’s up at the top there. Press it to see what they’re cross about, and you can pay to put it right whenever you like.',
   votes:
     'You can’t win it all with speeches. Visits pay for rallies, and those win votes every second. There’s a quicker way with cash, but people don’t love it.',
   speech:
     'There’s a crowd waiting for you to tell me what to say. The bigger the promise, the more votes, and they only find out later.',
+}
+
+// ————————————————————————————————————————————————— the most visited website in the world
+
+/** It belongs to a tortoise called Nan, and she's never once thought of it as a website. */
+export const TABLE = {
+  name: 'The Kitchen Table',
+  hello: 'Morning, all. Kettle’s on. Come in and sit down, there’s always a chair.',
+  /** What she says, in order. She never works out what's happening. */
+  kind: [
+    'There’s soup, if anybody’s hungry. I always make too much.',
+    'Happy birthday, Colin! I’ve done you the lemon one.',
+    'Has anybody seen the twins? They’re usually here by now. I’ll keep theirs warm.',
+    'If you’ve popped out for something, there’s no rush. The door’s on the latch.',
+    'It’s nice to have a quiet one for a change. I’ve got a bit of knitting to do.',
+    'I’ve left the big light on, so you can find your way back.',
+    'Sit anywhere you like, love. There’s plenty of room.',
+    'I’ll just do the one cup, then.',
+  ],
+  empty: 'Well. I’ll wash up, shall I? Mind how you go, everybody.',
+  half: 'Did you see that? They’re bringing their own chairs over. I didn’t even ask them to bring the chairs.',
+  won: 'We’re number one! Everybody in the world, partner, in my website, at the same time. She sent me a card. It says “well done, love”, and there’s a recipe in it for soup. I’ve had it tested.',
 }
 
 // ————————————————————————————————————————————————— the campaign
@@ -437,8 +488,8 @@ export const CAUSES: Record<
   election: {
     about: 'No more elections',
     size: 0.15,
-    what: 'Marjorie Plank is reading out names from the library steps. It’s a long list, and nobody’s leaving.',
-    listen: 'Unlock the library',
+    what: 'They’ve all turned up to vote anyway. They’ve brought their own pencils, and nobody’s leaving.',
+    listen: 'Count the votes',
     crush: 'Turn the lights out',
   },
 }

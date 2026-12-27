@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
 import type { Who } from '../game/types'
 import { UPGRADE } from '../game/upgrades'
-import { KINDS } from '../game/websites'
+import { COMBOS, KINDS } from '../game/websites'
 import { sound, type Tune } from '../fx/sound'
 import { Stage } from '../fx/stage'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
@@ -357,6 +357,31 @@ export const Effects = ({
         if (spot) made.burst(spot.x, spot.y, 46, BITS, { speed: 420, up: 150, size: 8 })
         break
       }
+      case 'combined': {
+        const spot = at('.mixing')
+        const { x, y } = spot ?? pointer.current
+        if (event.found) sound.feature()
+        else sound.good()
+        made.say(x, y - 30, COMBOS[event.combo].name, '#ffb52e', 26)
+        made.burst(x, y, event.found ? 50 : 24, BITS, { speed: 400, up: 150, size: 8 })
+        break
+      }
+      case 'table': {
+        const { x, y } = pointer.current
+        if (event.what === 'pushed') {
+          sound.streak(Math.min(8, event.chain ?? 1))
+          const many = Math.round((event.by ?? 0) * 1000) / 10
+          made.say(x, y - 26, `+${many}%`, '#ffb52e', 18 + 4 * Math.min(5, event.chain ?? 1))
+        } else if (event.what === 'kettle') sound.kettle()
+        else if (event.what === 'kind') sound.nan()
+        else if (event.what === 'empty') sound.hush(6)
+        else {
+          sound.feature()
+          const spot = at('.name') ?? { x: innerWidth / 3, y: innerHeight / 3 }
+          made.burst(spot.x, spot.y, 90, BITS, { speed: 560, up: 220, size: 9 })
+        }
+        break
+      }
       case 'taken': {
         const { x, y } = pointer.current
         if (event.whole) {
@@ -403,6 +428,15 @@ export const Effects = ({
         )
         break
       }
+      case 'said':
+        // Out there he's got a voice of his own.
+        if (game.state.stage === 'planet' || game.state.stage === 'ending') break
+        if (event.beat) sound.tells()
+        else sound.speaks()
+        break
+      case 'craze':
+        sound.craze()
+        break
       case 'soldout':
         if (!friends.solo(game, 'goose')) sound.asked()
         break

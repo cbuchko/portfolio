@@ -9,6 +9,7 @@ import { TEMPERS } from '../game/words'
 import { company, Logo } from './parts'
 import { Bidding, Deciding } from './Rivals'
 import { useGame, useRunner } from './runner'
+import { Table } from './Table'
 
 /**
  * Everything that wants an answer, one at a time. Each of them is a different object, so it's plain
@@ -40,9 +41,17 @@ const PhoneCall = () => {
     const { signed, call: on } = state.sponsors
     return signed.length ? company(signed[on ? on.id % signed.length : 0]) : 'Pepsi'
   })
+  const risks = useGame((game) => {
+    const { call: on } = game.state.sponsors
+    return on
+      ? (['ask', 'bluff'] as const)
+          .map((move) => Math.round(sponsors.risk(game, on, move) * 100))
+          .join()
+      : '0,0'
+  }).split(',')
   if (!call) return null
   const risk = (move: 'ask' | 'bluff') =>
-    reads ? <small>{Math.round(sponsors.risk(call, move) * 100)}% hang up</small> : null
+    reads ? <small>{risks[+(move === 'bluff')]}% hang up</small> : null
   return (
     <div className="phone" role="dialog" aria-label="Phone call">
       <div className="phone-screen">
@@ -287,6 +296,7 @@ export const Wanted = () => {
       {what === 'speech' && <Speech />}
       {what === 'protest' && <Protest />}
       {what === 'auction' && (won ? <Deciding /> : <Bidding />)}
+      {!what && <Table />}
     </>
   )
 }

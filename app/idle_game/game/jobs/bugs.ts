@@ -1,7 +1,7 @@
 import type { Game } from '../engine'
 import { HINTS } from '../story'
 import * as friends from './friends'
-import { between, newId, pick } from '../random'
+import { between, chance, newId, pick } from '../random'
 
 const EVERY = 55
 const QUICKEST = 5
@@ -28,10 +28,13 @@ const PARTS: [id: string, needs: string][] = [
 const often = (game: Game) =>
   (EVERY / 1.2 ** game.count('tinker')) * (friends.perk(game, 'pipes') ? 2 : 1)
 
-const getLucky = (game: Game) => {
+/** Everybody's here at once, for a bit. */
+export const getLucky = (game: Game) => {
   game.state.frenzy =
-    FRENZY_LASTS + (friends.perk(game, 'shiny') ? 10 : 0) + friends.levelsOver(game, 'magpie')
-  if (friends.perk(game, 'pockets')) game.bank('', game.cash() * 30)
+    (FRENZY_LASTS + (friends.perk(game, 'shiny') ? 10 : 0) + friends.levelsOver(game, 'magpie')) *
+    (friends.perk(game, 'hoard') ? 2 : 1)
+  if (friends.perk(game, 'jackpot') && chance(0.2)) game.earn('', game.rates.perSecond * 120)
+  if (friends.perk(game, 'pockets')) game.bank('', game.cash() * 30 + game.takes() * 15)
   game.work()
 }
 

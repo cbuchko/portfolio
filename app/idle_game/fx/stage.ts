@@ -34,6 +34,8 @@ type Visitor = {
   leaving: boolean
 }
 const MOST_MOTES = 420
+/** Everything that's nearer than the page is. */
+const IN_FRONT = '.dock, .card, .popup, .cards-left > *, .table, .desk, .desk-ready'
 const MOST_WORDS = 36
 
 /** How the visitors look, going by how the page does. The first of them are all the same arrow. */
@@ -308,7 +310,7 @@ export class Stage {
       )?.getBoundingClientRect() ?? null
     const view = this.root.querySelector('.view')?.getBoundingClientRect()
     if (view) this.bounds = { left: view.left, right: view.right, bottom: view.bottom }
-    this.covers = [...this.root.querySelectorAll('.dock, .card, .popup')].map((one) =>
+    this.covers = [...this.root.querySelectorAll(IN_FRONT)].map((one) =>
       one.getBoundingClientRect()
     )
     this.places = []

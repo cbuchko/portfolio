@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useEffectEvent, useSyncExternalStore } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
 import { Game } from '../game/engine'
 import { finished, forget, load, save } from '../game/save'
 import type { GameEvent } from '../game/types'
@@ -20,6 +28,11 @@ export class Runner {
   reloaded = 0
   /** Whether they've been to the end of it before, some other time. */
   readonly finished = finished()
+  /**
+   * Seconds between each time anything on the website moves. It's every frame, until the website's
+   * a long way off, and then it's hardly ever, because the world needs the computer more.
+   */
+  rest = 0
   /** There's nothing to keep after this. */
   private over = false
   private frame = 0
@@ -150,6 +163,47 @@ export const useFrame = (move: (dt: number, now: number) => void) => {
   const runner = useRunner()
   const moved = useEffectEvent(move)
   useEffect(() => runner.onFrame((dt, now) => moved(dt, now)), [runner])
+}
+
+/**
+ * The same, for things on the website. They stop when they're scrolled out of sight, and they slow
+ * down as the website gets further away.
+ */
+export const usePageFrame = (
+  move: (dt: number, now: number) => void,
+  on: RefObject<Element | null>
+) => {
+  const runner = useRunner()
+  const moved = useEffectEvent(move)
+  const seen = useRef(false)
+  useEffect(() => {
+    if (!on.current) return
+    const watch = new IntersectionObserver((all) => (seen.current = all.at(-1)!.isIntersecting))
+    watch.observe(on.current)
+    return () => watch.disconnect()
+  }, [on])
+  useEffect(() => {
+    // Not all of them on the same frame.
+    let since = -Math.random() * 0.2
+    return runner.onFrame((dt, now) => {
+      since += dt
+      if (!seen.current || since < runner.rest) return
+      moved(runner.rest ? Math.min(0.2, since) : dt, now)
+      since = 0
+    })
+  }, [runner])
+}
+
+/**
+ * Changes what something says without putting anything new on the page. A new bit of text has the
+ * browser look at the whole page again, and some of these change every frame.
+ */
+export const write = (element: Element | null, text: string) => {
+  if (!element) return
+  const { firstChild } = element
+  if (firstChild instanceof Text) {
+    if (firstChild.data !== text) firstChild.data = text
+  } else element.textContent = text || '\u200b'
 }
 
 export const useGameEvent = (listener: (event: GameEvent) => void) => {
