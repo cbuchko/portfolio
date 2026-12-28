@@ -1287,6 +1287,10 @@
   margin-left: auto;
   color: inherit;
 }
+.panel-foot .credit {
+  flex-basis: 100%;
+  margin: 0;
+}
 .panel-foot :is(a, button):hover {
   color: var(--bar-ink);
 }

@@ -43,10 +43,14 @@ const TYPES = [archivo, bodoni, stencil, paw].map(({ variable }) => variable).jo
 export const metadata = pageMetadata({
   title: 'This Page Is Blank',
   description: 'An idle game where every upgrade builds the page you’re on.',
-  path: '/idle_game',
+  path: '/this-page-is-blank',
+  image: {
+    url: '/this-page-is-blank/preview.png',
+    alt: 'A page that says “This page is … blank”, with one word scribbled out and a raccoon looking over the edge',
+  },
 })
 
-export default function IdleGameLayout({ children }: { children: ReactNode }) {
+export default function ThisPageIsBlankLayout({ children }: { children: ReactNode }) {
   return (
     <div className={TYPES} style={{ display: 'contents' }}>
       {children}

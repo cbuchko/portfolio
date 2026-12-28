@@ -42,6 +42,13 @@ const nextConfig: NextConfig = {
       { source: '/_next/static/:path*', headers: replayHeaders },
     ]
   },
+  async redirects() {
+    return [
+      // What the game used to be called. Its old sounds and pictures are still under there.
+      { source: '/idle_game', destination: '/this-page-is-blank', permanent: true },
+      { source: '/idle_game/', destination: '/this-page-is-blank', permanent: true },
+    ]
+  },
   async rewrites() {
     return [
       {

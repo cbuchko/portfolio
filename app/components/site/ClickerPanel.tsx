@@ -119,7 +119,7 @@ export const ClickerPanel = () => {
         )
       }
       line="An idle game where every upgrade builds the page you’re on."
-      href="/idle_game"
+      href="/this-page-is-blank"
       button={
         <>
           Start clicking

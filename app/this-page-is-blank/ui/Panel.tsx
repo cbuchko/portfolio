@@ -1124,6 +1124,8 @@ const Badge = ({ tab }: { tab: Tab }) => {
 const Foot = () => {
   const { startOver } = useRunner()
   const musical = useGame((game) => game.shows('music'))
+  // Nobody rings up, and so there's nobody's logo anywhere, until there's a phone.
+  const logos = useGame((game) => game.shows('phone'))
   const [effects, setEffects] = useState(sound.effectsOn)
   const [music, setMusic] = useState(sound.musicOn)
   const [asking, setAsking] = useState(false)
@@ -1160,6 +1162,11 @@ const Foot = () => {
       <button onClick={() => setAsking(true)}>Start over</button>
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a whole new page, so everything here stops */}
       <a href="/">Leave</a>
+      {logos && (
+        <a className="credit" href="https://www.logo.dev" target="_blank" rel="noopener">
+          Logos provided by Logo.dev
+        </a>
+      )}
     </footer>
   )
 }

@@ -36,7 +36,7 @@ const Welcome = () => {
       runner.welcome = 0
     })
   return (
-    <div className="welcome card" role="status">
+    <div className="welcome slip" role="status">
       <p>
         You came back! <b>{short(amount)}</b> people visited while you were out.
       </p>

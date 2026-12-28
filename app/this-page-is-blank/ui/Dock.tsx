@@ -26,7 +26,7 @@ const History = ({ close }: { close: () => void }) => {
     if (list) list.scrollTop = list.scrollHeight
   }, [log])
   return (
-    <div className="history card">
+    <div className="history slip">
       <button className="shut" onClick={close} aria-label="Close">
         ×
       </button>
@@ -48,7 +48,7 @@ const Asides = () => {
   const last = asides.at(-1)
   if (!last) return null
   return (
-    <div className="aside card" key={last.id}>
+    <div className="aside slip" key={last.id}>
       <Friendly who={last.who} sharp={60} />
       <p>
         <b>{FRIEND_NAMES[last.who]}</b>

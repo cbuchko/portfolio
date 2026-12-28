@@ -173,6 +173,7 @@
 }
 /* Low and wide, so whatever's being asked about can still be seen over the top of it. */
 .cards {
+  position: relative;
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
@@ -183,7 +184,7 @@
   gap: 8px;
   min-width: 0;
 }
-.card {
+.slip {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--bar-line);
@@ -208,6 +209,12 @@
   padding: 10px 14px 10px 10px;
   line-height: 1.38;
   text-wrap: pretty;
+}
+/* A phone's tall, and there's room next to it. On top of it they'd be off the page. */
+.cards:has(.phone):not(:has(.history)) .aside {
+  position: absolute;
+  right: 0;
+  bottom: 0;
 }
 .aside b {
   display: block;
@@ -723,6 +730,10 @@
     grid-template-columns: 40px 1fr;
     padding: 6px 10px 6px 6px;
     font-size: 13px;
+  }
+  /* There isn't room here. It can still be read back afterwards. */
+  .cards:has(.phone) .aside {
+    display: none;
   }
   .pc .btn {
     padding: 6px 9px;
