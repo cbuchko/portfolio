@@ -86,6 +86,8 @@ export const buyEverything = (game: Game) => {
   })
   for (const { id, purse } of all) {
     fill(game, [purse])
+    // Nobody buys it all in the same second, and the rewind goes by when each of them was.
+    game.state.playedFor += 2
     game.buy(id)
   }
 }

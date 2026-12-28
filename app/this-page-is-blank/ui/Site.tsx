@@ -388,7 +388,7 @@ const messy = (index: number) => {
   const wobble = Math.sin(index * 91.7) * 0.5 + 0.5
   return { '--size': 0.7 + wobble * 0.8, '--lean': `${(wobble - 0.5) * 9}deg` } as CSSProperties
 }
-const SHOWN = [14, 10, 10, 5, 9, 9]
+export const SHOWN = [14, 10, 10, 5, 9, 9]
 
 const Photos = () => {
   const count = useGame((game) => game.many('photo'))
@@ -400,8 +400,9 @@ const Photos = () => {
     <Part id="photos" care={care}>
       {care > 0 && <h2>{care > 3 ? 'The Collection' : 'My photos'}</h2>}
       <div className="wall">
-        {Array.from({ length: big }, (_, at) => count - 1 - at).map((index, at) => (
-          <figure key={back ? at : index} style={care < 2 ? messy(index) : undefined} data-bit>
+        {/* On the way back it's always the same ones, so they aren't forever changing places. */}
+        {Array.from({ length: big }, (_, at) => (back ? at : count - 1 - at)).map((index) => (
+          <figure key={index} style={care < 2 ? messy(index) : undefined} data-bit>
             <span className="frame">
               <Shot index={index} />
             </span>

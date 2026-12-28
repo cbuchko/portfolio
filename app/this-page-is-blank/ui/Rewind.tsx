@@ -1,27 +1,38 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { flushSync } from 'react-dom'
+import { photoSoon } from '../fx/photos'
 import { sound } from '../fx/sound'
 import { makeTimewarp, type Timewarp } from '../fx/timewarp'
+import type { Game } from '../game/engine'
 import { TURNS } from '../game/jobs/boss'
+import { EVERYBODY } from '../game/jobs/friends'
 import { clock } from '../game/numbers'
 import { finish } from '../game/save'
 import { HE_SPOKE_AT, MEETS, WONDERS } from '../game/story'
-import { UPGRADE } from '../game/upgrades'
-import { useFrame, useRunner, write } from './runner'
-import { Sign } from './Site'
+import { UPGRADE, UPGRADES } from '../game/upgrades'
+import { Friendly } from './parts'
+import { useFrame, useGame, useRunner, write } from './runner'
+import { Sign, SHOWN } from './Site'
 
-/** Seconds, from the last moment of it back to before anything was bought. */
-const TAKES = 52
+/** The least and the most seconds it all takes, however much there is to undo. */
+const QUICKEST = 34
+const SLOWEST = 74
 const LOOK_EVERY = 0.1
 
 /** Slow to start with, quicker through the middle, and slow again for the beginning. */
 const partOf = (gone: number) => {
-  const half = (one: number) => 1.3 * one ** 2 + 0.35 * one
+  const half = (one: number) => 0.6 * one ** 2 + 0.7 * one
   return gone < 0.5 ? half(gone) : 1 - half(1 - gone)
 }
 /** How much of a rush it's all in. It's never so much that what's going can't be seen. */
 const speedOf = (gone: number) => Math.max(0, 0.72 - Math.abs(gone - 0.46) * 1.2)
-/** Seconds between flashes, at the least. */
-const FLASHES = 0.6
 
 /**
  * Him turning into what he is, the other way round. Everything else waits for it. Each of these is
@@ -66,6 +77,10 @@ const LEAVE_AT = Array.from({ length: LAST_FEW }).reduce<number[]>(
 const NOBODY = LEAVE_AT[LAST_FEW - 1]
 const LIFTS = NOBODY + 1.6
 const GONE = LIFTS + 1.1
+/** Whether the camera's all the way in, so that there's nothing on the screen but the page. */
+const hasLanded = () =>
+  document.querySelector<HTMLElement>('.pc .land')?.style.visibility !== '' ||
+  !document.querySelector('.pc .land')
 const quickly = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const shake = (by: number, lasts: number) => {
@@ -93,11 +108,65 @@ const Dial = ({ words, hands }: { words: RefObject<HTMLSpanElement | null>; hand
   </>
 )
 
-/** How long each thing gets, next to the others. What can be seen going is what's worth watching. */
+/** How many seconds each thing gets, more or less. What can be seen going is what's worth watching. */
 const worth = (id: string) => {
   const one = UPGRADE[id]
-  if (!one) return 0.4
-  return one.sets || one.zoom || one.picks || one.opens || one.grows ? 1 : 0.3
+  if (!one) return 0.2
+  return one.sets || one.zoom || one.picks || one.opens || one.grows ? 0.5 : 0.15
+}
+/** Down on the page, it's only what's on the screen that anybody's going to see go. */
+const SEEN = 1.1
+const SMALL = 0.5
+const UNSEEN = 0.02
+/** Coming in from the world takes the camera a while, and nothing else happens until it's there. */
+const COMES_IN = 3.6
+
+const PICKS = UPGRADES.filter(({ picks }) => picks).map(({ id }) => id)
+const SAYS = [
+  ...['title', 'picture', 'center', 'headings', 'borders', 'dots', 'box'],
+  ...['fullscreen', 'sequence', 'giftshop', 'blog', 'dark'],
+]
+const DETAILS = ['captions', 'coloured', 'sizes', 'shiny', 'detailed', 'googly']
+/** What the top of the page looks like, which is all there is to see of it on the way back. */
+const looksOf = (game: Game) => {
+  const { page, type, hero, button, me, photos } = game.care()
+  const most = [
+    ...[page, type, hero, button, me, photos],
+    ...PICKS.map((id) => game.picked(id)),
+    ...SAYS.map((id) => +game.shows(id)),
+  ].join()
+  const rest = [
+    Math.round(game.greed() * 4),
+    ...DETAILS.map((id) => +game.shows(id)),
+    Math.min(game.many('photo'), SHOWN[photos]),
+  ].join()
+  return { most, all: `${most} ${rest}` }
+}
+
+/** Everybody who works here, stood in a row, until the day each of them turned up. */
+const Friends = () => {
+  const { game } = useRunner()
+  const [all] = useState(() => {
+    const { friends, done } = game.state
+    return EVERYBODY.filter((who) => friends[who]).sort((a, b) => done[a] - done[b])
+  })
+  // They wouldn't have anything to do with him once he'd got the crown.
+  const here = useGame((now) =>
+    now.shows('crown') ? '' : all.filter((who) => now.shows(who)).join(' ')
+  )
+  return (
+    <div className="leavers" aria-hidden>
+      {all.map((who, at) => (
+        <span
+          key={who}
+          data-here={here.split(' ').includes(who) || undefined}
+          style={{ '--at': (at + 0.5) / all.length } as CSSProperties}
+        >
+          <Friendly who={who} sharp={72} />
+        </span>
+      ))}
+    </div>
+  )
 }
 
 /**
@@ -121,8 +190,9 @@ export const Rewind = () => {
     back: 0,
     look: 0,
     step: 0,
-    place: '',
-    flashed: 0,
+    /** What's on the screen, and whether it's in the middle of turning into something else. */
+    looks: '',
+    turning: false,
     met: false,
     left: LAST_FEW,
     from: 0,
@@ -132,28 +202,66 @@ export const Rewind = () => {
     over: false,
   })
   // Every moment something changed, last first, and how far through it each of them is.
-  const [{ list: moments, crown, from: turnsAt }] = useState(() => {
+  const [{ list: moments, crown, from: turnsAt, takes, lands }] = useState(() => {
     const { done, first, finishedIn } = game.state
     const all = new Map<number, number>()
     for (const [id, at] of [...Object.entries(done), ...Object.entries(first)])
       if (at < finishedIn) all.set(at, Math.max(all.get(at) ?? 0, worth(id)))
     const back = [...all].sort(([a], [b]) => b - a)
+    const was = game.visiting
+    // How long there is to look at the page without each of them, before the next one goes.
+    const lasts = back.map(([at, some], index) => {
+      if (at === done.screen) return COMES_IN
+      game.lookBack(at)
+      if (game.zoom()) return some
+      const looks = looksOf(game)
+      game.lookBack(back[index + 1]?.[0] ?? 0)
+      const then = looksOf(game)
+      if (then.most !== looks.most) return SEEN
+      return then.all !== looks.all || EVERYBODY.some((who) => done[who] === at) ? SMALL : UNSEEN
+    })
+    game.lookBack(was)
     const list = [{ at: finishedIn, by: 0 }]
-    let by = 0
-    for (const [at, some] of back) list.push({ at, by: (by += some) })
+    let by = 0.3
+    back.forEach(([at], index) => {
+      list.push({ at, by })
+      by += lasts[index]
+    })
     // And then just before the first of them, when there was hardly anybody here.
-    list.push({ at: Math.max(0.5, (back.at(-1)?.[0] ?? 1) - 0.5), by: by + 1 })
+    list.push({ at: Math.max(0.5, (back.at(-1)?.[0] ?? 1) - 0.5), by })
+    const takes = Math.max(QUICKEST, Math.min(SLOWEST, by))
+    const lands = list.findIndex(({ at }) => at === done.screen) + 1
     // Everything stops for him when it gets to when he got his crown.
     const crown = list.findIndex(({ at }) => at === done.crown)
-    if (crown < 1) return { list, crown, from: 0 }
+    if (crown < 1) return { list, crown, from: 0, takes, lands }
     const from = Math.min(done.crown + TURNS_BACK[0][1], list[crown - 1].at)
     list.splice(crown, 0, { at: from, by: list[crown].by })
-    return { list, crown, from }
+    return { list, crown, from, takes, lands: lands && lands + 1 }
   })
   useEffect(() => {
     finish()
     sound.rewind()
-  }, [])
+    // His photos the way they were each time he looked different, while there's time to do them.
+    const ways = new Set<string>()
+    const asked = new Set<string>()
+    for (const { at } of moments) {
+      game.lookBack(at)
+      if (game.zoom()) continue
+      const { me, photos } = game.care()
+      ways.add([me < 2 ? 48 : 320, Math.max(3, me), Math.round(game.greed() * 4) / 4].join())
+      for (const way of ways) {
+        const [size, level, sly] = way.split(',').map(Number)
+        const how = { level, sly }
+        for (let index = 0; index < SHOWN[photos]; index++) {
+          const name = `shot/${index}`
+          if (asked.has(`${name}/${way}`)) continue
+          asked.add(`${name}/${way}`)
+          photoSoon(name, size, how, () => {})
+        }
+      }
+    }
+    game.lookBack(game.state.finishedIn)
+  }, [game, moments])
   useEffect(() => {
     if (!glass.current || quickly()) return
     const made = makeTimewarp(glass.current)
@@ -203,34 +311,57 @@ export const Rewind = () => {
     warp.current?.draw(dt, 0.12, t.x, t.y, false)
   }
 
+  /**
+   * Everything the way it was at some moment. If the page looks any different, then the one turns
+   * into the other, and nothing else is changed until it has.
+   */
+  const goTo = (at: number) => {
+    const { current: t } = time
+    if (t.turning) return
+    const was = game.visiting
+    const outside = game.zoom() > 0 || !hasLanded()
+    if (outside && was >= 0 && game.zoom() === 0) return
+    game.lookBack(at)
+    const { all: looks } = looksOf(game)
+    if (outside || looks === t.looks || !document.startViewTransition || quickly()) {
+      t.looks = looks
+      return draw()
+    }
+    game.lookBack(was)
+    game.countBack(at)
+    t.turning = true
+    const turn = document.startViewTransition(() =>
+      flushSync(() => {
+        t.looks = looks
+        game.lookBack(at)
+        draw()
+      })
+    )
+    const done = () => (t.turning = false)
+    turn.finished.then(done, done)
+  }
+
   const goBack = (dt: number, gone: number) => {
     const { current: t } = time
     const by = partOf(gone) * moments.at(-1)!.by
     if (crown > 0 && by >= moments[crown].by && t.back < BACK_IN) return changeBack(dt)
+    // The camera's never quite in the same time, so it's waited for.
+    if (lands > 0 && by >= moments[lands].by && t.step < lands && !hasLanded()) return true
     while (t.step < moments.length - 2 && moments[t.step + 1].by <= by) t.step += 1
     const [here, next] = [moments[t.step], moments[t.step + 1]]
     const part = Math.max(0, Math.min(1, (by - here.by) / (next.by - here.by)))
     const now = here.at + (next.at - here.at) * part
     write(words.current, clock(now))
+    game.countBack(now)
     if (t.look <= 0) {
       t.look = LOOK_EVERY
-      game.lookBack(now)
+      goTo(now)
       // He's only got the page to talk on now, the way it was when he'd just seen somebody.
       if (!t.met && !game.shows('box')) {
         t.met = true
         game.cryOut(MEETS)
       }
       if (t.step === moments.length - 2 && game.state.line.text === MEETS) game.cryOut(WONDERS)
-      draw()
-      // Somewhere else, or some other website. It takes a moment to come through properly.
-      const { page, hero } = game.care()
-      const where = [Math.round(game.zoom() * 8), page, hero].join()
-      if (t.place && where !== t.place && t.at - t.flashed > FLASHES) {
-        t.flashed = t.at
-        warp.current?.jump()
-        shake(12, 260)
-      }
-      t.place = where
       if (game.zoom() < 0.02) aim('.pc .site .refresh')
     }
     warp.current?.draw(dt, speedOf(gone), t.x, t.y, false)
@@ -273,16 +404,18 @@ export const Rewind = () => {
     const step = Math.min(dt, 0.1)
     const { back } = t
     t.look -= dt
-    if (t.at + step < TAKES) {
-      goBack(step, (t.at + step) / TAKES)
+    if (t.at + step < takes) {
+      const waits = goBack(step, (t.at + step) / takes)
       // Time only goes on once he's finished.
-      if (t.back === back) t.at += step
+      if (t.back === back && !waits) t.at += step
       return
     }
     t.at += step
 
     // There's nothing on the page now but who's been. They all go too, and it's them that count it down.
-    const rest = t.at - TAKES
+    const rest = t.at - takes
+    // Whatever hadn't quite finished changing.
+    if (t.left === LAST_FEW && game.visiting !== moments.at(-1)!.at) goTo(moments.at(-1)!.at)
     if (!last) {
       setLast(true)
       t.from = Math.max(LAST_FEW, Math.floor(game.then(game.state.lifetime)))
@@ -307,6 +440,7 @@ export const Rewind = () => {
 
   return (
     <>
+      <Friends />
       {nobody && (
         <Before
           words={words}
@@ -343,7 +477,10 @@ const LONG_AGO = 11.4 * 365 * 86400
  */
 const GOES_IN = { at: 0.4, lasts: 3.2 }
 const THERE = GOES_IN.at + GOES_IN.lasts + 0.4
-const homeFor = (cleans: boolean) => ({ at: THERE + (cleans ? CLEARS + 2.4 : 1.8), lasts: 2.8 })
+/** How long it stays up close once there's nothing left to undo, and how much of that the time's up for. */
+const LINGERS = 6.5
+const TIME_STAYS = 4.2
+const homeFor = (cleans: boolean) => ({ at: THERE + (cleans ? CLEARS + LINGERS : 3.5), lasts: 3.4 })
 const smooth = (part: number) => part * part * part * (part * (part * 6 - 15) + 10)
 
 const LONGER: [seconds: number, name: string][] = [
@@ -445,7 +582,7 @@ const Before = ({
       // It gets quicker the further back it is, and then it's just quiet.
       const speed = Math.sin(cleaned * Math.PI) * 0.9
       warp.current?.draw(dt, cleaned < 1 ? speed : 0, 0.5, 0.46, true)
-      if (cleaned === 1 && !t.cleaned) {
+      if (since > CLEARS + TIME_STAYS && !t.cleaned) {
         t.cleaned = true
         ends()
       }

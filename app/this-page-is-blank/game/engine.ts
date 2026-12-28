@@ -266,6 +266,7 @@ export class Game {
   rates: Rates = { perSecond: 0, perClick: 1 }
   /** An earlier moment being looked at again, while it's all being undone. -1 is not at all. */
   visiting = -1
+  private passing = -1
   /** How many people have still been, once they've started leaving again. -1 is all of them. */
   visitors = -1
   private listeners = new Set<(event: GameEvent) => void>()
@@ -1095,13 +1096,17 @@ export class Game {
     s.asides = []
     s.queue = []
     s.finishedIn = s.playedFor
-    this.visiting = s.playedFor
+    this.visiting = this.passing = s.playedFor
     this.go('ending')
   }
 
   /** Looks at how it all was at an earlier moment. Nothing's changed by looking. */
   lookBack(at: number) {
-    this.visiting = at
+    this.visiting = this.passing = at
+  }
+  /** The numbers can get there before everything else does. */
+  countBack(at: number) {
+    this.passing = at
   }
 
   /** People leaving again, until there are only this many who've ever been. */
@@ -1120,7 +1125,7 @@ export class Game {
   /** What a number was, at whichever moment is being looked at. They grew by multiplying, mostly. */
   then(value: number, from = 0) {
     if (this.visiting < 0) return value
-    const part = Math.max(0, Math.min(1, this.visiting / Math.max(1, this.state.finishedIn)))
+    const part = Math.max(0, Math.min(1, this.passing / Math.max(1, this.state.finishedIn)))
     return from + Math.max(0, (Math.max(0, value - from) + 1) ** (part ** 0.6) - 1)
   }
 

@@ -370,7 +370,9 @@ export const World = ({ children }: { children: ReactNode }) => {
     const keen = back ? 1.9 : 0.95
     current.speed += ((to - current.zoom) * keen * keen - 2 * keen * current.speed) * step
     current.zoom = Math.max(0, Math.min(1, current.zoom + current.speed * step))
-    if (Math.abs(to - current.zoom) < 1e-4 && Math.abs(current.speed) < 1e-4) {
+    // The last hundredth of an inch of it isn't worth waiting for when there's more to go back through.
+    const near = back ? 8e-4 : 1e-4
+    if (Math.abs(to - current.zoom) < near && Math.abs(current.speed) < near * 2) {
       current.zoom = to
       current.speed = 0
     }
