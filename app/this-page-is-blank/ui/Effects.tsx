@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
 import type { Who } from '../game/types'
 import { AREAS, PLACED, STEPS } from '../game/streets'
-import { UPGRADE } from '../game/upgrades'
+import { isBig, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
 import { KINDS } from '../game/websites'
 import { sound, type Tune } from '../fx/sound'
@@ -340,7 +340,11 @@ export const Effects = ({
       }
       case 'bought': {
         // Whatever gets bought for them gets bought quietly.
-        if (!handled()) {
+        const big = event.first && UPGRADE[event.id] && isBig(UPGRADE[event.id])
+        const card = big && at(`[data-big='${event.id}']`)
+        if (card) made.burst(card.x, card.y, 90, BITS, { speed: 620, up: 260, size: 9, life: 1.5 })
+        if (big) sound.unlocks()
+        else if (!handled()) {
           // Nothing.
         } else if (event.first || !UPGRADE[event.id]?.grows) sound.buy()
         else sound.again()

@@ -463,6 +463,19 @@ class Sound {
     if (this.ready()) this.run([0, 4, 7, 12, 16], 0.06, 0.4, 'sine', 0.24)
   }
 
+  /** Something big's turned up on the list. */
+  arrives() {
+    if (this.ready()) this.run([-5, 2, 7, 14], 0.1, 0.7, 'triangle', 0.17)
+  }
+
+  /** And they've got it. */
+  unlocks() {
+    if (!this.ready()) return
+    this.noise(0.6, 500, 0.24, { slide: 4200 })
+    this.run([0, 4, 7, 12, 16, 19, 24], 0.075, 0.9, 'triangle', 0.22)
+    this.note(semitones(C4, -12), 1.1, 'sine', 0.4, { at: this.audio!.currentTime + LEAD + 0.5 })
+  }
+
   /** Whether anything can be heard at all. */
   get muted() {
     return !this.effectsOn && !this.musicOn

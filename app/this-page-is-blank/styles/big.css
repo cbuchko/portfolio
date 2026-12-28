@@ -1,0 +1,451 @@
+/*
+ * The ones that change everything. They're the only things on the list with a picture and a colour of
+ * their own, which is how anybody knows. The picture's in the dark until there's enough for it.
+ */
+.big-in {
+  animation: big-in 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+@keyframes big-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.94);
+  }
+}
+[data-big='ads'] {
+  --body: #2340c7;
+  --sky: #ffd21f;
+}
+[data-big='farm'] {
+  --body: #1f6636;
+  --sky: linear-gradient(#58b9ef, #c9ecfb 70%);
+}
+[data-big='help'] {
+  --body: #7a2f5c;
+  --sky: linear-gradient(#ff9d6c, #ffd79a);
+}
+[data-big='rivals'] {
+  --body: #4b2a8c;
+  --sky: radial-gradient(circle at 50% 110%, #b78cff, #6a3fd0 45%, #3a1e7d);
+}
+[data-big='screen'] {
+  --body: #6d3a5c;
+  --sky: #c58ba6;
+}
+[data-big='crown'] {
+  --body: #1c1408;
+  --sky: radial-gradient(circle at 50% 42%, #6b4a12, #1a1208 62%);
+}
+.pc .big {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--body);
+  color: #fff;
+  text-align: left;
+  cursor: default;
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.55);
+  transition: transform 0.14s;
+}
+.pc .big[data-big='crown']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid #c9952f;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.pc .big[data-can] {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .pc .big[data-can]:hover {
+    transform: scale(1.012);
+  }
+}
+.pc .big[data-can]:active {
+  transform: scale(0.985);
+}
+
+/* The picture. Everything in it's sized by how wide it is, so it's the same one on a phone. */
+.big-picture {
+  position: relative;
+  display: block;
+  height: 138px;
+  overflow: hidden;
+  background: var(--sky);
+  contain: strict;
+}
+.big-scene {
+  position: absolute;
+  inset: 0;
+}
+.big-scene > *,
+.big-scene canvas,
+.big-scene img {
+  display: block;
+}
+/* The lights going on. There's an edge to it, so it can be seen moving. */
+.big-dark {
+  position: absolute;
+  inset: 0;
+  border-left: 2px solid #fff;
+  background: rgb(10 11 18 / 0.83);
+  transform: translateX(calc(var(--part) * 100%));
+  transition: transform 0.35s linear;
+}
+.big:not([data-can]) .big-scene * {
+  animation-play-state: paused !important;
+}
+.big[data-can] .big-dark {
+  opacity: 0;
+}
+/* Something catches the light on it, once it's there to be had. */
+.big[data-can] .big-picture::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -30%;
+  width: 22%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.32), transparent);
+  transform: translateX(-100%) rotate(14deg);
+  animation: big-shine 3.4s ease-in-out infinite;
+}
+@keyframes big-shine {
+  45%,
+  100% {
+    transform: translateX(760%) rotate(14deg);
+  }
+}
+
+.big-words {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  padding: 0 14px;
+}
+.big-words i {
+  margin: -13px 0 7px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: #ffd21f;
+  color: #15171c;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 26px;
+}
+[data-big='ads'] .big-words i {
+  background: #fff;
+}
+.big-words b {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.big-words span {
+  margin-top: 3px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.big-price {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 11px 12px 12px;
+  padding: 9px 13px 10px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.34);
+  line-height: 1.2;
+}
+.big-price::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.2);
+  transform: scaleX(var(--part));
+  transform-origin: 0 0;
+  transition: transform 0.35s linear;
+}
+.big-price > * {
+  position: relative;
+}
+.big-price b {
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.big-price small {
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.big[data-can] .big-price {
+  background: #ffd21f;
+  color: #15171c;
+}
+.big[data-can] .big-price::before {
+  display: none;
+}
+.big[data-can] .big-price > small {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* Pop-ups, on top of one another, the way they come. */
+.big-scene .popup {
+  width: 176px;
+  font-size: 12px;
+  line-height: 1.3;
+  box-shadow: 4px 5px 0 rgb(0 0 0 / 0.25);
+  pointer-events: none;
+  animation: big-nudge 1.8s calc(var(--late, 0) * 1s) ease-in-out infinite;
+}
+.big-scene .popup-bar {
+  font-size: 11px;
+}
+.big-scene .popup-bar b {
+  flex: none;
+  padding: 1px 6px;
+  background: #2fbf5f;
+  color: #06240f;
+  font: 700 12px/1.4 var(--sans);
+}
+.big-scene .popup-body {
+  display: block;
+  padding: 8px 9px 12px;
+}
+.big-scene .popup:nth-child(1) {
+  top: 8px;
+  right: 4%;
+}
+.big-scene .popup:nth-child(2) {
+  --late: 0.5;
+  top: 14px;
+  left: 3%;
+}
+.big-scene .popup:nth-child(3) {
+  --late: 0.9;
+  top: 36px;
+  left: 27%;
+}
+.big-scene .popup:nth-child(4) {
+  --late: 1.3;
+  top: 67px;
+  right: 7%;
+}
+@keyframes big-nudge {
+  0%,
+  16%,
+  100% {
+    transform: none;
+  }
+  8% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Two rows of what there is to grow. */
+.big-sun {
+  position: absolute;
+  top: 12px;
+  right: 9%;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fff3b0;
+}
+.big-hill {
+  position: absolute;
+  inset: 46% -10% -60%;
+  border-radius: 50% 50% 0 0 / 26% 26% 0 0;
+  background: linear-gradient(#8ccb52, #5da33a 40%);
+}
+.big-row {
+  position: absolute;
+  inset: auto 0 34px;
+  display: flex;
+  justify-content: center;
+}
+.big-row:last-child {
+  bottom: -20px;
+}
+.big-row > span {
+  flex: none;
+  width: 66px;
+  margin: 0 -8px;
+  transform-origin: 50% 100%;
+  animation: big-sway 2.2s calc(var(--at) * -0.31s) ease-in-out infinite alternate;
+}
+.big-row:last-child > span {
+  width: 94px;
+  margin: 0 -14px;
+}
+.big-row canvas {
+  width: 100%;
+}
+@keyframes big-sway {
+  from {
+    transform: rotate(-3.5deg);
+  }
+  to {
+    transform: rotate(3.5deg);
+  }
+}
+
+/* One of them's in the light, and the rest are only shapes. */
+.big-friend {
+  position: absolute;
+  bottom: -14px;
+  left: calc(50% + (var(--at) - 4) * 11.2%);
+  width: 78px;
+  margin-left: -39px;
+  filter: brightness(0) opacity(0.5);
+  animation: big-hop 1.5s calc(var(--at) * -0.37s) ease-in-out infinite;
+}
+.big-friend[data-first] {
+  z-index: 1;
+  bottom: -10px;
+  width: 104px;
+  margin-left: -52px;
+  filter: none;
+}
+@keyframes big-hop {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateY(-9px);
+  }
+}
+
+.big-card {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: 92px;
+  margin-left: -46px;
+  transform: translateX(calc(var(--at) * 53px)) translateY(calc(var(--at) * var(--at) * 3.4px))
+    rotate(calc(var(--at) * 6.5deg));
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.4));
+}
+.big-card > * {
+  width: 100%;
+  animation: big-hop 2.1s calc(var(--at) * 0.13s) ease-in-out infinite;
+}
+
+.big-scene > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+  transform-origin: 50% 46%;
+  animation: big-back 5s ease-in-out infinite alternate;
+}
+@keyframes big-back {
+  from {
+    transform: scale(1.22);
+  }
+}
+
+.big-world {
+  position: absolute;
+  top: 74%;
+  left: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0a0c14;
+  box-shadow:
+    0 0 34px 5px rgb(92 160 255 / 0.65),
+    inset 0 5px 16px rgb(140 196 255 / 0.85);
+  transform: translateX(-50%);
+}
+.big-world + canvas {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 190px;
+  margin-left: -95px;
+  animation: big-float 2.6s ease-in-out infinite alternate;
+}
+@keyframes big-float {
+  to {
+    transform: translateY(-6px);
+  }
+}
+
+/* On its way up to being a tab, and then being one. */
+.big-flying {
+  position: fixed;
+  z-index: 70;
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+.big-flying .big-dark {
+  display: none;
+}
+.tabs button[data-fresh] {
+  border-radius: 8px 8px 0 0;
+  background: #ffd21f;
+  color: #15171c;
+  animation: tab-lands 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes tab-lands {
+  from {
+    transform: translateY(6px) scale(1.35);
+  }
+}
+.tabs .badge[data-big] {
+  background: #ffd21f;
+  color: #15171c;
+}
+/* There's not much room for the list on a phone, and what it costs has to fit in with the rest. */
+@media (max-width: 860px) {
+  .big-picture {
+    height: 80px;
+  }
+  .big-scene {
+    inset: 0 auto auto 0;
+    width: calc(100% / 0.66);
+    height: calc(100% / 0.66);
+    transform: scale(0.66);
+    transform-origin: 0 0;
+  }
+  .big-words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 9px;
+    align-items: baseline;
+    padding: 7px 12px 0;
+  }
+  .big-words i {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 8px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 23px;
+  }
+  .big-words b {
+    font-size: 20px;
+  }
+  .big-words span {
+    margin: 0;
+    font-size: 14px;
+  }
+  .big-price {
+    margin: 6px 8px 8px;
+    padding: 6px 11px 7px;
+  }
+  .big-price b {
+    font-size: 17px;
+  }
+}
