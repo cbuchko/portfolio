@@ -479,7 +479,8 @@ export class Game {
     return this.lucky() === now.luck ? now.cash : this.pricing(this.lucky())
   }
 
-  private lucky() {
+  /** What everything's multiplied by, for as long as a lucky spell lasts. */
+  lucky() {
     return this.state.frenzy > 0 ? bugs.luck(this) : 1
   }
 

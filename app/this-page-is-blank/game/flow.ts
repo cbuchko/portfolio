@@ -26,7 +26,7 @@ const AGAIN = 45
 const MORE = 45
 const WINNERS = 26
 /** What the first of them brings, next to everything that's there already. */
-const BRINGS = 0.08
+const BRINGS = 0.04
 /** The way on is never what takes the longest. */
 const LEADS = 40
 /** What's this many seconds off is loose change, so it doesn't count as something to save for. */
@@ -41,19 +41,35 @@ const APART = [0, 2, 6, 12, 18]
 /** And how long it can go with nothing new before the way on turns up regardless. */
 const STUCK = 40
 /** When there's only this much left to buy, it's time there was something new. */
-const SHORT = 5
+const SHORT = 3
 /** How much of its turn each part of the game gets at being the new one, before there's another. */
-const TURN = 0.6
+const TURN = 0.95
 /** How many of one thing there are before the next one turns up. It's more, the further along it is. */
-const enough = ({ tab, at }: Upgrade) => (tab === 'world' ? 14 : 8 + (at * at) / 16)
+const enough = ({ tab, at }: Upgrade) => (tab === 'world' ? 14 : 8 + (at * at) / 28)
 /** Everybody presses it about this often. */
 const PRESSES = 3
 /**
- * Anybody getting through it a lot quicker than it's meant to go pays a bit more for whatever turns up
- * next, for every so many minutes ahead they are, so there's always something left for later. It only
- * ever goes so far, and it's never worked out again once something's on the list.
+ * Whatever turns up before it was meant to takes this many seconds longer to save up for, for every
+ * minute it's early by, up to this many. So somebody who's racing ahead has something left for later.
  */
-const AHEAD = { minutes: 3, most: 3 }
+const EARLIER = { each: 25, most: 200 }
+/** Nothing's ever further off than this many seconds when it turns up, whatever else is going on. */
+const FARTHEST = 300
+/**
+ * And it's in less of a hurry to turn up, by this much more for every minute it's early by. It's only
+ * ever once there's something else to choose from.
+ */
+const LINGERS = 0.25
+/** It's at least this much of what they've saved up, so a big pile of it's worth having but doesn't buy the lot. */
+const BITE = 0.3
+/**
+ * What's a good while early is kept for later, so long as there's this many other things to choose from
+ * wherever they look. When there isn't, it's let out one at a time, with this many seconds in between.
+ * That's what stops one busy stretch from using up everything after it.
+ */
+const KEEPS = { minutes: 2, choices: 4, apart: 30 }
+/** How many minutes early there can be another thing to keep buying. */
+const SOONER = 3
 /** Things that are coming in quicker all the time are paid for quicker too, so that's allowed for. */
 const QUICKENS = { over: 75, most: 4 }
 /** Pressing it moves things along too. It's this many presses to the minute. */
@@ -92,6 +108,8 @@ export class Flow {
   private way: Upgrade | undefined
   private from = 0
   private wait = 0
+  /** Seconds since anything that was being kept for later was let out. */
+  private let = 0
 
   constructor(private game: Game) {}
 
@@ -99,7 +117,9 @@ export class Flow {
   private coming(purse: Lane['purse']) {
     const { game } = this
     if (purse === 'votes') return town.votesComing(game)
-    if (purse === 'visits') return game.rates.perSecond + game.rates.perClick * PRESSES
+    // A lucky spell's over in a minute, so nothing's priced as if it'll last.
+    if (purse === 'visits')
+      return (game.rates.perSecond + game.rates.perClick * PRESSES) / game.lucky()
     const { takings } = game.state.rivals
     // There's nothing to go by when they've only just started, so it's a pop-up every so often.
     return Math.max(takings, game.takes(), game.cash() / 8)
@@ -111,10 +131,17 @@ export class Flow {
     return playedFor / 60 + clicks / MINUTE
   }
 
-  /** How much dearer something is, for turning up before it was meant to. */
-  private ahead({ at }: Upgrade) {
-    const early = at - this.along()
-    return Math.min(AHEAD.most, Math.exp(Math.max(0, early) / AHEAD.minutes))
+  /** How many more seconds something takes, for turning up before it was meant to. */
+  private early({ at }: Upgrade) {
+    return Math.min(EARLIER.most, Math.max(0, at - this.along()) * EARLIER.each)
+  }
+
+  /** How many different things there are to buy, wherever they are, not counting what there's more of. */
+  private choices() {
+    const { game } = this
+    return UPGRADES.filter(
+      (one) => !isMore(one) && one.id in game.state.asked && !game.owns(one.id) && game.seen(one)
+    ).length
   }
 
   /** How fast it's going up, as a part of itself a second. */
@@ -130,6 +157,7 @@ export class Flow {
     if (this.wait < 0.5) return
     const passed = this.wait
     this.wait = 0
+    this.let += passed
     const { game } = this
     if (!game.asked || (game.state.stage !== 'site' && game.state.stage !== 'world')) return
     const [way] = WAYS.filter(({ id }) => !game.has(id))
@@ -163,9 +191,16 @@ export class Flow {
         if (this.due(one)) return this.arrives(lane, one, one.votes ? WINNERS : MORE)
       } else next ??= one
     }
-    if (!next || lane.since < (APART[open] ?? 0)) return
+    if (!next) return
+    const ahead = Math.max(0, next.at - this.along())
+    // The site's own list is the one they're looking at, so that's never left short.
+    const short = lane.key === 'site/visits' && game.state.stage === 'site' && open < 3
+    const kept = ahead > KEEPS.minutes && !short
+    if (kept && (this.let < KEEPS.apart || (open > 0 && this.choices() >= KEEPS.choices))) return
+    if (lane.since < (APART[open] ?? 0) * (short ? 1 : 1 + LINGERS * ahead)) return
     const steps = STEPS[lane.purse]
     if (waits.length >= steps.length || open >= MOST) return
+    if (kept) this.let = 0
     const seconds = gap(steps, waits)
     this.arrives(lane, next, next.grows ? Math.min(seconds, AGAIN) : seconds)
   }
@@ -178,7 +213,7 @@ export class Flow {
   private time(one: Upgrade, lane: Lane) {
     const last = WAYS[WAYS.indexOf(one) - 1]
     const turn = this.along() - this.from >= (one.at - (last?.at ?? 0)) * TURN
-    if (last?.tab === 'world') return turn
+    if (last?.tab === 'world') return turn || (this.choices() < 1 && lane.since > STUCK)
     const site = this.lanes.find(({ key }) => key === 'site/visits')!
     const rest = site.all.filter(
       (other) =>
@@ -192,6 +227,7 @@ export class Flow {
   /** Whether they've had enough of the thing before it. The first of them's always there. */
   private due(one: Upgrade) {
     if (one.votes) return true
+    if (one.at - this.along() > SOONER) return false
     return (one.needs ?? []).some((id) => !UPGRADE[id].grows || this.game.count(id) >= enough(one))
   }
 
@@ -200,12 +236,12 @@ export class Flow {
     const { asked } = this.game.state
     const early = Math.min(1, EARLY.least + ((1 - EARLY.least) * one.at) / EARLY.until)
     // Two of the same size shouldn't cost the same, or there's nothing to choose between.
-    const time = seconds * early * (0.88 + 0.24 * ((one.at * 7.37) % 1))
+    const time =
+      early * (seconds * (0.88 + 0.24 * ((one.at * 7.37) % 1)) + (leads(one) ? 0 : this.early(one)))
     const up = Math.min(QUICKENS.most, lane.growing * time)
     const allows = up > 0.01 ? (Math.exp(up) - 1) / up : 1
-    // The way on waits its turn already, so it needn't cost any more as well.
-    const more = leads(one) ? 1 : this.ahead(one) * allows
-    asked[one.id] = this.coming(lane.purse) * time * more
+    const price = this.coming(lane.purse) * (leads(one) ? time : Math.min(FARTHEST, time * allows))
+    asked[one.id] = leads(one) ? price : Math.max(price, this.game.purse(one) * BITE)
     if (one.brings) this.game.size(one.id, BRINGS)
     lane.since = 0
     this.game.relist()

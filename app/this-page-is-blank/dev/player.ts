@@ -93,7 +93,9 @@ const collect = (game: Game) => {
   if (sites.match) return match(game)
   const next = battle.next(game)
   // The bosses take a few goes, and there's something else to be getting on with in between.
-  if (next && battle.canPlay(game) && chance(0.05)) return battle.face(game, next.id)
+  // The one that opens up the rest of the game is hard to miss, so nobody leaves it for long.
+  const often = game.has('table') && !game.has('won') ? 0.4 : 0.05
+  if (next && battle.canPlay(game) && chance(often)) return battle.face(game, next.id)
   if (sites.foe && battle.canPlay(game)) return battle.challenge(game)
   const [a, b] = rivals.spare(game).filter((one) => one.with === undefined)
   if (b && Object.keys(sites.combos).length < 4 && rivals.canCombine(game, a.id, b.id))
