@@ -31,6 +31,8 @@ const partOf = (gone: number) => {
   const half = (one: number) => 0.6 * one ** 2 + 0.7 * one
   return gone < 0.5 ? half(gone) : 1 - half(1 - gone)
 }
+/** How much quicker the timer goes at the start of it than at the end. */
+const HURRIES = 1.7
 /** How much of a rush it's all in. It's never so much that what's going can't be seen. */
 const speedOf = (gone: number) => Math.max(0, 0.72 - Math.abs(gone - 0.46) * 1.2)
 
@@ -62,6 +64,8 @@ const CATCHES = [0.62, 0.42, 0.2].map((left) => [TURNS_BACK[1][0] + (1 - left) *
 /** The last visitors go one at a time. This is how many, and how long everybody before them takes. */
 const LAST_FEW = 10
 const THINS_OUT = 2.4
+/** What the timer's got down to by the time there's only the visitors left. It's in seconds from there. */
+const LANDS_AT = LAST_FEW + THINS_OUT
 /** Seconds between the first two of them, and between the last two. */
 const FIRST = 0.5
 const LAST = 1.6
@@ -190,6 +194,8 @@ export const Rewind = () => {
     back: 0,
     look: 0,
     step: 0,
+    /** What the timer says, and what the visitors are counted by. */
+    clock: 0,
     /** What's on the screen, and whether it's in the middle of turning into something else. */
     looks: '',
     turning: false,
@@ -280,6 +286,20 @@ export const Rewind = () => {
     t.y = (one.y + one.height / 2 - box.y) / box.height
   }
 
+  /**
+   * It gets there when the rest of it does, and it never stops on the way. When things were really
+   * bought is no good for it, because they might all have been bought in the same minute.
+   */
+  const tickBack = (dt: number) => {
+    const { current: t } = time
+    const left = takes - t.at + (crown > 0 ? BACK_IN - t.back : 0)
+    const lands = Math.min(LANDS_AT, game.state.finishedIn)
+    t.clock ||= game.state.finishedIn
+    t.clock = lands + (t.clock - lands) * Math.max(0, 1 - dt / Math.max(dt, left)) ** HURRIES
+    write(words.current, clock(t.clock))
+    game.countBack(t.clock)
+  }
+
   /** He goes back to being who he was before any of it, and it's no nicer than it was the first time. */
   const changeBack = (dt: number) => {
     const { current: t } = time
@@ -287,7 +307,7 @@ export const Rewind = () => {
     t.back = Math.min(BACK_IN, t.back + dt)
     const now = Math.min(turnsAt, game.state.done.crown + sinceCrown(t.back))
     game.lookBack(now)
-    write(words.current, clock(now))
+    tickBack(dt)
     const passed = (at: number) => before < at && t.back >= at
     for (const [at, left] of CATCHES)
       if (passed(at - 0.62)) sound.shrinks(left)
@@ -322,18 +342,20 @@ export const Rewind = () => {
     const outside = game.zoom() > 0 || !hasLanded()
     if (outside && was >= 0 && game.zoom() === 0) return
     game.lookBack(at)
+    game.countBack(t.clock)
     const { all: looks } = looksOf(game)
     if (outside || looks === t.looks || !document.startViewTransition || quickly()) {
       t.looks = looks
       return draw()
     }
     game.lookBack(was)
-    game.countBack(at)
+    game.countBack(t.clock)
     t.turning = true
     const turn = document.startViewTransition(() =>
       flushSync(() => {
         t.looks = looks
         game.lookBack(at)
+        game.countBack(t.clock)
         draw()
       })
     )
@@ -346,13 +368,15 @@ export const Rewind = () => {
     const by = partOf(gone) * moments.at(-1)!.by
     if (crown > 0 && by >= moments[crown].by && t.back < BACK_IN) return changeBack(dt)
     // The camera's never quite in the same time, so it's waited for.
-    if (lands > 0 && by >= moments[lands].by && t.step < lands && !hasLanded()) return true
+    if (lands > 0 && by >= moments[lands].by && t.step < lands && !hasLanded()) {
+      tickBack(dt)
+      return true
+    }
     while (t.step < moments.length - 2 && moments[t.step + 1].by <= by) t.step += 1
     const [here, next] = [moments[t.step], moments[t.step + 1]]
     const part = Math.max(0, Math.min(1, (by - here.by) / (next.by - here.by)))
     const now = here.at + (next.at - here.at) * part
-    write(words.current, clock(now))
-    game.countBack(now)
+    tickBack(dt)
     if (t.look <= 0) {
       t.look = LOOK_EVERY
       goTo(now)
@@ -435,7 +459,9 @@ export const Rewind = () => {
       setNobody(true)
     } else if (rest >= LEAVE_AT[LAST_FEW - t.left]) leaves()
     else game.goHome(t.left)
-    write(words.current, clock(Math.min(moments.at(-1)!.at, game.visitors)))
+    // A second at a time, and then it's however many of them there are.
+    const ticks = Math.max(LAST_FEW, LANDS_AT - rest)
+    write(words.current, clock(rest < THINS_OUT ? Math.min(t.clock, ticks) : t.left))
   })
 
   return (
