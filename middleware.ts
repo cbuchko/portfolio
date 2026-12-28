@@ -3,9 +3,10 @@ import type { NextRequest } from 'next/server'
 import {
   PORTFOLIO_ORIGIN,
   gameForHost,
-  gameForPagePath,
   gameForWwwHost,
   gameKeepsPath,
+  gamePageAt,
+  gamePagePath,
   PORTFOLIO_HOSTS,
   portfolioHostName,
 } from './app/game-sites'
@@ -19,25 +20,25 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(pathname + request.nextUrl.search, `https://${wwwGame.host}`), 308)
   }
 
-  const dedicatedPage = gameForPagePath(pathname)
-  if (dedicatedPage?.host && host && PORTFOLIO_HOSTS.has(host)) {
-    return NextResponse.redirect(new URL(`/${request.nextUrl.search}`, `https://${dedicatedPage.host}`), 308)
+  const page = gamePageAt(pathname)
+  const game = gameForHost(host)
+
+  // A game's page is only ever shown at its own domain's address for it.
+  if (page && host && (PORTFOLIO_HOSTS.has(host) || page.game === game)) {
+    const url = new URL(page.onDomain + request.nextUrl.search, `https://${page.game.host}`)
+    return NextResponse.redirect(url, 308)
   }
 
-  const game = gameForHost(host)
   if (!game) return NextResponse.next()
 
-  if (gameForPagePath(pathname) === game) {
-    return NextResponse.redirect(new URL(`/${request.nextUrl.search}`, `https://${game.host}`), 308)
+  const served = gamePagePath(game, pathname)
+  if (served) {
+    const url = request.nextUrl.clone()
+    url.pathname = served
+    return NextResponse.rewrite(url)
   }
 
   if (gameKeepsPath(game, pathname)) return NextResponse.next()
-
-  if (pathname === '/') {
-    const url = request.nextUrl.clone()
-    url.pathname = game.path
-    return NextResponse.rewrite(url)
-  }
 
   return NextResponse.redirect(new URL(pathname + request.nextUrl.search, PORTFOLIO_ORIGIN))
 }

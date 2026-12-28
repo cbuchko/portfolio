@@ -7,8 +7,6 @@ type PageMetadata = {
   path: string
   /** Set for a blog post. */
   publishDate?: string
-  /** Its own picture for pasted links, 1200 by 630. Without one it gets the portfolio's. */
-  image?: { url: string; alt: string }
 }
 
 const PORTFOLIO_IMAGE = { url: '/home/preview.png', alt: 'Connor Buchko: games and web apps' }
@@ -19,10 +17,9 @@ export const pageMetadata = ({
   description,
   path,
   publishDate,
-  image = PORTFOLIO_IMAGE,
 }: PageMetadata): Metadata => {
   const shared = { title, description, url: path, siteName: 'Connor Buchko' }
-  const images = [{ ...image, width: 1200, height: 630 }]
+  const images = [{ ...PORTFOLIO_IMAGE, width: 1200, height: 630 }]
   return {
     metadataBase: new URL(PORTFOLIO_ORIGIN),
     title,

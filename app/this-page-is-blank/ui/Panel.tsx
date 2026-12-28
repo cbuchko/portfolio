@@ -13,6 +13,8 @@ import * as rivals from '../game/jobs/rivals'
 import * as sponsors from '../game/jobs/sponsors'
 import * as town from '../game/jobs/town'
 import * as world from '../game/jobs/world'
+import { finished } from '../game/save'
+import { GAMES, PORTFOLIO_ORIGIN } from '../../game-sites'
 import { KNOWS_ALL, nextPerks, PERKS, SOLO, TOP } from '../game/perks'
 import { CAUSES, FRIEND_NAMES } from '../game/story'
 import type { Lot, Purse, Tab, Who } from '../game/types'
@@ -1169,6 +1171,13 @@ const Badge = ({ tab }: { tab: Tab }) => {
   ) : null
 }
 
+const OWN_HOST = GAMES.find((game) => game.path === '/this-page-is-blank')!.host
+/** On its own domain the portfolio is somewhere else, and has to be told how this ended. */
+const wayOut = () => {
+  if (location.hostname !== OWN_HOST) return '/'
+  return `${PORTFOLIO_ORIGIN}/${finished() ? '?blank=intentionally' : ''}`
+}
+
 const Foot = () => {
   const { startOver } = useRunner()
   const musical = useGame((game) => game.shows('music'))
@@ -1208,8 +1217,8 @@ const Foot = () => {
         </button>
       )}
       <button onClick={() => setAsking(true)}>Start over</button>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a whole new page, so everything here stops */}
-      <a href="/">Leave</a>
+      {/* A whole new page, so everything here stops. */}
+      <a href={wayOut()}>Leave</a>
       {logos && (
         <a className="credit" href="https://www.logo.dev" target="_blank" rel="noopener">
           Logos provided by Logo.dev
