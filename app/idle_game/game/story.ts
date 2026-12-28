@@ -52,11 +52,17 @@ export const BEATS = new Set([
 
 type Said = string | [string, Mood]
 
+/** How many presses it takes him to ask for help. There's nothing to buy, or anywhere to, until then. */
+export const ASKS_AT = 12
+/** Said out loud, because the list turns up when he gets to the end of the question. */
+export const ASKING =
+  'You wouldn’t want to help me fix it up, would you? You press the button, people turn up, and we spend that on making it nice. I’ve got half a biscuit here with your name on it.'
+
 /** By how many times the button has been pressed. */
 export const WAKING: Record<number, Said> = {
   3: ['Hello? Is somebody there? You’re the first person who’s pressed that in ages!', 'glad'],
   7: 'Sorry, hi, I’m Rummage. I look after this website, or I would if there was any of it left. I’m a raccoon, if that wasn’t obvious from my handwriting.',
-  12: 'You wouldn’t want to help me fix it up, would you? You press the button, people turn up, and we spend that on making it nice. I’ve got half a biscuit here with your name on it.',
+  [ASKS_AT]: ASKING,
 }
 
 /** He says one of these whenever nothing else is going on. Each set runs out before the next. */
@@ -283,7 +289,7 @@ export const HINTS = {
   reload:
     'Did you just refresh the actual page? Partner, that’s a visitor. That counts. I’m counting it.',
   auction:
-    'That’s one website that’s ours! If you get three of the same sort, something good happens. The man said so, and he had a little hammer.',
+    'There’s only room to run a few of them at once. Any we shut, everybody who was on it comes straight here, and they never leave. I can’t decide which I like more!',
   perk: 'Somebody’s ready to learn something! Have a look in Friends and pick which. They learn one new thing for every level, so I’d think about it, but not in front of them.',
   solo: 'They don’t need either of us now! They’ll do the whole job by themselves and you won’t have to look at any of it. If you miss it, you can always ask for it back.',
   unrest:

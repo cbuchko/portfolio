@@ -17,11 +17,14 @@ import { Runner, RunnerContext, useGame, useRunner } from './runner'
 import { Pinned, Site } from './Site'
 import { Tab } from './Tab'
 import { Visitors } from './Visitors'
+import { UPGRADES } from '../game/upgrades'
 import { Walkers } from './Walkers'
 import { World } from './World'
 
 const nothing = () => () => {}
+const PICKS = UPGRADES.filter(({ picks }) => picks).map(({ id }) => id)
 const BossView = late.end.part((all) => all.BossView)
+const Cards = late.end.part((all) => all.Cards)
 const Rewind = late.end.part((all) => all.Rewind)
 
 const Welcome = () => {
@@ -56,6 +59,8 @@ const Game = () => {
   })
   const [page, type, button, me, motion] = care
   const looks = useGame(({ state }) => `${state.looks[3] ?? 0}${state.looks[4] ?? 0}`)
+  // Everything they were asked about, and what they said.
+  const picks = useGame((game) => PICKS.map((id) => `${id}-${game.picked(id)}`).join(' '))
   // What he's put on it so far, before anybody told him about other people's eyes.
   const loud = useGame((game) =>
     ['headings', 'borders', 'dots'].filter((id) => game.shows(id)).join(' ')
@@ -63,12 +68,20 @@ const Game = () => {
   const small = useGame((game) => game.far())
   const hot = useGame(({ state }) => state.frenzy > 0)
   const confetti = useGame((game) => game.shows('confetti'))
+  // There's only a page until he asks for some help with it.
+  const asked = useGame((game) => game.asked)
 
   useEffect(() => runner.start(), [runner])
   useEffect(() => {
-    const site = root.current?.querySelector('.site')
-    if (stageRef.current && site)
-      stageRef.current.ink = getComputedStyle(site).getPropertyValue('--pop').trim() || '#000'
+    const look = () => {
+      const site = root.current?.querySelector('.site')
+      if (stageRef.current && site)
+        stageRef.current.ink = getComputedStyle(site).getPropertyValue('--pop').trim() || '#000'
+    }
+    look()
+    // The colours take a second to turn into the new ones.
+    const timer = setTimeout(look, 1000)
+    return () => clearTimeout(timer)
   }, [care, looks, stage])
 
   useEffect(() => {
@@ -116,6 +129,7 @@ const Game = () => {
           data-me={me}
           data-motion={motion}
           data-loud={loud}
+          data-picks={picks}
           data-look={looks[0]}
           data-dark={looks[1]}
           data-hot={hot || undefined}
@@ -142,12 +156,13 @@ const Game = () => {
               <>
                 <Walkers small={small} />
                 <Pinned small={small} />
+                <Cards />
               </>
             )}
             <Dock small={small || stage === 'planet'} />
             <Welcome />
           </div>
-          <Panel />
+          {asked && <Panel />}
           <Tab />
           <Changed root={root} />
         </div>

@@ -1,4 +1,4 @@
-import { Archivo, Bodoni_Moda } from 'next/font/google'
+import { Archivo, Bodoni_Moda, Finger_Paint, Stardos_Stencil } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { pageMetadata } from '../utils/pageMetadata'
 
@@ -21,16 +21,34 @@ const bodoni = Bodoni_Moda({
   variable: '--clicker-display',
 })
 
+// The warning somebody painted on the page before we got here. Nothing else is ever set in it.
+const stencil = Stardos_Stencil({
+  subsets: ['latin'],
+  weight: '700',
+  display: 'block',
+  variable: '--clicker-stencil',
+})
+
+// Rummage's own handwriting, which is what he uses until he finds out there are fonts.
+const paw = Finger_Paint({
+  subsets: ['latin'],
+  weight: '400',
+  display: 'block',
+  variable: '--clicker-paw',
+})
+
+const TYPES = [archivo, bodoni, stencil, paw].map(({ variable }) => variable).join(' ')
+
 // The game itself runs in the browser, so its title has to come from here.
 export const metadata = pageMetadata({
   title: 'This Page Is Blank',
-  description: 'An idle game about helping a raccoon rebuild his long-lost website.',
+  description: 'An idle game where every upgrade builds the page you’re on.',
   path: '/idle_game',
 })
 
 export default function IdleGameLayout({ children }: { children: ReactNode }) {
   return (
-    <div className={`${archivo.variable} ${bodoni.variable}`} style={{ display: 'contents' }}>
+    <div className={TYPES} style={{ display: 'contents' }}>
       {children}
     </div>
   )

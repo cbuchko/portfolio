@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode } from 'react'
+import * as friends from '../game/jobs/friends'
 import * as queue from '../game/jobs/queue'
 import * as sponsors from '../game/jobs/sponsors'
 import * as world from '../game/jobs/world'
@@ -33,6 +34,7 @@ const PhoneCall = () => {
   )
   const reads = useGame((game) => game.has('patter'))
   const first = useGame((game) => sponsors.first(game))
+  const holds = useGame((game) => friends.perk(game, 'namedrop'))
   const selling = useGame(
     (game) => !!game.state.friends.parrot && !game.state.friends.parrot.asleep
   )
@@ -50,7 +52,11 @@ const PhoneCall = () => {
   }).split(',')
   if (!call) return null
   const risk = (move: 'ask' | 'bluff') =>
-    reads ? <small>{risks[+(move === 'bluff')]}% hang up</small> : null
+    reads ? (
+      <small>
+        {risks[+(move === 'bluff')]}% {holds ? 'final offer' : 'hang up'}
+      </small>
+    ) : null
   return (
     <div className="phone" role="dialog" aria-label="Phone call">
       <div className="phone-screen">
@@ -81,14 +87,17 @@ const PhoneCall = () => {
         </p>
         {selling && <p className="helping">Sal’s got this one, unless you want it</p>}
         <div className="phone-moves">
-          <button onClick={() => act((game) => sponsors.haggle(game, 'ask'))}>
-            Ask for more {risk('ask')}
+          <button disabled={call.final} onClick={() => act((game) => sponsors.haggle(game, 'ask'))}>
+            Ask for more {call.final ? <small>Final offer</small> : risk('ask')}
           </button>
           <button onClick={() => act((game) => sponsors.haggle(game, 'flatter'))}>
             Flatter them
           </button>
-          <button onClick={() => act((game) => sponsors.haggle(game, 'bluff'))}>
-            Say {rival} offered more {risk('bluff')}
+          <button
+            disabled={call.final}
+            onClick={() => act((game) => sponsors.haggle(game, 'bluff'))}
+          >
+            Say {rival} offered more {call.final ? <small>Final offer</small> : risk('bluff')}
           </button>
         </div>
         <div className="phone-ends">
@@ -297,19 +306,17 @@ const Waiting = () => {
 }
 
 const Bidding = end.part((all) => all.Bidding)
-const Deciding = end.part((all) => all.Deciding)
 const Table = end.part((all) => all.Table)
 
 export const Wanted = () => {
   const what = useGame((game) => queue.front(game))
-  const won = useGame(({ state }) => !state.rivals.auction && state.rivals.deciding !== null)
   return (
     <>
       <Waiting />
       {what === 'call' && <PhoneCall />}
       {what === 'speech' && <Speech />}
       {what === 'protest' && <Protest />}
-      {what === 'auction' && (won ? <Deciding /> : <Bidding />)}
+      {what === 'auction' && <Bidding />}
       {!what && <Table />}
     </>
   )

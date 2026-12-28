@@ -95,7 +95,7 @@ export const ClickerPanel = () => {
       look="clicker"
       stage={bought}
       title="This Page Is Blank"
-      line="An idle game about helping a raccoon rebuild his long-lost website."
+      line="An idle game where every upgrade builds the page you’re on."
       href="/idle_game"
       button={
         <>

@@ -37,7 +37,46 @@ const words = (pen: Pen, text: string, y: number, size: number, colour: string) 
   pen.restore()
 }
 
-export const drawPrints = () => {
+/** He's got three designs, and whichever they picked is on everything. */
+const FLAGS: [paper: string, draw: (pen: CanvasRenderingContext2D) => void][] = [
+  [
+    '#a3231f',
+    (pen) => {
+      pen.fillStyle = '#f2e3c6'
+      pen.beginPath()
+      pen.arc(50, 50, 40, 0, 7)
+      pen.fill()
+      pen.translate(17, 18)
+      pen.scale(0.66, 0.66)
+      drawFace(pen, { mood: 'smile' })
+    },
+  ],
+  [
+    '#c9c2b4',
+    (pen) => {
+      pen.fillStyle = '#2b2730'
+      for (const y of [0, 34, 68]) pen.fillRect(0, y, 100, 17)
+    },
+  ],
+  [
+    '#1d5c43',
+    (pen) => {
+      pen.fillStyle = '#f2e3c6'
+      pen.beginPath()
+      pen.moveTo(26, 36)
+      pen.lineTo(74, 36)
+      pen.lineTo(68, 86)
+      pen.lineTo(32, 86)
+      pen.fill()
+      pen.fillRect(20, 24, 60, 8)
+      pen.fillRect(42, 15, 16, 9)
+      pen.fillStyle = '#1d5c43'
+      for (const x of [38, 48.5, 59]) pen.fillRect(x, 45, 3, 32)
+    },
+  ],
+]
+
+export const drawPrints = (flag = 0) => {
   const sheet = document.createElement('canvas')
   sheet.width = sheet.height = SQUARES * SIZE
   const pen = sheet.getContext('2d')!
@@ -66,15 +105,8 @@ export const drawPrints = () => {
     pen.scale(0.9, 0.9)
     drawFace(pen, { mood: 'smile' })
   })
-  square(CELL.flag, '#a3231f', () => {
-    pen.fillStyle = '#f2e3c6'
-    pen.beginPath()
-    pen.arc(50, 50, 40, 0, 7)
-    pen.fill()
-    pen.translate(17, 18)
-    pen.scale(0.66, 0.66)
-    drawFace(pen, { mood: 'smile' })
-  })
+  const [paper, draw] = FLAGS[flag] ?? FLAGS[0]
+  square(CELL.flag, paper, () => draw(pen))
   square(CELL.mask, '#a39a9c', () => {
     pen.translate(-9, -13)
     pen.scale(1.18, 1.18)

@@ -146,6 +146,8 @@ export type Sight = {
   smog: number
   bare: number
   oil: number
+  /** Which flag they picked. */
+  flag: number
   /** Once the page itself is too small to bother with, a picture of it goes up instead. */
   page: number
 }

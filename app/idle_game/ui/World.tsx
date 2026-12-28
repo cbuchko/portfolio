@@ -1,11 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { HALF, pageAt, type Sight } from '../fx/scene/camera'
-import type { Look, Owned } from '../fx/scene/town'
+import { HALF, pageAt, type Camera, type Sight } from '../fx/scene/camera'
+import type { Look, Owned, Thing } from '../fx/scene/town'
 import type { Giant } from '../fx/scene/giant'
 import type { World as Scene } from '../fx/scene/world'
+import type { makeProwl } from '../fx/scene/prowl'
 import type { Game } from '../game/engine'
 import { UNDOING } from '../game/fight'
-import type { GameState, Mood } from '../game/types'
+import { sound } from '../fx/sound'
+import type { GameState } from '../game/types'
 import { UPGRADE, WORLDLY } from '../game/upgrades'
 import { scene as made } from './late'
 import { settle, useFrame, useGame, useGameEvent, usePointer, useRunner } from './runner'
@@ -87,6 +89,19 @@ const airFor = (owned: Owned) => ({
   oil: owned.oil ? 1 : 0,
 })
 
+/** The ones that are always on the move, and what to look out for. */
+const CHASED: Record<string, string> = {
+  drones: 'drone',
+  neighbours: 'tank',
+  satellite: 'satellite',
+  spaceads: 'spacead',
+  beams: 'beam',
+  coaster: 'coaster',
+  overseas: 'ship',
+}
+/** Seconds that whatever's just gone up gets pointed at. */
+const POINTS = 2.2
+
 /** About as fast as anything out there goes, and how many dots it can move before anybody'd notice. */
 const FASTEST = 8
 const JUMPS = 1
@@ -104,7 +119,7 @@ const LOW = -0.2
 const towards = (from: number, to: number, part: number) => from + (to - from) * part
 
 /** How he'd be if nothing took any time. */
-const giantFor = ({ planet, stage }: GameState, undone: number): Giant => {
+const giantFor = ({ planet, stage }: GameState, undone: number): Omit<Giant, 'mood' | 'act'> => {
   // On the way back it's only how much of it there is that counts.
   if (stage === 'ending')
     planet = {
@@ -117,24 +132,14 @@ const giantFor = ({ planet, stage }: GameState, undone: number): Giant => {
   const left = 1 - undone / UNDOING.length
   const beaten = phase === 'beaten'
   const loose = planet.reeling > 0
-  const mood: Mood = beaten
-    ? 'cross'
-    : loose
-      ? 'rest'
-      : attack && attack.sort !== 'swipe' && attack.sort !== 'windows'
-        ? 'cross'
-        : 'smile'
   return {
-    mood,
     wears: undone < 7 ? 'crown' : 'tie',
-    sly: 1,
     size: beaten ? 0.42 : 1.05 + 1.15 * left + (attack?.sort === 'size' ? attack.at * 1.5 : 0),
     up: phase === 'rising' ? Math.max(0, Math.min(1, (time - 0.9) / 4.5)) : 1,
     sits: beaten ? 1 : 0,
     grip: beaten || loose || (phase === 'rising' && time < 5.3) ? 0 : 1,
     swipe: attack?.sort === 'swipe' ? 1 - attack.left / attack.lasts : -1,
-    shake: attack && mood === 'cross' ? 0.55 : 0,
-    near: 1,
+    shake: attack && ['rant', 'shove', 'size'].includes(attack.sort) ? 0.55 : 0,
   }
 }
 
@@ -172,7 +177,19 @@ export const World = ({ children }: { children: ReactNode }) => {
     nudge: [0, 0, 0],
     low: 0,
   })
+  const prowl = useRef<ReturnType<typeof makeProwl>>(null)
+  const seen = useRef([0, 0])
   const jolt = useRef(0)
+  /** One of their extensions has him down as part of the page, which he is. */
+  const inspect = useRef<HTMLDivElement>(null)
+  const inspects = useGame((one) => one.state.stage === 'planet' && one.many('m-extension') > 0)
+  /** What's just been bought out there, so that it can have a box put round it. */
+  const mark = useRef<HTMLDivElement>(null)
+  const latest = useRef<{ id: string; left: number; things: Thing[] }>({
+    id: '',
+    left: 0,
+    things: [],
+  })
   const clock = useRef(0)
   const drift = useRef(0)
   const calm = useRef(false)
@@ -213,6 +230,8 @@ export const World = ({ children }: { children: ReactNode }) => {
     }
   }, [])
   useGameEvent((event) => {
+    if (event.type === 'bought' && event.first)
+      latest.current = { id: event.id, left: POINTS, things: [] }
     if (event.type !== 'boss' || calm.current) return
     if (event.what === 'landed' || event.what === 'slipped') jolt.current = 1
     if (event.what === 'undone') jolt.current = 0.7
@@ -220,8 +239,9 @@ export const World = ({ children }: { children: ReactNode }) => {
   // It's all made ready a bit before it's wanted, while there's nothing much else going on.
   const soon = useGame((one) => one.has('screen') || one.has('sequence') || one.has('dark'))
 
-  usePointer((x) => {
+  usePointer((x, y) => {
     at.current.to = (x / innerWidth) * 2 - 1
+    seen.current = [at.current.to, (y / innerHeight) * 2 - 1]
   })
 
   useEffect(() => {
@@ -272,9 +292,29 @@ export const World = ({ children }: { children: ReactNode }) => {
       if (to.swipe < 0 && was.swipe >= 0) to.swipe = was.swipe > 0.05 ? was.swipe - dt * 1.7 : -1
     }
     if (calm.current) to.shake = 0
-    one.giant = to
-    jolt.current = Math.max(0, jolt.current - dt * 1.7)
     const { attack } = planet
+    prowl.current ??= made.now()!.makeProwl()
+    const { face, slams, act } = prowl.current.step(
+      dt,
+      {
+        phase: to.sits > 0.02 ? 'beaten' : back ? 'on' : planet.phase,
+        time: planet.time,
+        sort: back ? null : (attack?.sort ?? null),
+        part: attack ? 1 - attack.left / attack.lasts : 0,
+        pull: attack ? Math.sign(attack.x) : 0,
+        reeling: !back && planet.reeling > 0,
+        worry: undone / UNDOING.length,
+        x: seen.current[0],
+        y: seen.current[1],
+      },
+      calm.current || back
+    )
+    one.giant = { ...to, mood: face, act }
+    jolt.current = Math.max(0, jolt.current - dt * 1.7)
+    if (slams) {
+      jolt.current = 0.6
+      sound.impact(0.3)
+    }
     const [x, y, turn] = attack?.sort === 'shove' ? [attack.x, attack.y, attack.turn] : [0, 0, 0]
     const quick = 1 - Math.exp(-dt * 12)
     const rattle = jolt.current ** 2 * 0.045
@@ -283,8 +323,27 @@ export const World = ({ children }: { children: ReactNode }) => {
     one.nudge = [
       towards(a, x * 2, quick) + wobble(71),
       towards(b, -y * 2, quick) + wobble(83),
-      towards(c, (-turn * Math.PI) / 180, quick),
+      towards(c, (-turn * Math.PI) / 180 + act.twist, quick),
     ]
+  }
+
+  const point = (dt: number, camera: Camera) => {
+    const { current: one } = latest
+    const { current: box } = mark
+    if (one.left <= 0 || !box || !scene.current) return
+    one.left -= dt
+    const { wide, tall } = size.current
+    const chased = CHASED[one.id] && scene.current.chase(CHASED[one.id])
+    let best: { x: number; y: number; size: number } | null = null
+    for (const thing of chased ? [chased] : one.things) {
+      const there = scene.current.where(camera, wide, tall, thing)
+      if (there && (!best || there.size > best.size)) best = there
+    }
+    if (one.left <= 0) scene.current.chase('')
+    if (!best) return void (box.style.width = '0')
+    const across = Math.max(44, Math.min(tall * 0.7, best.size * tall))
+    box.style.width = box.style.height = `${across}px`
+    box.style.transform = `translate(${((best.x + 1) * wide - across) / 2}px, ${((1 - best.y) * tall - across) / 2}px)`
   }
 
   useFrame((dt) => {
@@ -339,12 +398,15 @@ export const World = ({ children }: { children: ReactNode }) => {
     if (seconds > current.checked) {
       current.checked = seconds + 0.2
       town.current = lookFor(game)
-      scene.current.settle(town.current, seconds)
+      const arrived = scene.current.settle(town.current, seconds)
+      if (arrived.length && latest.current.left > 0) latest.current.things = arrived
       // His other faces, before he needs them.
       const { giant } = him.current
+      // One at a time, and what he'll have on next as well, so that none of it's waited for.
       if (giant)
-        for (const mood of ['smile', 'cross', 'rest'] as const)
-          scene.current.pose(all.pictureOf({ ...giant, mood }))
+        [...all.picturesOf(giant), ...all.picturesOf({ ...giant, wears: 'tie' })].some((name) =>
+          scene.current!.pose(name)
+        )
     }
     const air = airFor((town.current ??= lookFor(game)).owned)
     const ease = 1 - Math.exp(-dt * 0.7)
@@ -360,6 +422,7 @@ export const World = ({ children }: { children: ReactNode }) => {
       smog,
       bare,
       oil,
+      flag: Math.max(0, game.picked('flag')),
       scale,
       page: shown < 1 ? 1 : 0,
       drift: drift.current,
@@ -374,6 +437,16 @@ export const World = ({ children }: { children: ReactNode }) => {
       tall
     )
     if (!camera) return
+    point(dt, camera)
+    if (inspect.current) {
+      // His face, without all the air there is round the outside of him.
+      const { x, y, size: high } = scene.current.face()
+      const [w, h] = [((high * tall) / 2) * 0.78, ((high * tall) / 2) * 0.62]
+      const [left, top] = [((x + 1) * wide - w) / 2, ((1 - y) * tall - h * 1.62) / 2]
+      inspect.current.style.width = `${w.toFixed(1)}px`
+      inspect.current.style.height = `${h.toFixed(1)}px`
+      inspect.current.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
+    }
     // It's all still there, but nothing on it gets worked out unless somebody can see it.
     const far = !shown ? 'gone' : scale < 0.72 ? 'off' : undefined
     runner.settle(far === 'gone' ? Infinity : far ? 0.16 : 0)
@@ -402,6 +475,7 @@ export const World = ({ children }: { children: ReactNode }) => {
       Math.abs(low - current.low) < 1e-5 &&
       !nudge.some((one) => Math.abs(one) > 1e-4) &&
       !(giant && (giant.shake > 0.01 || giant.swipe >= 0 || giant.up % 1 || giant.sits % 1)) &&
+      latest.current.left <= 0 &&
       !scene.current.busy(seconds)
     current.low = low
     current.rest = still ? restFor(camera.far, tall) : 0
@@ -411,6 +485,12 @@ export const World = ({ children }: { children: ReactNode }) => {
   return (
     <>
       <canvas className="land" ref={land} aria-hidden />
+      <div className="spot" ref={mark} aria-hidden />
+      {inspects && (
+        <div className="inspect" ref={inspect} aria-hidden>
+          <b>raccoon.king</b>
+        </div>
+      )}
       <div className="screen" ref={page}>
         {children}
       </div>

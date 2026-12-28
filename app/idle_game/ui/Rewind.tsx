@@ -105,12 +105,14 @@ const onto = (one: HTMLElement, other: Element) => {
 }
 const quickly = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-type Step = 'count' | 'nobody' | 'sign' | 'clear' | 'again' | 'settle'
+type Step = 'count' | 'sign' | 'clear' | 'again' | 'settle'
 /** Seconds: getting down to ten, then between the first two of them, then between the last two. */
 const ARRIVES = LEAVES + 0.75
 const FIRST = 0.34
 const LAST = 1.45
-const CLEARS = 4.2
+/** Seconds spent cleaning the last word, and how often the cloth turns round. */
+const CLEARS = 12
+const RUBS_EVERY = 0.37
 /** When each of the last visitors goes. */
 const LEAVE_AT = Array.from({ length: LAST_FEW }).reduce<number[]>(
   (all, _, at) => [
@@ -121,10 +123,10 @@ const LEAVE_AT = Array.from({ length: LAST_FEW }).reduce<number[]>(
 )
 const ZERO = LEAVE_AT[LAST_FEW - 1]
 const STEPS: [at: number, step: Step][] = [
-  [ZERO, 'nobody'],
-  [ZERO + 3.4, 'sign'],
-  [ZERO + 6.4, 'clear'],
-  [ZERO + 6.4 + CLEARS + 1.8, 'again'],
+  // Where the nought would've been, there's what somebody painted there instead.
+  [ZERO, 'sign'],
+  [ZERO + 3.6, 'clear'],
+  [ZERO + 3.6 + CLEARS + 2, 'again'],
 ]
 
 /** Everybody who's left on the way down to the last few, a bit slower the nearer it gets. */
@@ -148,6 +150,7 @@ const Finale = () => {
     at: 0,
     left: LAST_FEW,
     step: 0,
+    rubs: 0,
     from: LAST_FEW,
     shown: -1,
     was: 0,
@@ -180,15 +183,15 @@ const Finale = () => {
       t.left -= 1
       if (t.left) sound.tick(t.left)
       else sound.nobody()
-      const big = t.left ? 1.18 + (LAST_FEW - t.left) * 0.025 : 1.9
-      if (!quickly())
+      const big = 1.18 + (LAST_FEW - t.left) * 0.025
+      if (t.left && !quickly())
         number.current?.animate([{ transform: `scale(${big})` }, { transform: 'none' }], {
-          duration: t.left ? 420 : 1500,
+          duration: 420,
           easing: 'cubic-bezier(.1, .7, .2, 1)',
         })
     }
     const { current: line } = count
-    const now = t.at < LEAVES ? passing(t.from, t.at) : t.left
+    const now = t.at < LEAVES ? passing(t.from, t.at) : Math.max(1, t.left)
     if (line && number.current) {
       if (now !== t.shown) {
         const digits = full(now)
@@ -200,6 +203,12 @@ const Finale = () => {
       // It's kept in the middle, and losing a digit would knock it sideways, so it leans over instead.
       t.was += (t.wide - t.was) * (1 - Math.exp(-dt * 7))
       line.style.setProperty('--lean', `${((t.wide - t.was) / 2).toFixed(2)}px`)
+    }
+    const rubbing = t.at - STEPS[1][0]
+    if (rubbing > 0 && rubbing < 11.4 && Math.floor(rubbing / RUBS_EVERY) >= t.rubs) {
+      t.rubs = Math.floor(rubbing / RUBS_EVERY) + 1
+      // There's a moment between one go and the next.
+      if (rubbing < 5.4 || rubbing > 5.9) sound.rub(t.rubs)
     }
     const next = STEPS[t.step]
     if (!next || t.at < next[0]) return
@@ -223,7 +232,7 @@ const Finale = () => {
       .finished.then(startOver, startOver)
   }
 
-  const signed = step !== 'count' && step !== 'nobody'
+  const signed = step !== 'count'
   return (
     <div className="finale" data-step={step} role="status">
       <p className="finale-count" ref={count} data-gone={signed || undefined}>
@@ -231,7 +240,7 @@ const Finale = () => {
       </p>
       {signed && (
         <div className="finale-sign" ref={sign}>
-          <Sign />
+          <Sign cleans />
         </div>
       )}
       {(step === 'again' || step === 'settle') && (

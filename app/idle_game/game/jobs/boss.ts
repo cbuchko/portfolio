@@ -38,7 +38,7 @@ const REELS = 6
 const REELING = 2
 const FREEZE = 2.2
 const TAUNTS_EVERY = 19
-/** How long somebody else's hand takes, when it's being done for them. */
+/** Long enough to see what he was trying. It doesn't cost them anything while they look. */
 const BY_ITSELF = 0.8
 /** How often what he's taken is added up. */
 const COUNTS = 0.7
@@ -148,14 +148,14 @@ export const bought = (game: Game, id: string) => {
   } else if (id === 'everything') {
     go(game, 'beaten')
     game.emit({ type: 'boss', what: 'beaten' })
-  }
+  } else if (planet.attack && TRICKS[planet.attack.sort].always === id) counter(game)
 }
 
 // ————————————————————————————————————————————————— what he does
 
 const window_ = () => ({
   id: newId(),
-  x: between(0.05, 0.66),
+  x: between(0.17, 0.68),
   y: between(0.13, 0.5),
   picture: deal('thrown', 24),
 })
@@ -259,7 +259,10 @@ const running = (game: Game, dt: number) => {
   if (!now) return
   now.left -= dt
   const gone = now.lasts - now.left
-  if (game.has(TRICKS[now.sort].always) && gone > BY_ITSELF) return counter(game)
+  if (game.has(TRICKS[now.sort].always)) {
+    if (gone > BY_ITSELF) counter(game)
+    return
+  }
   if (now.sort === 'size') {
     // It's a tug of war. He's only pulling, and they're holding.
     if (now.to >= 0) {

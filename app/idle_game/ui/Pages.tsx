@@ -370,7 +370,7 @@ export const Pond = () => {
   const care = useGame((game) => game.care().pond)
   const oil = useGame((game) => game.shows('oil') && !game.shows('u-wells'))
   const evening = useGame((game) => game.shows('dark'))
-  const hats = useHas('hats')
+  const hats = useGame((game) => game.picked('hats'))
   const ducklings = useHas('ducklings')
   const fountain = useHas('fountain')
   const boat = useHas('rowboat')

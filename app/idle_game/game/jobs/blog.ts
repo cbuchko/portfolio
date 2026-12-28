@@ -168,7 +168,9 @@ export const tick = (game: Game, dt: number) => {
   blog.trust = Math.min(1, blog.trust + dt * 0.0012)
   if (blog.rest <= 0) blog.pause += dt
   if (blog.typed > 0 && !blog.choosing && blog.pause > PAUSE) blog.flowing = false
-  if (open(game) && !game.state.friends.pigeon && blog.rest <= 0 && blog.pause > LEFT) {
+  // The first one's always theirs, because writing it is how anybody finds out how it works.
+  const started = blog.posts.length > 0
+  if (open(game) && started && !game.state.friends.pigeon && blog.rest <= 0 && blog.pause > LEFT) {
     blog.topic ??= blog.ideas[0]
     publish(game, 0, false, true)
   }

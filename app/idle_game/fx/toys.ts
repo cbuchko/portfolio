@@ -52,7 +52,8 @@ export const drawPond = (
     /** The water's gone black, and there's a drill in it. */
     oil: boolean
     evening: boolean
-    hats: boolean
+    /** Which kind, or -1 for none. */
+    hats: number
     ducklings: boolean
     fountain: boolean
     boat: boolean
@@ -266,7 +267,7 @@ export const drawPond = (
       area(pen, head, [1.4, -3.4, 4.2, -3, 3.4, -0.4, 1, -0.4])
       area(pen, '#e79a35', [4.4, -4, 6.6, -3.3, 4.4, -2.8])
       oval(pen, '#1a1a1f', 3.6, -4, 0.32, 0.36)
-      if (hats) hat(pen, at)
+      if (hats >= 0) hat(pen, hats, at)
     }
     // Everybody's behind their mum, and they've all got one.
     if (ducklings && at % 2 === 0 && !duck.dip)
@@ -281,34 +282,26 @@ export const drawPond = (
   if (!sailed) sailing()
 }
 
-/** He made them all himself, and no two ducks next to each other have got the same one. */
-const hat = (pen: Pen, at: number) => {
+const PARTY = ['#4d8fe0', '#e0567a', '#58b368', '#f0a03c', '#7a4fb0']
+/** He made them all himself. */
+const hat = (pen: Pen, kind: number, at: number) => {
   pen.save()
   pen.translate(2.8, -5.1)
   pen.rotate(-0.16)
-  if (at % 5 === 0) {
-    pen.fillStyle = '#1f1c24'
-    pen.fillRect(-1.1, -2.6, 2.2, 2.7)
-    pen.fillRect(-1.9, -0.3, 3.8, 0.5)
-    pen.fillStyle = '#d8453b'
-    pen.fillRect(-1.1, -0.9, 2.2, 0.5)
-  } else if (at % 5 === 1) {
-    area(pen, '#4d8fe0', [-1.4, 0.2, 0, -3.2, 1.4, 0.2])
-    oval(pen, '#ffd34d', 0, -3.2, 0.5, 0.5)
-  } else if (at % 5 === 2) {
-    oval(pen, '#e0b45c', 0, 0, 2.6, 0.6)
-    oval(pen, '#e0b45c', 0, -0.5, 1.3, 1)
-    pen.fillStyle = '#d8453b'
-    pen.fillRect(-1.25, -0.5, 2.5, 0.4)
-  } else if (at % 5 === 3) {
-    oval(pen, '#d8453b', 0, 0.1, 1.6, 1.3)
-    oval(pen, '#fff', 0, -1.3, 0.6, 0.6)
-    pen.fillStyle = '#fff'
-    pen.fillRect(-1.6, -0.1, 3.2, 0.7)
+  if (kind === 0) {
+    area(pen, PARTY[at % PARTY.length], [-1.5, 0.3, 0, -3.6, 1.5, 0.3])
+    oval(pen, '#ffd34d', 0, -3.6, 0.6, 0.6)
+    oval(pen, '#fff', -0.3, -0.9, 0.32, 0.32)
+    oval(pen, '#fff', 0.3, -1.9, 0.26, 0.26)
+  } else if (kind === 1) {
+    oval(pen, '#1f1c24', 0, 0, 2.3, 0.5)
+    oval(pen, '#1f1c24', 0, -0.7, 1.45, 1.35)
+    pen.fillStyle = '#6b4a35'
+    pen.fillRect(-1.42, -0.75, 2.84, 0.45)
   } else {
-    oval(pen, '#7a4fb0', 0.2, -0.3, 1.9, 0.8, -0.2)
-    pen.fillStyle = '#7a4fb0'
-    pen.fillRect(0, -1.7, 0.4, 0.9)
+    oval(pen, '#e8611f', 0, 0.1, 1.9, 0.5)
+    area(pen, '#f26a21', [-1.25, 0.1, -0.3, -3.8, 0.3, -3.8, 1.25, 0.1])
+    area(pen, '#fff', [-0.98, -0.95, -0.67, -2.2, 0.67, -2.2, 0.98, -0.95])
   }
   pen.restore()
 }

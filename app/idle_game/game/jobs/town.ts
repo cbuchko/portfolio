@@ -11,15 +11,15 @@ import { upset, votesFor, winning } from './world'
  */
 
 /** What each tax and each well adds to the cash from everything else. */
-const TAX = 0.25
-const WELL = 0.05
+const TAX = 0.4
+const WELL = 0.12
 const EVERY = 30
 const MOST = 3
 /** How much there is of it: seconds of votes to push it through, and of cash that it goes for. */
 const SIZES = [
-  { votes: 6, cash: 35, upset: 0 },
-  { votes: 14, cash: 80, upset: 0 },
-  { votes: 30, cash: 170, upset: 0.03 },
+  { votes: 6, cash: 40, upset: 0 },
+  { votes: 14, cash: 95, upset: 0 },
+  { votes: 30, cash: 210, upset: 0.03 },
 ]
 
 export const wells = (game: Game, base: number, many = game.count('well')) => base * WELL * many
@@ -44,18 +44,20 @@ export const nameOf = ({ thing }: Lot) => {
 const offer = (game: Game) => {
   const { town } = game.state
   const size = deal('lots', SIZES.length)
-  const { votes, cash } = SIZES[size]
-  // The price is agreed when it's put up, and it stays agreed.
+  // The votes are agreed when it's put up, and they stay agreed.
   const lot: Lot = {
     id: newId(),
     thing: town.listed,
     size,
-    votes: Math.max(5, votes * votesComing(game)),
-    cash: cash * game.takes() * (game.has('weather') ? 2 : 1),
+    votes: Math.max(5, SIZES[size].votes * votesComing(game)),
   }
   town.listed += 1
   town.lots = [...town.lots, lot]
 }
+
+/** What somebody'll give for it. The more money there is about, the more that comes to. */
+export const fetches = (game: Game, { size }: Lot) =>
+  SIZES[size].cash * game.takes() * (game.has('weather') ? 2 : 1)
 
 export const unsettles = ({ size }: Lot) => SIZES[size].upset > 0
 
@@ -68,7 +70,7 @@ export const sell = (game: Game, id: number) => {
   town.lots = town.lots.filter((one) => one !== lot)
   town.sold += 1
   if (unsettles(lot)) upset(game, 'sales', SIZES[lot.size].upset)
-  game.bank(`lot-${id}`, lot.cash)
+  game.bank(`lot-${id}`, fetches(game, lot))
   return true
 }
 

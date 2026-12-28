@@ -130,6 +130,91 @@ const MOTIFS: Record<Motif, (ink: string, pop: string) => ReactNode> = {
       <path d="M14 29h20l-3 10H17z" fill={pop} />
     </>
   ),
+  moon: (ink, pop) => (
+    <>
+      <circle cx="24" cy="22" r="14" fill={pop} />
+      <g fill={ink} opacity="0.180">
+        <circle cx="19" cy="17" r="4" />
+        <circle cx="29" cy="25" r="5" />
+        <circle cx="18" cy="28" r="2.200" />
+      </g>
+      <g fill={ink}>
+        <circle cx="5" cy="9" r="1" />
+        <circle cx="43" cy="12" r="1.300" />
+        <circle cx="41" cy="36" r="1" />
+      </g>
+    </>
+  ),
+  ring: (ink, pop) => (
+    <>
+      <circle cx="18" cy="26" r="10" fill="none" stroke={pop} strokeWidth="4" />
+      <circle cx="30" cy="26" r="10" fill="none" stroke={pop} strokeWidth="4" />
+      <path d="M13 11l5-6 5 6-5 5z" fill="#cfeaf5" stroke={ink} strokeWidth="1.300" />
+    </>
+  ),
+  paper: (ink, pop) => (
+    <>
+      <path d="M8 6h28v32H8zM36 14h6v20q0 4-4 4h-2z" fill="#fff" stroke={ink} strokeWidth="1.600" />
+      <path d="M12 11h20v5H12z" fill={pop} />
+      <path d="M12 21h9v10h-9zM24 21h8M24 25h8M24 29h8M12 34h20" fill={ink} stroke={ink} />
+    </>
+  ),
+  globe: (ink, pop) => (
+    <>
+      <circle cx="24" cy="22" r="15" fill={pop} />
+      <path
+        d="M9 22h30M24 7v30M24 7c-10 9-10 21 0 30M24 7c10 9 10 21 0 30M11 14h26M11 30h26"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="1.300"
+      />
+      <circle cx="24" cy="22" r="15" fill="none" stroke={ink} strokeWidth="1.800" />
+    </>
+  ),
+  sofa: (ink, pop) => (
+    <>
+      <path d="M9 11h30q3 0 3 4v14H6V15q0-4 3-4z" fill={pop} />
+      <path
+        d="M3 21q0-4 4-4t4 4v5h26v-5q0-4 4-4t4 4v13H3z"
+        fill={pop}
+        stroke={ink}
+        strokeWidth="1.500"
+      />
+      <path d="M8 34v4M40 34v4M24 12v14" stroke={ink} strokeWidth="1.800" />
+    </>
+  ),
+  parcel: (ink, pop) => (
+    <>
+      <path d="M8 14l16-7 16 7v19l-16 7-16-7z" fill={pop} />
+      <path d="M8 14l16 7 16-7M24 21v19" fill="none" stroke={ink} strokeWidth="1.600" />
+      <path d="M15 11l16 7v6" fill="none" stroke="#fff" strokeWidth="3" />
+    </>
+  ),
+  hall: (ink, pop) => (
+    <>
+      <path d="M5 16L24 5l19 11z" fill={pop} stroke={ink} strokeWidth="1.500" />
+      <path
+        d="M9 18h5v15H9zM18 18h5v15h-5zM26 18h5v15h-5zM35 18h5v15h-5z"
+        fill="#fff"
+        stroke={ink}
+      />
+      <path d="M5 34h38v4H5z" fill={ink} />
+    </>
+  ),
+  pot: (ink, pop) => (
+    <>
+      <path d="M12 16h22q4 9-2 19H14q-6-10-2-19z" fill={pop} />
+      <path
+        d="M34 20q8-2 8 5t-10 7M12 22q-7-1-9-8"
+        fill="none"
+        stroke={pop}
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+      <path d="M15 16q8-7 16 0z" fill={ink} />
+      <circle cx="23" cy="10" r="2.200" fill={ink} />
+    </>
+  ),
 }
 
 /** His face, as a sticker. It goes on everything he owns. */

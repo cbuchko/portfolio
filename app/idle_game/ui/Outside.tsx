@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { drawPortrait } from '../fx/photos'
 import { sound } from '../fx/sound'
-import { useFrame, useGame, useRunner, write } from './runner'
+import { drawFar, makeTerminals, WINDOWS } from '../fx/terminals'
+import { useFrame, useGame, useGameEvent, useRunner, write } from './runner'
 
 /**
  * What the game's in. For most of it there's nothing out here, because the game is the whole of the
@@ -18,11 +19,14 @@ type Frame = {
   /** The least there is to be of the room. */
   room: [top: number, right: number, bottom: number, left: number]
 }
+/** Down the side of the browser, where there's room for whatever else they've got running. */
+const ICONS_WIDE = 96
+const SIDE = 236
 const COMPUTER: Frame = {
   browser: [88, 8, 8, 8],
-  desktop: [16, 20, 66, 96],
+  desktop: [16, 20, 66, ICONS_WIDE + SIDE],
   bezel: [24, 24, 34, 24],
-  room: [18, 64, 44, 64],
+  room: [18, 118, 44, 118],
 }
 /** Somebody with a phone in their hand is playing it on a phone. */
 const PHONE: Frame = {
@@ -72,6 +76,20 @@ const OPEN = [
   'nearest librarian',
   'what do raccoons not like',
   'raccoon won’t stop shouting',
+  'can a raccoon see me',
+  'he can see me',
+  'free button clicker',
+  'free button clicker fast',
+  'undo election',
+  'where do you put a planet',
+  'raccoon teeth normal amount',
+  'too many tabs',
+  'how to tell if too many tabs',
+  'planet second hand',
+  'did I do this',
+  'raccoon crying sound',
+  'who was here before me',
+  'is it bad to feel sorry for a king',
 ]
 const HUES = [212, 14, 150, 44, 268, 332, 190, 96]
 
@@ -105,11 +123,14 @@ const Browser = () => {
   const tabs = useGame((game) => Math.min(OPEN.length, game.many('m-tab')))
   const all = useGame((game) => game.many('m-tab'))
   const extensions = useGame((game) => Math.min(9, game.many('m-extension')))
+  const pinned = useGame((game) => game.shows('m-pinned'))
+  const updated = useGame((game) => game.shows('m-update'))
   const muted = useGame((game) => game.shows('p-mute'))
   const blocks = useGame((game) => game.shows('a-close'))
   return (
     <>
-      <div className="out-tabs">
+      <Peek />
+      <div className="out-tabs" data-pinned={pinned || undefined}>
         <span className="out-tab" data-open="">
           <Favicon />
           <b>Mine</b>
@@ -139,20 +160,39 @@ const Browser = () => {
         )}
         <span className="out-extensions">
           {Array.from({ length: extensions }, (_, at) => (
-            <svg
-              key={at}
-              viewBox="0 0 24 24"
-              style={{ '--hue': HUES[(at * 3) % 8] } as CSSProperties}
-              aria-hidden
-            >
-              <path d="M5 8h4a2.500 2.500 0 1 1 5 0h4.500v4.500a2.500 2.500 0 1 1 0 5V21H5z" />
-            </svg>
+            <span key={at} style={{ '--hue': HUES[(at * 3) % 8] } as CSSProperties}>
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <path d="M5 8h4a2.500 2.500 0 1 1 5 0h4.500v4.500a2.500 2.500 0 1 1 0 5V21H5z" />
+              </svg>
+              {updated && <i>3</i>}
+            </span>
           ))}
         </span>
         <span className="out-count">{all + 1}</span>
       </div>
     </>
   )
+}
+
+/** Another one of the same page, opening and then going up to be with the rest of them. */
+const Peek = () => {
+  const box = useRef<HTMLSpanElement>(null)
+  const playing = useRef<Animation>(null)
+  useGameEvent((event) => {
+    if (event.type !== 'bought' || event.id !== 'm-tab' || !box.current) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    playing.current?.cancel()
+    playing.current = box.current.animate(
+      [
+        { opacity: 0, transform: 'translate(250px, 330px) scale(0.6)' },
+        { opacity: 1, transform: 'translate(250px, 230px) scale(1)', offset: 0.3 },
+        { opacity: 1, transform: 'translate(250px, 230px) scale(1)', offset: 0.5 },
+        { opacity: 0.6, transform: 'translate(620px, -180px) scale(0.12)' },
+      ],
+      { duration: 720, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' }
+    )
+  })
+  return <span className="out-peek" ref={box} aria-hidden />
 }
 
 /** Seconds of holding on to it, because nobody should do this by accident. */
@@ -297,14 +337,59 @@ const Computer = () => {
   )
 }
 
-/** The other ones on the desk, either side. They've all got the same thing on. */
+/** What they've got running. It's down the side, and some of it's over the edge of him. */
+const COLUMN = 392
+const SHARP = 1.4
+const Terminals = () => {
+  const { game } = useRunner()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const all = useRef<{ tall: number; draw: ReturnType<typeof makeTerminals>['draw'] }>(null)
+  const any = useGame((one) => one.many('m-program') > 0)
+  const calm = useRef(false)
+  useEffect(() => {
+    calm.current = matchMedia('(prefers-reduced-motion: reduce)').matches
+  }, [])
+  const last = useRef(0)
+  const wake = useFrame((_, now) => {
+    if (!any || !canvas.current) return Infinity
+    const tall = canvas.current.clientHeight
+    if (all.current?.tall !== tall)
+      all.current = { tall, ...makeTerminals(canvas.current, COLUMN, tall, SHARP) }
+    const many = game.many('m-program')
+    // On the way back they've stopped, because nobody's there to have them running.
+    const still = calm.current || game.state.stage === 'ending'
+    const rate = still ? 0.001 : Math.min(7, (1 + many / 7) * (game.shows('m-startup') ? 2 : 1))
+    const since = Math.min(0.5, Math.max(0.05, now - last.current))
+    last.current = now
+    // One more window for each of the first few, and after that they only get quicker.
+    return all.current.draw(since, Math.min(WINDOWS, many), rate, game.shows('m-admin'))
+  })
+  useEffect(wake, [wake, any])
+  return any && <canvas className="out-terminals" ref={canvas} aria-hidden />
+}
+
+/** The other ones on the desk, either side. There's more on them the better they are. */
 const Screens = () => {
   const many = useGame((game) => Math.min(4, game.many('m-screen')))
   return Array.from({ length: many }, (_, at) => (
     <div className="out-screen" key={at} data-at={at}>
-      <i />
+      <Far at={at} />
     </div>
   ))
+}
+const Far = ({ at }: { at: number }) => {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const sharp = useGame((game) => game.shows('m-resolution'))
+  const goes = useGame(({ state }) => state.stage === 'planet')
+  const step = useRef(0)
+  useFrame(() => {
+    const pen = canvas.current?.getContext('2d')
+    if (!pen) return 0.2
+    step.current += 1
+    drawFar(pen, 480, 300, sharp ? 4 : 2, at * 3 + step.current)
+    return goes ? 1.3 + at * 0.2 : Infinity
+  })
+  return <canvas ref={canvas} width={480} height={300} />
 }
 
 export const Outside = ({ children }: { children: ReactNode }) => {
@@ -384,6 +469,7 @@ export const Outside = ({ children }: { children: ReactNode }) => {
           </>
         )}
         {children}
+        {there && !phone && <Terminals />}
         {there && <div className="out-glass" ref={glass} style={box(add(browser, desktop))} />}
       </div>
     </div>

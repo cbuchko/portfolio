@@ -8,48 +8,6 @@
 .view:has(.boss-big) .land {
   filter: grayscale(1) contrast(1.1) brightness(0.8);
 }
-.boss-bar {
-  position: absolute;
-  top: 16px;
-  left: 50%;
-  width: min(560px, calc(100% - 32px));
-  color: #fff;
-  text-align: center;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
-  transform: translateX(-50%);
-  animation: boss-in 0.8s both;
-}
-@keyframes boss-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -24px);
-  }
-}
-.boss-name {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 7px;
-  font: 700 25px/1 var(--display);
-}
-.boss-life {
-  display: flex;
-  gap: 4px;
-  height: 13px;
-}
-.boss-life i {
-  flex: 1;
-  background: linear-gradient(#ff7a4d, #d92f1c);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
-  transition:
-    background-color 0.6s,
-    opacity 0.6s;
-}
-.boss-life i[data-gone] {
-  background: rgb(255 255 255 / 0.18);
-  opacity: 0.7;
-}
 .boss-window {
   position: absolute;
   width: 168px;
@@ -160,6 +118,74 @@
     opacity: 0;
     transform: translate(-50%, -50%) scale(3.4);
   }
+}
+
+/* What comes up when they press it, and which keys that was. */
+.pc .boss-menu {
+  position: absolute;
+  z-index: 3;
+  width: 168px;
+  padding: 5px;
+  border: 1px solid #9aa0ab;
+  border-radius: 6px;
+  background: #f4f5f7;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.45);
+  color: #15171c;
+  font:
+    14px/1.2 Arial,
+    sans-serif;
+  list-style: none;
+  opacity: 0;
+}
+.boss-menu li {
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+.boss-menu li[data-on] {
+  background: #2f6fed;
+  color: #fff;
+}
+.boss-keys {
+  position: absolute;
+  bottom: 178px;
+  left: 74%;
+  display: flex;
+  gap: 6px;
+  font:
+    700 17px/1 Arial,
+    sans-serif;
+}
+.boss-keys span {
+  padding: 12px 13px;
+  border-radius: 7px;
+  background: #f1f2f5;
+  box-shadow:
+    0 5px 0 #a9aebb,
+    0 9px 16px rgb(0 0 0 / 0.5);
+  color: #15171c;
+}
+
+/* What one of their extensions makes of him. */
+.inspect {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border: 1px dashed #59a6ff;
+  background: rgb(60 140 255 / 0.1);
+  pointer-events: none;
+}
+.inspect b {
+  position: absolute;
+  bottom: 100%;
+  left: -1px;
+  padding: 3px 8px;
+  background: #2f6fed;
+  color: #fff;
+  font:
+    13px/1.2 ui-monospace,
+    Menlo,
+    monospace;
 }
 
 /* Theirs, all the way round. */
@@ -361,18 +387,11 @@
 }
 
 @media (max-width: 860px) {
+  .boss-keys {
+    display: none;
+  }
   .pc[data-stage='planet'] .pinned {
     bottom: 128px;
-  }
-  .boss-bar {
-    top: 8px;
-  }
-  .boss-name {
-    margin-bottom: 4px;
-    font-size: 18px;
-  }
-  .boss-life {
-    height: 9px;
   }
   .boss-window {
     width: 118px;
@@ -535,23 +554,62 @@
   display: inline-block;
   font-variant-numeric: tabular-nums;
 }
+.pc .finale .sign {
+  font:
+    700 clamp(14px, 4.4vw, 72px) / 1.4 var(--clicker-stencil),
+    'Stardos Stencil',
+    serif;
+}
+/* The last one leaves, and it takes the whole line with it. */
 .finale-count[data-gone] {
   opacity: 0;
-  transition: opacity 1.3s;
+  scale: 1.14;
+  filter: blur(6px);
+  transition: 0.22s ease-in;
+  transition-property: opacity, scale, filter;
 }
 .finale-sign {
-  animation: finale 2s both;
+  position: absolute;
+  inset: 0;
+  animation: warned 0.7s 0.3s cubic-bezier(0.1, 0.9, 0.2, 1) both;
 }
-.finale .worn {
-  transition:
-    filter 4.2s cubic-bezier(0.5, 0, 0.2, 1),
-    opacity 4.2s cubic-bezier(0.4, 0, 0.3, 1),
-    transform 4.2s cubic-bezier(0.5, 0, 0.2, 1);
+@keyframes warned {
+  from {
+    opacity: 0;
+    scale: 1.06;
+  }
 }
-.finale:is([data-step='clear'], [data-step='again'], [data-step='settle']) .worn {
-  filter: blur(0) contrast(1);
-  opacity: 1;
-  transform: none;
+/* Somebody's got a cloth out. The first go loosens it, and the second gets it off. */
+.rubs path {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  stroke-width: 7;
+  stroke-opacity: 0.7;
+}
+.rubs path + path {
+  stroke-width: 18;
+  stroke-opacity: 1;
+}
+.smudge .rest {
+  opacity: 0;
+}
+.finale:not([data-step='count'], [data-step='sign']) {
+  & .rest {
+    opacity: 1;
+    transition: opacity 1.6s 10.6s;
+  }
+  & .rubs path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 5.4s linear;
+  }
+  & .rubs path + path {
+    transition: stroke-dashoffset 5.6s 5.9s linear;
+  }
+  /* What's left round the edges. */
+  & .paint {
+    opacity: 0;
+    transition: opacity 1.6s 10.6s;
+  }
 }
 .pc .finale button {
   position: absolute;
@@ -573,7 +631,10 @@
 .finale[data-step='settle'] button {
   visibility: hidden;
 }
-.pc:has(.finale) .site .sign,
-.pc:has(.finale:not([data-step='settle'])) .site .count {
+.pc:has(.finale) .site :is(.sign, .count) {
   visibility: hidden;
+}
+/* There's no list on the first page, so there's none behind the last one. */
+.pc:has(.finale:not([data-step='count'])) .panel {
+  display: none;
 }

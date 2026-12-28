@@ -19,7 +19,7 @@ const BREATH = 0.7
 const wanting = (game: Game): Record<Wants, boolean> => {
   const { rivals, world, sponsors } = game.state
   return {
-    auction: !!rivals.auction || rivals.deciding !== null,
+    auction: !!rivals.auction,
     protest: !!world.protest,
     speech: !!world.speech,
     call: !!sponsors.call && !friends.solo(game, 'parrot'),
@@ -27,12 +27,15 @@ const wanting = (game: Game): Record<Wants, boolean> => {
 }
 
 export const front = ({ state }: Game): Wants | null =>
-  state.wants.breath > 0 ? null : (state.wants.line[0] ?? null)
+  state.wants.breath > 0 || state.rivals.showing ? null : (state.wants.line[0] ?? null)
 
 /** Whether the line's long enough that nobody else should join it. Nobody talks over the story
  * either, or turns up in the middle of a fight. */
 export const crowded = (game: Game) =>
-  game.state.wants.line.length > 1 || game.telling() || !!game.state.rivals.table
+  game.state.wants.line.length > 1 ||
+  game.telling() ||
+  !!game.state.rivals.table ||
+  !!game.state.rivals.showing
 
 /** Has somebody dealt with now, whoever they were behind. */
 export const bring = ({ state }: Game, who: Wants) => {

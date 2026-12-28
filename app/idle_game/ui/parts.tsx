@@ -112,10 +112,13 @@ export const Portrait = ({
   sharp,
   mood = 'smile',
   bare,
+  still,
 }: {
   sharp?: number
   mood?: Mood
   bare?: boolean
+  /** The one on the page is a photo of him. It's only him if he's in the box. */
+  still?: boolean
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
   const me = useRef({ press: 0, pleased: 0, drawn: '', turn: 0, tilt: 0, x: 0, y: 0 })
@@ -130,7 +133,7 @@ export const Portrait = ({
         : 'scarf'
   )
   // Only his eyes at first, then his head as well. In the smallest photos there's nothing to turn.
-  const follows = dots < 100 ? 0 : [0.3, 0.6, 1][level - SMOOTH]
+  const follows = still || dots < 100 ? 0 : [0.3, 0.6, 1][level - SMOOTH]
   const wake = useSeenFrame((dt, now) => {
     const at = me.current
     const pen = canvas.current?.getContext('2d')
@@ -144,7 +147,7 @@ export const Portrait = ({
       mood: mood === 'smile' && now < at.pleased && dots >= 64 && sly < 0.7 ? 'glad' : mood,
       press: Math.round(at.press * 8) / 8,
       // He blinks less and less.
-      blink: now % (4300 + sly * 9000) > 4170 + sly * 9000,
+      blink: !still && now % (4300 + sly * 9000) > 4170 + sly * 9000,
       wears,
     } as const
     const turn = Math.round(at.turn * 24) / 24
@@ -158,7 +161,11 @@ export const Portrait = ({
       Math.abs(at.y - at.tilt) < 0.004
     const round = now % (4300 + sly * 9000)
     const blinks = 4170 + sly * 9000
-    const rest = settled ? ((pose.blink ? blinks + 130 : blinks) - round) / 1000 + 0.014 : 0
+    const rest = still
+      ? Infinity
+      : settled
+        ? ((pose.blink ? blinks + 130 : blinks) - round) / 1000 + 0.014
+        : 0
     if (looks === at.drawn) return rest
     at.drawn = looks
     const scale = pen.canvas.width / 100
@@ -171,7 +178,7 @@ export const Portrait = ({
   }, canvas)
   const calm = useRef(false)
   useGameEvent((event) => {
-    if (event.type !== 'click' || !event.byHand) return
+    if (still || event.type !== 'click' || !event.byHand) return
     me.current.press = 1
     me.current.pleased = performance.now() + PLEASED
     wake()

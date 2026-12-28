@@ -347,6 +347,25 @@ export const makeThings = (gl: WebGL2RenderingContext) => {
       else gl.bufferSubData(gl.ARRAY_BUFFER, 0, loose.data, 0, room * EACH)
       relaid = false
     },
+    /** Where something is on the screen, from -1 to 1, and how big. Nothing if it's round the back. */
+    where: (
+      camera: Camera,
+      aspect: number,
+      tall: number,
+      at: [number, number, number],
+      wide: number
+    ) => {
+      bend(camera, ...at)
+      const { x, y, z } = spot
+      const { view: v } = camera
+      if (!looker(camera, aspect, tall, 0.96, null)(x, y, z, wide)) return null
+      const w = Math.max(0.01, v[3] * x + v[7] * y + v[11] * z + v[15])
+      return {
+        x: (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
+        y: (v[1] * x + v[5] * y + v[9] * z + v[13]) / w,
+        size: wide / HALF / w,
+      }
+    },
     drawStill: (which: 'view' | 'light') => {
       const list = which === 'view' ? inView : inLight
       for (const { kind, detail, from, many } of list.runs) draw(list, kind, detail, from, many)

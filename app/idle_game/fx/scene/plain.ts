@@ -52,13 +52,14 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
   const bits = groundBits()
   let known = ''
   let drawn = ''
-  const settle = (look: Look) => {
+  const settle = (look: Look): Thing[] => {
     const key = JSON.stringify(look)
-    if (key === known) return
+    if (key === known) return []
     known = key
     drawn = ''
     things = []
     standing(look, (_, thing) => things.push(thing))
+    return []
   }
   const draw = (now: number, _dt: number, sight: Sight, wide: number, tall: number) => {
     if (!wide || !tall) return null
@@ -164,7 +165,14 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
     draw,
     ready: () => true,
     busy: () => false,
-    pose: (name: string) => void picture(name, true),
+    // There's not enough to it for anything to be pointed at.
+    where: (): { x: number; y: number; size: number } | null => null,
+    chase: (): Thing | null => null,
+    face: () => ({ x: 0, y: 0.3, size: 0.9 }),
+    pose: (name: string) => {
+      picture(name, true)
+      return false
+    },
     stop: () => {},
   }
 }

@@ -86,7 +86,7 @@ export class Runner {
   private noticeReload() {
     const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
     // To begin with there's nobody here yet to notice.
-    if (entry?.type !== 'reload' || this.game.state.clicks < 13) return
+    if (entry?.type !== 'reload' || !this.game.asked) return
     this.reloaded = this.game.reloaded()
   }
 

@@ -21,7 +21,7 @@ export type Art = { level: number; sly: number; turn?: number; tilt?: number }
 const FLAT: Art = { level: 3, sly: 0 }
 let art: Required<Art> = { ...FLAT, turn: 0, tilt: 0 }
 
-const drawnAs = (how: Art, draw: () => void) => {
+export const drawnAs = (how: Art, draw: () => void) => {
   const before = art
   art = { turn: 0, tilt: 0, ...how }
   draw()
@@ -448,10 +448,14 @@ export type Pose = {
   wears?: 'scarf' | 'tie' | 'crown'
   scarf?: string
   arms?: 'down' | 'up' | 'left'
+  /** Half of him, for when his head has to be able to go off and do things. */
+  only?: 'head' | 'body'
+  /** With nothing in the holes, because the eyes get put in afterwards. */
+  blank?: boolean
 }
 
 /** The head on its own, which is what goes on the mugs. It's in the middle, from 8 down to 80. */
-export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
+export const drawFace = (pen: Pen, { mood = 'smile', blink, blank }: Pose = {}) => {
   const { sly, level } = art
   const low = mood === 'rest' || mood === 'asleep'
   /** Things that stick out go further when the head turns. That's all there is to it. */
@@ -494,7 +498,8 @@ export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
   for (const side of [-1, 1]) {
     const x = 50 + side * 17
     out(2.4, () => {
-      if (mood === 'glad') line(pen, `M${x - 5} 56.5 Q${x} 48 ${x + 5} 56.5`, PALE, 3)
+      if (blank) oval(pen, x, 54.5, 8, 8.4, LID)
+      else if (mood === 'glad') line(pen, `M${x - 5} 56.5 Q${x} 48 ${x + 5} 56.5`, PALE, 3)
       else if (mood === 'asleep') line(pen, `M${x - 5} 54 Q${x} 59.5 ${x + 5} 54`, PALE, 2.6)
       else if (blink) line(pen, `M${x - 5} 55 H${x + 5}`, PALE, 2.6)
       else {
@@ -518,7 +523,8 @@ export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
         }
       }
       if (mood === 'rest') line(pen, `M${x - side * 6} 41 L${x + side * 5} 44.5`, DARK, 2.4)
-      if (mood === 'cross') line(pen, `M${x - side * 7} 47 L${x + side * 6} 41`, INK, 3.4)
+      if (mood === 'cross' || mood === 'grin')
+        line(pen, `M${x - side * 7} 47 L${x + side * 6} 41`, INK, 3.4)
     })
   }
   if (level > 2)
@@ -546,6 +552,27 @@ export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
       oval(pen, 50, 79.5, 6.4, 3.6, '#d9655f')
       shape(pen, 'M40 66 L43.6 65 L42.6 70.4 Z M60 66 L56.4 65 L57.4 70.4 Z', '#fffaf0')
       shape(pen, 'M45.5 82.6 L47 79.4 L48.5 83.4 Z M54.5 82.6 L53 79.4 L51.5 83.4 Z', '#fffaf0')
+    } else if (mood === 'grin') {
+      // Every one of them, and there are more than there should be.
+      shape(pen, 'M29 61 C37 69 63 69 71 61 C70 74 61 81 50 81 C39 81 30 74 29 61 Z', INK)
+      for (let tooth = 0; tooth < 9; tooth++) {
+        const across = tooth - 4
+        const at = 50 + across * 4.3
+        const top = 66.8 - across ** 2 * 0.2
+        const long = Math.abs(across) === 2 ? 7.4 : 4.6
+        shape(
+          pen,
+          `M${at - 2.1} ${top} L${at + 2.1} ${top} L${at + across * 0.1} ${top + long} Z`,
+          '#fffaf0'
+        )
+        const low = 80.4 - across ** 2 * 0.62
+        if (Math.abs(across) < 4)
+          shape(
+            pen,
+            `M${at + 0.2} ${low} L${at + 4} ${low - across * 0.8 - 0.4} L${at + 2} ${low - 4.2} Z`,
+            '#e9dfc9'
+          )
+      }
     } else if (mood === 'rest') line(pen, 'M46 71 Q50 67.6 54 71', INK, 2)
     else if (mood === 'asleep') line(pen, 'M47 69 Q50 71 53 69', INK, 2)
     else {
@@ -563,9 +590,8 @@ export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
   })
 }
 
-export const drawRaccoon = (pen: Pen, pose: Pose = {}) => {
-  const { mood, press = 0, wears = 'scarf', scarf = '#e4574a', arms = 'down' } = pose
-  // The tail comes round from the back, and the rings are gaps in it.
+/** It comes round from the back, and the rings are gaps in it. */
+export const drawTail = (pen: Pen) => {
   const tail = 'M58 106 C78 113 94 105 91 88 C90 80 92 76 95 72'
   line(pen, tail, FUR, 15)
   pen.save()
@@ -577,47 +603,57 @@ export const drawRaccoon = (pen: Pen, pose: Pose = {}) => {
   pen.stroke(new Path2D(tail))
   pen.restore()
   oval(pen, 95, 72, 7.4, 7.4, DARK)
+}
 
-  oval(pen, 39, 113, 9.5, 5, DARK)
-  oval(pen, 61, 113, 9.5, 5, DARK)
+export const drawRaccoon = (pen: Pen, pose: Pose = {}) => {
+  const { mood, press = 0, wears = 'scarf', scarf = '#e4574a', arms = 'down', only } = pose
+  if (!only) drawTail(pen)
+  if (only !== 'head') {
+    oval(pen, 39, 113, 9.5, 5, DARK)
+    oval(pen, 61, 113, 9.5, 5, DARK)
+  }
   pen.save()
   pen.translate(50, 114)
   pen.scale(1 + press * 0.05, 1 - press * 0.09)
   pen.translate(-50, -114)
-  oval(pen, 50, 94, 22, 20, FUR)
-  oval(pen, 50, 98, 14, 14.5, PALE)
-  if (arms === 'up') {
-    line(pen, 'M34 88 L18 76 M66 88 L82 76', FUR, 9)
-    oval(pen, 16.5, 75, 5.6, 5.6, DARK)
-    oval(pen, 83.5, 75, 5.6, 5.6, DARK)
-  } else {
-    // With nothing to hold, it holds its own hands.
-    line(pen, arms === 'down' ? 'M32 88 L41 98 M68 88 L59 98' : 'M32 88 L41 98', FUR, 9)
-    oval(pen, 43.5, 99, 5.4, 4.8, DARK)
-    if (arms === 'down') oval(pen, 56.5, 99, 5.4, 4.8, DARK)
-    // It has always had these.
-    if (art.sly > 0.35)
-      for (const x of arms === 'down' ? [40.5, 43.5, 46.5, 53.5, 56.5, 59.5] : [40.5, 43.5, 46.5])
-        line(pen, `M${x} 102 v${(1 + art.sly * 3.4).toFixed(1)}`, '#efe6d8', 1.3)
+  if (only !== 'head') {
+    oval(pen, 50, 94, 22, 20, FUR)
+    oval(pen, 50, 98, 14, 14.5, PALE)
+    if (arms === 'up') {
+      line(pen, 'M34 88 L18 76 M66 88 L82 76', FUR, 9)
+      oval(pen, 16.5, 75, 5.6, 5.6, DARK)
+      oval(pen, 83.5, 75, 5.6, 5.6, DARK)
+    } else {
+      // With nothing to hold, it holds its own hands.
+      line(pen, arms === 'down' ? 'M32 88 L41 98 M68 88 L59 98' : 'M32 88 L41 98', FUR, 9)
+      oval(pen, 43.5, 99, 5.4, 4.8, DARK)
+      if (arms === 'down') oval(pen, 56.5, 99, 5.4, 4.8, DARK)
+      // It has always had these.
+      if (art.sly > 0.35)
+        for (const x of arms === 'down' ? [40.5, 43.5, 46.5, 53.5, 56.5, 59.5] : [40.5, 43.5, 46.5])
+          line(pen, `M${x} 102 v${(1 + art.sly * 3.4).toFixed(1)}`, '#efe6d8', 1.3)
+    }
+    if (wears === 'scarf') {
+      shape(pen, 'M29 76 H71 C70 84 62 87 50 87 C38 87 30 84 29 76 Z', scarf)
+      if (arms !== 'up') shape(pen, 'M56 84 L69 82 L66 96 L57 93 Z', scarf)
+    } else {
+      shape(pen, 'M32 76 H68 L62 85 L50 80 L38 85 Z', '#ffffff')
+      shape(pen, 'M46 80 H54 L56 95 L50 101 L44 95 Z', scarf)
+    }
+    if (art.level > 3) oval(pen, 50, 80, 25, 6, 'rgb(34 16 52 / 0.24)')
   }
-  if (wears === 'scarf') {
-    shape(pen, 'M29 76 H71 C70 84 62 87 50 87 C38 87 30 84 29 76 Z', scarf)
-    if (arms !== 'up') shape(pen, 'M56 84 L69 82 L66 96 L57 93 Z', scarf)
-  } else {
-    shape(pen, 'M32 76 H68 L62 85 L50 80 L38 85 Z', '#ffffff')
-    shape(pen, 'M46 80 H54 L56 95 L50 101 L44 95 Z', scarf)
-  }
-  if (art.level > 3) oval(pen, 50, 80, 25, 6, 'rgb(34 16 52 / 0.24)')
-  pen.translate(0, press * 3)
-  drawFace(pen, { ...pose, mood })
-  if (wears === 'crown') {
-    shape(pen, 'M31 22 L27 3 L39 12 L50 -1 L61 12 L73 3 L69 22 C58 17 42 17 31 22 Z', '#f5bd30')
-    for (const [x, y, colour] of [
-      [38, 15.5, '#e4574a'],
-      [50, 12.5, '#4d9de0'],
-      [62, 15.5, '#e4574a'],
-    ] as const)
-      oval(pen, x, y, 2.3, 2.3, colour)
+  if (only !== 'body') {
+    pen.translate(0, press * 3)
+    drawFace(pen, { ...pose, mood })
+    if (wears === 'crown') {
+      shape(pen, 'M31 22 L27 3 L39 12 L50 -1 L61 12 L73 3 L69 22 C58 17 42 17 31 22 Z', '#f5bd30')
+      for (const [x, y, colour] of [
+        [38, 15.5, '#e4574a'],
+        [50, 12.5, '#4d9de0'],
+        [62, 15.5, '#e4574a'],
+      ] as const)
+        oval(pen, x, y, 2.3, 2.3, colour)
+    }
   }
   pen.restore()
 }

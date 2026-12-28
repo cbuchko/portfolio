@@ -106,6 +106,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   const card = compile(gl, CARD.vertex, CARD.fragment)
   const cards = new Map<string, WebGLTexture>()
   /** One of his pictures, on the graphics card. */
+  const face = { x: 0, y: 0, size: 0 }
   const cardOf = (name: string) => {
     const before = cards.get(name)
     if (before) return before
@@ -114,8 +115,8 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture(name, small))
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     gl.generateMipmap(gl.TEXTURE_2D)
-    if (cards.size > 9) {
-      const old = [...cards.keys()].find((key) => key.startsWith('him'))!
+    if (cards.size > 18) {
+      const old = [...cards.keys()].find((key) => key.startsWith('head'))!
       gl.deleteTexture(cards.get(old)!)
       cards.delete(old)
     }
@@ -178,8 +179,16 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     return made
   }
   const prints = texture(gl.CLAMP_TO_EDGE, true)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawPrints())
-  gl.generateMipmap(gl.TEXTURE_2D)
+  let flying = -1
+  /** Prints everything there is to print, again if they've picked another flag. */
+  const print = (flag: number) => {
+    if (flag === flying) return
+    flying = flag
+    gl.bindTexture(gl.TEXTURE_2D, prints)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawPrints(flag))
+    gl.generateMipmap(gl.TEXTURE_2D)
+  }
+  print(0)
   // Any past this and the squares would start running into each other.
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4)
   const rough = texture(gl.REPEAT, true)
@@ -237,13 +246,14 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   /** Only when something's been bought, or taken away. */
   const settle = (next: Look, now: number) => {
     const key = JSON.stringify(next) + (grade > 2)
-    if (key === known && now < waiting) return
+    if (key === known && now < waiting) return []
     const first = !known
     known = key
     look = next
     waiting = Infinity
     const seen = new Set<string>()
     let late = 0
+    const arrived: Thing[] = []
     standing(next, (name, thing) => {
       // It's got enough to do without the small things.
       if (grade > 2 && SMALL.has(thing.model)) return
@@ -254,6 +264,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
         // They don't all come up at once.
         const born = first ? -100 : now + Math.min(1.6, late++ * 0.035)
         there.set(name, { thing, born, died: 0 })
+        if (!first) arrived.push(thing)
       }
     })
     for (const [name, one] of there) {
@@ -275,7 +286,16 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     puffs.many = list.length / 7
     gl.bindBuffer(gl.ARRAY_BUFFER, puffs.buffer)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STATIC_DRAW)
+    return arrived
   }
+  /** Something that never stays where it is, and where it's got to. */
+  const chased = { model: '', x: 0, y: 0, z: 0, found: false }
+  const chasing =
+    (put: ReturnType<typeof things.begin>): typeof put =>
+    (model, x, y, z, ...rest) => {
+      if (model === chased.model && !chased.found) Object.assign(chased, { x, y, z, found: true })
+      put(model, x, y, z, ...rest)
+    }
 
   // ————————————————————————————— keeping up
   let usual = 1 / 60
@@ -356,6 +376,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   const draw = (now: number, dt: number, sight: Sight, wide: number, tall: number) => {
     if (!look || gl.isContextLost() || !wide || !tall) return null
     layGround()
+    print(sight.flag)
     keepUp(dt, sight.zoom)
     const { dots, most, shade: across, soft, every, people } = GRADES[grade]
     const scale = Math.min(dots, devicePixelRatio || 1, Math.sqrt(most / (wide * tall)))
@@ -378,7 +399,8 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
 
     // ————— everything that's moved
     const put = things.begin()
-    moving(look, now + sight.drift, thinned(put, people))
+    chased.found = false
+    moving(look, now + sight.drift, thinned(chased.model ? chasing(put) : put, people))
     put('legs', 0, base, 0, 0, width / 11, 1)
     put('frame', 0, MIDDLE, 0, 0, width / 10, 1)
     if (sight.page > 0) put('page', 0, MIDDLE, 0.02, 0, width / 10, 1, 0, CELL.site)
@@ -525,6 +547,11 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
 
     // Him, in between the sky and the world. Anything that's round the front goes on at the very end.
     const puts = sight.giant ? place(sight.giant, { x: 0, y: 0 }, edgeOf(camera), aspect, now) : []
+    const head = puts.find(({ what }) => what.startsWith('head'))
+    if (head) {
+      const from = middleOf(camera, aspect)
+      Object.assign(face, { x: (from.x + head.x) / aspect, y: from.y + head.y, size: head.tall })
+    }
     const standUp = (front: boolean) => {
       const some = puts.filter((one) => one.front === front)
       if (!some.length) return
@@ -534,7 +561,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       if (front) gl.disable(gl.DEPTH_TEST)
       gl.bindVertexArray(empty)
       const at = middleOf(camera, aspect)
-      for (const { what, x, y, wide: w, tall: h, turn, flip, dim } of some) {
+      for (const { what, x, y, wide: w, tall: h, turn, flip, dim, glows } of some) {
         gl.bindTexture(gl.TEXTURE_2D, cardOf(what))
         gl.uniform4f(card.uniform('box'), at.x + x * c - y * s, at.y + x * s + y * c, w, h)
         gl.uniform4f(
@@ -546,7 +573,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
         )
         gl.uniform1f(card.uniform('depth'), 0.99999)
         gl.uniform1f(card.uniform('dim'), dim)
-        gl.uniform1f(card.uniform('behind'), front ? 0 : 1)
+        gl.uniform1f(card.uniform('behind'), front || glows ? 0 : 1)
         gl.uniform1i(card.uniform('card'), 0)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       }
@@ -592,10 +619,24 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     settle,
     draw,
     ready,
+    where: (camera: Camera, wide: number, tall: number, { x, y, z, size = 1 }: Thing) =>
+      things.where(camera, wide / tall, tall, [x, y + 1.4 * size, z], 2.1 * size),
+    /** Keeps an eye on one of the ones that move, until it's told to look for something else. */
+    chase: (model: string): Thing | null => {
+      chased.model = model
+      const { x, y, z, found } = chased
+      return found ? { model: model as Model, x, y, z, size: 1.2 } : null
+    },
     /** Whether anything's still springing up, or on its way back down. */
     busy: (now: number) => now < busy,
-    /** Gets one of his pictures ready before it's wanted. */
-    pose: (name: string) => void cardOf(name),
+    /** Where his head is, across and up from the middle, and how much of the height it is. */
+    face: () => face,
+    /** Gets one of his pictures ready before it's wanted, and says whether it hadn't been. */
+    pose: (name: string) => {
+      const fresh = !cards.has(name)
+      cardOf(name)
+      return fresh
+    },
     /** How it's getting on, for anybody who wants to know. */
     grade: () => grade,
     regrade: (to: number) => {

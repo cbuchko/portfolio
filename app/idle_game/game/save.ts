@@ -1,6 +1,8 @@
 import { freshState, SAVE_VERSION } from './engine'
 import { CAUSES } from './story'
-import type { GameState } from './types'
+import { power, single, TOP } from './jobs/rivals'
+import type { Card, GameState, Shut } from './types'
+import { comboOf, website } from './websites'
 
 /** What the game used to be called. Changing it would lose everybody's save. */
 const KEY = 'portfolio-clicker'
@@ -14,6 +16,50 @@ const WAS = {
   episode: 'song',
   course: 'camera',
   stream: 'camera',
+}
+
+/** What they used to be: a list of websites, and which of them had been taped together. */
+type Owned = {
+  sites: { id: number; site: number; kept: boolean; at: number }[]
+  mashes: { id: number; a: number; b: number; at: number }[]
+}
+/** Turns those into cards. There never used to be a limit, so whatever doesn't fit is spare. */
+const collected = ({ rivals }: GameState, { sites = [], mashes = [] }: Owned) => {
+  const which = (site: number) => (site < 12 ? site : 12 + ((site - 12) % 12))
+  const pairs = new Set(mashes.flatMap(({ a, b }) => [a, b]))
+  const cards: Card[] = mashes.map(({ id, a, b, at }) => ({
+    id,
+    site: which(a),
+    with: which(b),
+    level: 1,
+    by: (single(which(a)) + single(which(b))) * 1.5,
+    live: true,
+    at,
+  }))
+  const now = {
+    ...rivals,
+    cards,
+    shut: [] as Shut[],
+    seen: {} as Record<number, number>,
+    combos: {} as Record<string, number>,
+    boxes: Math.ceil(sites.length / 3),
+    auction: null,
+    showing: null,
+  }
+  for (const { id, site, kept, at } of sites) {
+    const one = which(site)
+    now.seen[one] ??= at
+    if (!kept) now.shut.push({ id, site: one, by: single(one) * 0.7, at })
+    else if (!pairs.has(site)) {
+      const same = cards.find((card) => card.site === one && card.with === undefined)
+      if (same && same.level < TOP) same.level += 1
+      else cards.push({ id, site: one, level: 1, live: true, at })
+    }
+  }
+  cards.sort((a, b) => power(b) - power(a)).forEach((card, at) => (card.live = at < 6))
+  for (const { a, b, at } of mashes)
+    now.combos[comboOf(website(which(a)).kind, website(which(b)).kind)] ??= at
+  return now
 }
 
 export const load = (): GameState | null => {
@@ -45,6 +91,7 @@ export const load = (): GameState | null => {
       }
     }
     state.rivals = { ...freshState().rivals, ...saved.rivals }
+    if (!saved.rivals.cards) state.rivals = collected(state, saved.rivals as unknown as Owned)
     // Unrest used to be one number that nobody could do much about. Now it's a list.
     if (!saved.world.causes) {
       const cross = Object.keys(CAUSES).filter((id) => id in state.done)

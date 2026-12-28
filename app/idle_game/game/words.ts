@@ -259,6 +259,13 @@ export const TEMPERS: Record<Temper, Tone> = {
   },
 }
 
+/** What they say when they'd have hung up on anybody else. */
+export const FINALLY = [
+  'For you I’ll stay on the line. But that’s the most I can do.',
+  'I’d have hung up on anybody else. That’s my final offer.',
+  'You know people, so I’ll be polite. This is as high as it goes.',
+]
+
 export const GOODS_NAMES: [name: string, price: number][] = [
   ['Mug', 9],
   ['Tea towel', 7],

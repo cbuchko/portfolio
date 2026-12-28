@@ -7,12 +7,13 @@ import * as boss from '../game/jobs/boss'
 import * as bugs from '../game/jobs/bugs'
 import * as friends from '../game/jobs/friends'
 import * as shopping from '../game/jobs/shop'
+import * as rivals from '../game/jobs/rivals'
 import * as sponsors from '../game/jobs/sponsors'
 import * as town from '../game/jobs/town'
 import * as world from '../game/jobs/world'
 import { KNOWS_ALL, nextPerks, PERKS, SOLO, TOP } from '../game/perks'
 import { CAUSES, FRIEND_NAMES } from '../game/story'
-import type { Lot, Price as At, Purse, Tab, Who } from '../game/types'
+import type { Lot, Purse, Tab, Who } from '../game/types'
 import { LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
 import { Icon } from './icons'
@@ -288,7 +289,11 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
           <b>
             {title}
             {many > 1 && <em> ×{many}</em>}
-            {fresh && !owned && <i className="new">New</i>}
+            {one.opens ? (
+              <i className="new">Unlocks {one.opens}</i>
+            ) : (
+              fresh && !owned && <i className="new">New</i>
+            )}
           </b>
           <span>{gain || one.does}</span>
           {comes > 0 && <em className="comes">+{comes}% with what you’ve got</em>}
@@ -302,7 +307,15 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
   )
 }
 
-/** The ones that ask which colours. */
+/** What goes on the ones that aren't a colour or a pattern. */
+const SAYS: Record<number, string[]> = {
+  8: ['♪', '♫', '♬'],
+  9: ['▲', '●', '⚠'],
+  11: ['Rr', 'RR', 'Rr'],
+  13: ['♪', '♫', '♬'],
+}
+
+/** The ones that ask which. */
 const Choose = ({ id }: { id: string }) => {
   const { act } = useRunner()
   const one = UPGRADE[id]
@@ -329,7 +342,7 @@ const Choose = ({ id }: { id: string }) => {
             onClick={() => act((game) => game.buy(id, 1, look))}
             data-swatch={`${one.picks}-${look}`}
           >
-            <i />
+            <i data-says={SAYS[one.picks!]?.[look]}>{SAYS[one.picks!]?.[look]}</i>
             <b>{name}</b>
             <small>{does}</small>
           </button>
@@ -363,6 +376,7 @@ const Next = ({ id }: { id: string }) => {
   const known = useGame((game) => game.known(one))
   const can = useGame((game) => game.canAfford(one))
   const gain = useGame((game) => short(game.gain(one).perSecond))
+  const priced = useGame((game) => game.priced(one))
   const price = useCost(id)
   return (
     <li>
@@ -382,7 +396,7 @@ const Next = ({ id }: { id: string }) => {
           </b>
           <span>{known ? `+${gain} per second` : 'Something new to buy'}</span>
         </span>
-        <Price {...price} />
+        {priced && <Price {...price} />}
       </button>
     </li>
   )
@@ -392,7 +406,6 @@ const Next = ({ id }: { id: string }) => {
 const HANDFUL = 5
 
 const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
-  const { act } = useRunner()
   const list = useGame((game) => {
     const { owned, next } = game.more(tab)
     return `${next?.id ?? ''}|${owned.map(({ id }) => id).join(' ')}`
@@ -403,27 +416,13 @@ const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
     Object.values(state.owned).some((many) => many >= HANDFUL)
   )
   const shops = useGame((game) => game.has('autobuy')) && tab !== 'mine'
-  const auto = useGame(({ state }) => state.auto)
   const [amount, setAmount] = useState<Amount>(1)
   if (!next && !owned.length && !children) return null
   return (
     <section className="more">
       <div className="heading amounts">
         <h2>Buy more</h2>
-        {shops && (
-          <button
-            className="switch"
-            role="switch"
-            aria-checked={auto}
-            onClick={() =>
-              act(({ state }) => {
-                state.auto = !state.auto
-              })
-            }
-          >
-            Buy for me <i />
-          </button>
-        )}
+        {shops && <Switch of="auto" />}
         {handfuls && (
           <span className="segments">
             {([1, 10, 'max'] as Amount[]).map((one) => (
@@ -466,15 +465,13 @@ const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
 const ProductRow = ({ index }: { index: number }) => {
   const { act } = useRunner()
   const product = useGame(({ state }) => state.shop.products[index])
-  const craze = useGame(({ state }) => state.shop.trend === index)
-  const crazed = useGame(({ state }) => (craze ? Math.ceil(state.shop.trendLeft) : 0))
   const holds = useGame((game) => shopping.holds(game))
   // How much there is goes down all the time without anybody being told, so it has to be asked for.
   const full = useGame(
     ({ state }) => Math.ceil((state.shop.products[index].stock / holds) * 100) / 100
   )
   const takes = useGame((game) =>
-    money(shopping.selling(game, index, product) * shopping.price(game, index, product))
+    money(shopping.selling(game, product) * shopping.price(game, index, product))
   )
   const refill = useGame((game) => shopping.stockCost(game, index, product))
   const better = shopping.levelCost(index, product.level)
@@ -482,27 +479,14 @@ const ProductRow = ({ index }: { index: number }) => {
   const [name] = GOODS_NAMES[index]
   const empty = full <= 0
   return (
-    <li className="product" data-empty={empty || undefined} data-craze={craze || undefined}>
+    <li className="product" data-empty={empty || undefined}>
       <Goods index={index} name="" />
       <div className="product-in">
         <p className="product-name">
           <b>{name}</b>
-          <span>
-            {empty ? 'Sold out' : craze ? `Craze! ${crazed}s left, ${takes}/s` : `${takes}/s`}
-          </span>
+          <span>{empty ? 'Sold out' : `${takes}/s`}</span>
         </p>
         <div className="product-do">
-          <span className="segments">
-            {shopping.PRICES.map((one, at) => (
-              <button
-                key={one.name}
-                aria-pressed={product.price === at}
-                onClick={() => act((game) => shopping.setPrice(game, index, at as At))}
-              >
-                {one.name}
-              </button>
-            ))}
-          </span>
           <button
             className="mini stock"
             data-urgent={full < shopping.LOW || undefined}
@@ -515,10 +499,10 @@ const ProductRow = ({ index }: { index: number }) => {
           <button
             className="mini"
             aria-disabled={!can}
-            title={`Grade ${product.level}. The next sells for 30% more`}
+            title={`Grade ${product.level}`}
             onClick={() => act((game) => shopping.buyLevel(game, index))}
           >
-            Price +30% {money(better)}
+            Upgrade +{Math.round((shopping.GRADE - 1) * 100)}% <b>{money(better)}</b>
           </button>
         </div>
       </div>
@@ -572,6 +556,7 @@ const Makes = ({ group }: { group: string }) => {
 const LotRow = ({ lot }: { lot: Lot }) => {
   const { act } = useRunner()
   const can = useGame(({ state }) => state.votes >= lot.votes)
+  const pays = useGame((game) => money(town.fetches(game, lot)))
   return (
     <li>
       <button
@@ -582,7 +567,7 @@ const LotRow = ({ lot }: { lot: Lot }) => {
       >
         <span className="what">
           <b>{town.nameOf(lot)}</b>
-          <span className="lot-pays">+{money(lot.cash)}</span>
+          <span className="lot-pays">+{pays}</span>
           {town.unsettles(lot) && <small className="upsets">Causes unrest</small>}
         </span>
         <Price purse="votes" cost={lot.votes} part={can ? 1 : 0} />
@@ -611,36 +596,67 @@ const Lots = () => {
   )
 }
 
-const GROUPS = ['The treasury', 'The shop', 'The phone', 'Advertising', 'The workshop']
+/** Buys things while they're looking at something else, for as long as it's switched on. */
+const Switch = ({ of: which }: { of: 'auto' | 'books' }) => {
+  const { act } = useRunner()
+  const on = useGame(({ state }) => state[which])
+  return (
+    <button
+      className="switch"
+      role="switch"
+      aria-checked={on}
+      onClick={() =>
+        act(({ state }) => {
+          state[which] = !on
+        })
+      }
+    >
+      Buy for me <i />
+    </button>
+  )
+}
+
+/** Each part of the business that's up and running, under everything that'd make it any better. */
+const GROUPS: [group: string, has: string][] = [
+  ['The treasury', 'treasury'],
+  ['The shop', 'giftshop'],
+  ['The phone', 'phone'],
+  ['Advertising', 'ads'],
+]
 const ShopTab = () => {
   const { once, again } = useOpen('shop')
-  const open = useGame((game) => game.has('giftshop'))
+  const open = useGame((game) =>
+    GROUPS.filter(([, has]) => game.has(has))
+      .map(([group]) => group)
+      .join('|')
+  )
+  const kept = useGame((game) => game.has('bookkeeper'))
   const products = useGame(({ state }) => Object.keys(state.shop.products).join(' '))
   return (
     <>
-      {GROUPS.map((group) => {
-        const mine = [...once, ...again].filter((id) => UPGRADE[id].group === group)
-        const shop = group === 'The shop' && open
-        if (!mine.length && !shop) return null
-        return (
-          <section key={group}>
-            <div className="heading">
-              <h2>{group}</h2>
-              <Makes group={group} />
-            </div>
-            {shop && (
-              <ul className="rows">
-                {products.split(' ').map((id) => (
+      <Once ids={once} />
+      {open.split('|').map((group) => (
+        <section key={group}>
+          <div className="heading">
+            <h2>{group}</h2>
+            {group === 'The shop' && kept && <Switch of="books" />}
+            <Makes group={group} />
+          </div>
+          {group === 'The shop' && (
+            <ul className="rows">
+              <NewProduct />
+              {products
+                .split(' ')
+                .reverse()
+                .map((id) => (
                   <ProductRow key={id} index={Number(id)} />
                 ))}
-                <NewProduct />
-              </ul>
-            )}
-            <Once ids={mine} />
-            {group === 'The treasury' && <Lots />}
-          </section>
-        )
-      })}
+            </ul>
+          )}
+          <Once ids={again.filter((id) => UPGRADE[id].group === group)} />
+          {group === 'The treasury' && <Lots />}
+        </section>
+      ))}
     </>
   )
 }
@@ -887,7 +903,7 @@ const Others = () => {
     <RivalsTab>
       {once.length > 0 && (
         <div className="heading">
-          <h2>At the auction</h2>
+          <h2>Better at this</h2>
         </div>
       )}
       <Once ids={once} />
@@ -1064,6 +1080,7 @@ const Badge = ({ tab }: { tab: Tab }) => {
     // Only once they're all waiting, or it would never go away.
     if (tab === 'shop' && game.state.town.lots.length === 3)
       many += +game.state.town.lots.some(({ votes }) => game.state.votes >= votes)
+    if (tab === 'rivals') many += +rivals.canOpen(game)
     if (tab === 'friends')
       many += Object.entries(game.state.friends).filter(
         ([who, one]) => friends.owed(who as Who, one).length
@@ -1071,17 +1088,10 @@ const Badge = ({ tab }: { tab: Tab }) => {
     return many
   })
   const bad = useGame((game) => trouble(game, tab))
-  const craze = useGame(({ state }) => tab === 'shop' && !!state.shop.products[state.shop.trend])
   if (bad)
     return (
       <i className="badge" data-bad title="Something needs you">
         {bad}
-      </i>
-    )
-  if (craze)
-    return (
-      <i className="badge" data-craze title="There’s a craze on">
-        ★
       </i>
     )
   return count ? <i className="badge">{count}</i> : null

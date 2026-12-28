@@ -23,17 +23,120 @@ const Records = pages.part((all) => all.Records)
 const Search = pages.part((all) => all.Search)
 const Stickers = pages.part((all) => all.Stickers)
 
-/** The line that was here before anybody was. One word of it's gone, until it isn't. */
-export const Sign = () => {
+/** How big the missing word is when the letters are 23 high. Everything here's drawn to fit that. */
+const WIDE = 192.2
+const HIGH = 32.2
+/** Where the cloth goes: once over it quickly from the left, then back the other way, properly. */
+const RUBS = [
+  'M-6 24 14 4 12 30 40 3 37 31 68 2 63 30 96 4 91 31 124 2 120 30 152 4 147 31 178 3 176 30 200 8',
+  'M200 22 172 4 176 30 146 4 148 30 118 3 120 30 90 4 92 31 62 3 64 30 34 4 36 30 8 4-8 28',
+]
+
+const Rubs = ({ stroke }: { stroke: string }) => (
+  <g className="rubs" stroke={stroke} fill="none" strokeLinecap="round" strokeLinejoin="round">
+    {RUBS.map((path) => (
+      <path key={path} d={path} pathLength="1" />
+    ))}
+  </g>
+)
+
+/**
+ * What a paw does to paint. There's nothing under it that could be made out, because the word isn't
+ * there: only once somebody `cleans` it does it come through, a bit at a time, wherever it's rubbed.
+ */
+const Smudge = ({ cleans }: { cleans?: boolean }) => {
+  const id = cleans ? 'cleaned' : 'smudged'
+  const room = {
+    maskUnits: 'userSpaceOnUse',
+    x: -20,
+    y: -14,
+    width: WIDE + 40,
+    height: 62,
+  } as const
+  return (
+    <svg className="smudge" viewBox={`0 0 ${WIDE} ${HIGH}`} aria-hidden>
+      <defs>
+        <filter
+          id={id}
+          x="-8%"
+          y="-30%"
+          width="116%"
+          height="160%"
+          colorInterpolationFilters="sRGB"
+        >
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".014 .34"
+            numOctaves="3"
+            seed="7"
+            result="lines"
+          />
+          <feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7 4.35" result="streaks" />
+          <feTurbulence type="fractalNoise" baseFrequency=".9 .7" numOctaves="2" seed="4" />
+          <feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -8 5.3" result="flecks" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="lines"
+            scale="16"
+            xChannelSelector="R"
+            yChannelSelector="A"
+          />
+          <feGaussianBlur stdDeviation="3.2 .35" />
+          <feComposite in2="streaks" operator="in" />
+          <feComposite in2="flecks" operator="in" />
+        </filter>
+        {cleans && (
+          <>
+            <mask id="uncleaned" {...room}>
+              <rect {...room} fill="#fff" />
+              <Rubs stroke="#000" />
+            </mask>
+            <mask id="uncovered" {...room}>
+              <Rubs stroke="#fff" />
+            </mask>
+          </>
+        )}
+      </defs>
+      {cleans && (
+        <>
+          <text mask="url(#uncovered)" y="22.7" textLength={WIDE - 0.92} fill="currentColor">
+            {WORN_WORD}
+          </text>
+          {/* Whatever the cloth didn't quite get to. */}
+          <text className="rest" y="22.7" textLength={WIDE - 0.92} fill="currentColor">
+            {WORN_WORD}
+          </text>
+        </>
+      )}
+      <g mask={cleans ? 'url(#uncleaned)' : undefined} className="paint">
+        <path
+          filter={`url(#${id})`}
+          fill="currentColor"
+          d="M2 7 52 5l62 2 74-2 3 8-4 13-55-1-70 2-57-2-5-9z"
+        />
+      </g>
+    </svg>
+  )
+}
+
+/**
+ * The warning that was here before anybody was. One word of it's gone, until it isn't. `cleans` is
+ * for the very end, when we're the ones leaving it for whoever's next.
+ */
+export const Sign = ({ cleans }: { cleans?: boolean }) => {
   const { finished } = useRunner()
   const [before, after] = SIGN.split(WORN)
   return (
     <p className="sign">
       {before}
       {/* Nobody can rub it out once they've read it. */}
-      <span className={finished ? undefined : 'worn'}>
-        <span aria-label={finished ? undefined : 'a word that’s been rubbed out'}>{WORN_WORD}</span>
-      </span>
+      {finished && !cleans ? (
+        WORN_WORD
+      ) : (
+        <span className="worn" role="img" aria-label="a word that’s been rubbed out">
+          <Smudge cleans={cleans} />
+        </span>
+      )}
       {after}
     </p>
   )
@@ -70,7 +173,10 @@ const Refresh = ({ main }: { main?: boolean }) => {
     if (!main || !button.current || !view) return
     const watch = new IntersectionObserver(
       (all) => {
-        runner.away = !all.at(-1)!.isIntersecting
+        const away = !all.at(-1)!.isIntersecting
+        if (away === runner.away) return
+        runner.away = away
+        runner.draw()
       },
       { root: view, rootMargin: '-20px 0px' }
     )
@@ -151,6 +257,8 @@ export const LAST_FEW = 10
 const Counter = () => {
   const { game } = useRunner()
   const number = useRef<HTMLElement>(null)
+  // Its place is kept for it, so the button's not pushed down by the first of them.
+  const nobody = useGame(({ state }) => state.lifetime < 1)
   usePageFrame(() => {
     // On the way back the last few are saved for the very end.
     const count = Math.max(
@@ -161,7 +269,7 @@ const Counter = () => {
     return game.visiting < 0 ? 0.1 : 0
   }, number)
   return (
-    <p className="count" data-bit>
+    <p className="count" data-bit data-nobody={nobody || undefined}>
       You are visitor number <b ref={number} />
     </p>
   )
@@ -288,7 +396,7 @@ const Hero = () => {
       {!titled && boxed && <Sign />}
       {pictured && (
         <div className="me" data-bit>
-          <Portrait bare={care > 2} />
+          <Portrait bare={care > 2} still />
         </div>
       )}
       <div className="hero-words">
@@ -521,8 +629,8 @@ const Blog = () => {
 
 // ————————————————————————————————————————————————— the shop
 
-const priceTag = (index: number, price: number) => {
-  const amount = GOODS_NAMES[index][1] * [0.6, 1, 2.4][price]
+const priceTag = (index: number) => {
+  const amount = GOODS_NAMES[index][1]
   return `$${amount < 100 ? amount.toFixed(amount % 1 ? 2 : 0) : short(amount)}`
 }
 
@@ -530,13 +638,12 @@ const Shop = () => {
   const has = useGame((game) => game.shows('giftshop'))
   const care = useGame((game) => game.care().shop)
   const products = useGame(({ state }) => state.shop.products)
-  const trend = useGame(({ state }) => state.shop.trend)
   const open = useGame((game) => game.state.stage !== 'planet' && game.state.stage !== 'ending')
   if (!has) return null
   const ids = Object.keys(products).map(Number)
-  const best = trend >= 0 ? trend : ids[ids.length - 1]
+  const best = ids[ids.length - 1]
   const item = (index: number) => {
-    const { stock, price } = products[index]
+    const { stock } = products[index]
     const [name] = GOODS_NAMES[index]
     return (
       <li key={index} data-out={(stock <= 0 && open) || undefined} data-bit data-product={index}>
@@ -544,16 +651,8 @@ const Shop = () => {
           <Goods index={index} name={name} />
         </span>
         <b>{name}</b>
-        <span className="price">{priceTag(index, price)}</span>
-        <small>
-          {!open
-            ? 'Closed'
-            : stock <= 0
-              ? 'Sold out'
-              : trend === index
-                ? 'Everybody wants one'
-                : `${Math.ceil(stock)} left`}
-        </small>
+        <span className="price">{priceTag(index)}</span>
+        <small>{!open ? 'Closed' : stock <= 0 ? 'Sold out' : `${Math.ceil(stock)} left`}</small>
       </li>
     )
   }
@@ -564,9 +663,9 @@ const Shop = () => {
         <div className="plinth" data-bit>
           <Goods index={best} name={GOODS_NAMES[best][0]} />
           <p>
-            <small>{trend >= 0 ? 'Everybody wants one' : 'New this evening'}</small>
+            <small>New this evening</small>
             <b>{GOODS_NAMES[best][0]}</b>
-            <span>{priceTag(best, products[best].price)}</span>
+            <span>{priceTag(best)}</span>
           </p>
         </div>
       )}
@@ -592,33 +691,44 @@ const Answers = () => {
 
 /** Everybody else's websites, and whose they are now. */
 const Family = () => {
-  const all = useGame(({ state }) => state.rivals.sites)
-  const mashes = useGame(({ state }) => state.rivals.mashes)
+  const cards = useGame(({ state }) => state.rivals.cards)
+  const shut = useGame(({ state }) => state.rivals.shut)
   const care = useGame((game) => game.care().family)
   const until = useGame((game) => (game.visiting < 0 ? Infinity : game.visiting))
   const back = useGame((game) => game.shows('u-sites'))
-  const sites = all.filter(({ at }) => at <= until)
-  const taped = mashes.filter(({ at }) => at <= until)
-  const used = taped.flatMap(({ a, b }) => [a, b])
-  const loose = sites.filter(({ site }) => !used.includes(site)).reverse()
-  if (!sites.length || back) return null
+  const ours = cards.filter(({ at }) => at <= until).reverse()
+  const held = new Set(ours.flatMap(({ site, with: other }) => [site, other]))
+  // However many of the same one have been shut, there's only ever the one sign on the door.
+  const closed = [...new Map(shut.map((one) => [`${one.site}+${one.with}`, one])).values()]
+    .filter(({ site, with: other, at }) => at <= until && (other !== undefined || !held.has(site)))
+    .reverse()
+  if ((!ours.length && !closed.length) || back) return null
+  const both = ours.filter((one) => one.with !== undefined)
+  const single = ours.filter((one) => one.with === undefined)
   return (
     <Part id="family" care={care}>
       <h2>The Rummage family</h2>
       <p>Your favourite websites, all in one safe pair of paws.</p>
       <ul className="relatives">
-        {[...taped].reverse().map(({ id, a, b }) => (
+        {both.map(({ id, site, with: other }) => (
           <li key={id} data-bit>
-            <Mashed a={a} b={b} />
-            <b>{combined(a, b)}</b>
+            <Mashed a={site} b={other!} />
+            <b>{combined(site, other!)}</b>
             <small>Used to be two websites</small>
           </li>
         ))}
-        {loose.map(({ id, site, kept }) => (
+        {single.map(({ id, site }) => (
           <li key={id} data-bit>
-            <MiniSite site={site} state={kept ? 'kept' : 'shut'} />
+            <MiniSite site={site} state="kept" />
             <b>{website(site).name}</b>
-            <small>{kept ? 'Proudly owned by Rummage' : 'Now part of Rummage'}</small>
+            <small>Proudly owned by Rummage</small>
+          </li>
+        ))}
+        {closed.map(({ id, site, with: other }) => (
+          <li key={id} data-bit>
+            <MiniSite site={site} state="shut" />
+            <b>{other === undefined ? website(site).name : combined(site, other)}</b>
+            <small>Now part of Rummage</small>
           </li>
         ))}
       </ul>

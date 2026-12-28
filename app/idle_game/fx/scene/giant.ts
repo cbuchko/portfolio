@@ -1,13 +1,14 @@
 import type { Mood } from '../../game/types'
-import { drawPortrait } from '../photos'
+import { drawRaccoon, drawnAs, drawTail } from '../photos'
+import type { Act } from './prowl'
 
 /** Him, once he's bigger than everything else. He's behind the planet, with his paws round the front. */
 
 export type Giant = {
   mood: Mood
   wears: 'crown' | 'tie' | 'scarf'
-  /** How far gone he is, from 0 to 1. */
-  sly: number
+  /** How he's holding himself. */
+  act: Act
   /** How tall he is, going by how far it is from the middle of the planet to the edge. */
   size: number
   /** How far up he's got, from 0, out of sight, to 1. */
@@ -20,8 +21,6 @@ export type Giant = {
   swipe: number
   /** How hard he's shaking. */
   shake: number
-  /** How dark it is behind, so that he looks as far off as he is. */
-  near: number
 }
 
 /** Where to put something, measured from the middle of the screen, where the top of it is 1. */
@@ -35,9 +34,19 @@ export type Put = {
   flip: boolean
   front: boolean
   dim: number
+  /** It's lit from the inside, so it's as bright as it is wherever it is. */
+  glows?: boolean
 }
 
-export const pictureOf = ({ mood, wears, sly }: Giant) => `him/${mood}/${wears}/${sly.toFixed(1)}`
+const MOODS: Mood[] = ['smile', 'grin', 'cross', 'rest']
+/** He's drawn in pieces, so they can all go different ways. These are all of them that he'll need. */
+export const picturesOf = ({ wears, sits }: Giant) =>
+  sits > 0.02
+    ? ['tail', `body/${wears}/small`, `head/${wears}/cross/small`]
+    : [
+        ...['tail', 'eyes', 'pupils', 'grip', 'finger', `body/${wears}/big`],
+        ...MOODS.map((mood) => `head/${wears}/${mood}/big`),
+      ]
 
 const SIZE = 1024
 /** There's some room round the edge of him, for his crown and his tail. */
@@ -50,34 +59,96 @@ export const picture = (name: string, small = false) => {
   if (before) return before
   const canvas = document.createElement('canvas')
   const pen = canvas.getContext('2d')!
-  const [what, mood, wears, sly] = name.split('/')
+  const [what, wears, mood, far] = name.split('/')
   const across = small ? SIZE / 2 : SIZE
-  if (what === 'grip') {
-    canvas.width = canvas.height = across / 2
-    pen.scale(across / 200, across / 200)
-    drawGrip(pen)
-  } else if (what === 'paw') {
-    canvas.width = across / 2
-    canvas.height = across
-    pen.scale(across / 200, across / 200)
-    drawPaw(pen)
-  } else {
-    canvas.width = Math.round((across * ROOM.wide) / ROOM.tall)
-    canvas.height = across
-    pen.scale(across / ROOM.tall, across / ROOM.tall)
-    pen.translate(ROOM.x, ROOM.y)
-    drawPortrait(
-      pen,
-      { mood: mood as Mood, wears: wears as Giant['wears'] },
-      { level: 5, sly: Number(sly) },
-      true
-    )
+  const paper = (wide: number, tall: number, units: number) => {
+    canvas.width = Math.round((across * wide) / units)
+    canvas.height = Math.round((across * tall) / units)
+    pen.scale(across / units, across / units)
   }
-  // He's only ever got the last few of these on him.
-  if (kept.size > 9) kept.delete([...kept.keys()].find((key) => key.startsWith('him'))!)
+  if (what === 'grip') {
+    paper(100, 100, 200)
+    drawGrip(pen)
+  } else if (what === 'finger') {
+    paper(FINGER.wide, FINGER.tall, 200)
+    drawFinger(pen)
+  } else if (what === 'paw') {
+    paper(100, 200, 200)
+    drawPaw(pen)
+  } else if (what === 'eyes' || what === 'pupils') {
+    paper(EYES.wide, EYES.tall, ROOM.tall)
+    pen.translate(EYES.wide / 2, EYES.tall / 2)
+    if (what === 'eyes') drawEyes(pen)
+    else drawPupils(pen)
+  } else {
+    paper(ROOM.wide, ROOM.tall, ROOM.tall)
+    pen.translate(ROOM.x, ROOM.y)
+    const big = far === 'big' || mood === 'big'
+    drawnAs({ level: 5, sly: 1 }, () => {
+      if (what === 'tail') return drawTail(pen)
+      const only = what === 'head' ? 'head' : 'body'
+      const pose = { wears: wears as Giant['wears'], only, blank: big } as const
+      drawRaccoon(pen, only === 'head' ? { ...pose, mood: mood as Mood } : pose)
+    })
+    if (big || what === 'tail') fromBelow(pen, what === 'head')
+  }
+  // What he had on before isn't wanted again until he's got it back.
+  if (kept.size > 18) kept.delete([...kept.keys()].find((key) => key.startsWith('head'))!)
   kept.set(name, canvas)
   return canvas
 }
+
+/**
+ * The only light there is comes off the planet, so it gets him under the chin, and the top of him's
+ * nearly gone. It's a trick that works with a torch as well.
+ */
+const fromBelow = (pen: CanvasRenderingContext2D, head: boolean) => {
+  pen.globalCompositeOperation = 'source-atop'
+  const dark = pen.createLinearGradient(0, -6, 0, head ? 84 : 122)
+  dark.addColorStop(0, `rgb(14 6 26 / ${head ? 0.32 : 0.25})`)
+  dark.addColorStop(head ? 0.52 : 0.5, `rgb(24 8 34 / ${head ? 0.42 : 0.4})`)
+  dark.addColorStop(0.8, 'rgb(70 16 20 / 0.12)')
+  dark.addColorStop(1, 'rgb(255 112 38 / 0.34)')
+  pen.fillStyle = dark
+  pen.fillRect(-ROOM.x, -ROOM.y, ROOM.wide, ROOM.tall)
+  pen.globalCompositeOperation = 'source-over'
+}
+
+/** Where they go on his head, and how much room they need for the glow. */
+const EYES = { x: 50, y: 54.5, wide: 72, tall: 36 }
+const APART = 17
+/** One of them, from the inside corner round to the outside one, which is higher. */
+const EYE =
+  'M-7.6 3.4 C-4 -2.4 2.4 -5.6 8 -5.4 C8.2 0.6 4.6 6.6 -1 6.8 C-4.4 6.8 -6.6 5.4 -7.6 3.4 Z'
+const eachEye = (pen: CanvasRenderingContext2D, draw: () => void) => {
+  for (const side of [-1, 1]) {
+    pen.save()
+    pen.translate(side * APART, 0)
+    pen.scale(side, 1)
+    draw()
+    pen.restore()
+  }
+}
+const drawEyes = (pen: CanvasRenderingContext2D) =>
+  eachEye(pen, () => {
+    const glow = pen.createRadialGradient(0, 0.5, 2, 0, 0.5, 17)
+    glow.addColorStop(0, 'rgb(255 132 30 / 0.75)')
+    glow.addColorStop(0.45, 'rgb(255 84 20 / 0.24)')
+    glow.addColorStop(1, 'rgb(255 60 10 / 0)')
+    pen.fillStyle = glow
+    pen.fillRect(-18, -18, 36, 36)
+    const fire = pen.createRadialGradient(0, 1.5, 0.5, 0, 1, 9)
+    fire.addColorStop(0, '#fff8c4')
+    fire.addColorStop(0.5, '#ffd23f')
+    fire.addColorStop(1, '#ff7a1a')
+    pen.fillStyle = fire
+    pen.fill(new Path2D(EYE))
+  })
+const drawPupils = (pen: CanvasRenderingContext2D) =>
+  eachEye(pen, () => {
+    pen.fillStyle = '#1a0710'
+    pen.fill(new Path2D('M0 -3.8 C1.9 -1 1.9 3.4 0 6 C-1.9 3.4 -1.9 -1 0 -3.8 Z'))
+  })
 
 /** One arm, reaching up from the bottom. It's 100 across and 200 tall. */
 const drawPaw = (pen: CanvasRenderingContext2D) => {
@@ -145,37 +216,38 @@ const drawPaw = (pen: CanvasRenderingContext2D) => {
   }
 }
 
-/** The back of a paw, with the fingers hanging down over the edge of something. It's 100 each way. */
+/** One finger, hanging down, from the knuckle. */
+const FINGER = { wide: 30, tall: 66 }
+/** Where the knuckles are on the back of the paw, how far round each of them is, and how long. */
+const KNUCKLES = [
+  [16, 40, 0.24, 0.9],
+  [38, 48, 0.07, 1.04],
+  [61, 48, -0.07, 1.04],
+  [83, 40, -0.24, 0.9],
+] as const
+const furOf = (pen: CanvasRenderingContext2D, from: number, to: number) => {
+  const fur = pen.createLinearGradient(0, from, 0, to)
+  fur.addColorStop(0, '#6d6071')
+  fur.addColorStop(0.45, '#463b4b')
+  fur.addColorStop(1, '#2a2230')
+  return fur
+}
+const drawFinger = (pen: CanvasRenderingContext2D) => {
+  pen.translate(FINGER.wide / 2, 8)
+  // The claw first, so that it comes out from under.
+  pen.fillStyle = '#f1e8d6'
+  pen.fill(new Path2D('M-5.6 25 C-5.4 38 -2.4 48 1 55 C4.6 46 6.4 36 5.6 25 Z'))
+  pen.fillStyle = '#c4b492'
+  pen.fill(new Path2D('M1 55 C4.6 46 6.4 36 5.6 25 H2 Z'))
+  pen.fillStyle = furOf(pen, -40, 40)
+  pen.beginPath()
+  pen.ellipse(0, 11, 12.5, 22, 0, 0, 7)
+  pen.fill()
+}
+
+/** The back of a paw. The fingers go underneath, on their own. It's 100 each way. */
 const drawGrip = (pen: CanvasRenderingContext2D) => {
-  const fur = pen.createLinearGradient(0, 0, 0, 100)
-  fur.addColorStop(0, '#7b6f7e')
-  fur.addColorStop(0.45, '#4b404f')
-  fur.addColorStop(1, '#2c2531')
-  const fingers = [
-    [16, 58, 0.24, 25],
-    [38, 66, 0.07, 30],
-    [61, 66, -0.07, 30],
-    [83, 58, -0.24, 25],
-  ]
-  for (const [x, y, turn, long] of fingers) {
-    pen.save()
-    pen.translate(x, y - 18)
-    pen.rotate(turn)
-    // The claw first, so that it comes out from under.
-    pen.fillStyle = '#f1e8d6'
-    pen.fill(
-      new Path2D(
-        `M-5.4 ${long - 4} C-5 ${long + 7} -2 ${long + 15} 1 ${long + 19} C4 ${long + 12} 6 ${long + 4} 5.4 ${long - 4} Z`
-      )
-    )
-    pen.fillStyle = '#cbbd9f'
-    pen.fill(new Path2D(`M1 ${long + 19} C4 ${long + 12} 6 ${long + 4} 5.4 ${long - 4} H2 Z`))
-    pen.fillStyle = fur
-    pen.beginPath()
-    pen.ellipse(0, long / 2 - 4, 12.5, long / 2 + 8, 0, 0, 7)
-    pen.fill()
-    pen.restore()
-  }
+  const fur = furOf(pen, 0, 100)
   pen.fillStyle = fur
   pen.fill(
     new Path2D(
@@ -186,8 +258,7 @@ const drawGrip = (pen: CanvasRenderingContext2D) => {
   pen.lineCap = 'round'
   pen.lineWidth = 2.6
   pen.strokeStyle = 'rgb(18 12 24 / 0.55)'
-  for (const x of [27, 50, 73])
-    pen.stroke(new Path2D(`M${x} 44 Q${x + (50 - x) * 0.06} 56 ${x + (50 - x) * 0.02} 66`))
+  for (const x of [27, 50, 73]) pen.stroke(new Path2D(`M${x} 40 V52`))
   pen.lineWidth = 0.8
   pen.strokeStyle = '#a598a6'
   for (let hair = 0; hair < 120; hair++) {
@@ -212,44 +283,121 @@ export const place = (
   aspect: number,
   now: number
 ): Put[] => {
-  const { size, up, sits, grip, swipe, shake, near } = giant
+  const { size, up, sits, grip, swipe, shake, act, wears, mood } = giant
   const all: Put[] = []
   const tall = edge * size
-  const breath = Math.sin(now * 1.3) * 0.008
+  const big = sits < 0.02
+  const breath = Math.sin(now * 1.3)
   const jog = (rate: number) => Math.sin(now * rate) * shake * edge * 0.035
   if (up > 0.001) {
     // Behind it, what's below his middle is hidden, and he comes up from there.
     // His chin's always just clear of the rooftops, however big he is.
-    const behind = middle.y + edge * 1.1 - tall * 0.3 - (1 - ease(up)) * (tall * 0.72 + edge * 0.1)
+    const behind =
+      middle.y +
+      edge * 1.1 -
+      tall * (0.3 + act.sink) -
+      // Going along the edge of it, he has to go down with it as well.
+      edge * 0.24 * act.x * act.x -
+      (1 - ease(up)) * (tall * 0.72 + edge * 0.1)
     const on = middle.y + edge * 0.955
     const foot = behind + (on - behind) * ease(sits)
-    const high = tall * (1 + breath + Math.abs(jog(47)) * 0.3)
-    all.push({
-      what: pictureOf(giant),
-      x: middle.x + jog(61),
-      y: foot + high / 2 + jog(53),
-      wide: (tall * ROOM.wide) / ROOM.tall,
-      tall: high,
-      turn: Math.sin(now * 0.7) * 0.012 * (1 - sits) + jog(41) * 0.2,
-      flip: false,
-      front: sits > 0.5,
-      dim: near,
+    const at = { x: middle.x + act.x * edge + jog(61), y: foot + tall / 2 + jog(53) }
+    const unit = tall / ROOM.tall
+    const front = sits > 0.5
+    /** Somewhere on him, as he was drawn, and where that is when he's standing there. */
+    const spot = (x: number, y: number) => ({
+      x: (x + ROOM.x - ROOM.wide / 2) * unit,
+      y: (ROOM.tall / 2 - y - ROOM.y) * unit,
     })
+    const middleOfHim = spot(ROOM.wide / 2 - ROOM.x, ROOM.tall / 2 - ROOM.y)
+    /** A piece of him, that's `size` as big as it was, and turned round somewhere that doesn't move. */
+    const piece = (
+      what: string,
+      box: { x: number; y: number; wide: number; tall: number },
+      round: { x: number; y: number },
+      turn: number,
+      grown: number,
+      off: { x: number; y: number },
+      high = 1
+    ) => {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)]
+      const [x, y] = [(box.x - round.x) * grown, (box.y - round.y) * grown]
+      all.push({
+        what,
+        x: at.x + round.x + x * c - y * s + off.x,
+        y: at.y + round.y + x * s + y * c + off.y,
+        wide: box.wide * unit * grown,
+        tall: box.tall * unit * grown * high,
+        turn,
+        flip: false,
+        front,
+        dim: 1,
+        glows: what === 'eyes' || what === 'pupils',
+      })
+    }
+    const whole = { ...middleOfHim, ...{ wide: ROOM.wide, tall: ROOM.tall } }
+    const none = { x: 0, y: 0 }
+    const far = big ? 'big' : 'small'
+    // It never stops, and it gets quicker when he's about to do something.
+    const swish = Math.sin(now * 1.9) * 0.16 + Math.sin(now * 0.83) * 0.1 + act.loom * 0.12
+    piece('tail', whole, spot(60, 106), swish - act.tilt * 0.4, big ? 1.25 : 1, none)
+    piece(`body/${wears}/${far}`, whole, spot(50, 114), act.tilt * -0.12, 1 + breath * 0.008, none)
+    const neck = spot(50, 79)
+    const tip = act.tilt + Math.sin(now * 0.7) * 0.014 * (1 - sits) + jog(41) * 0.2
+    const grown = 1 + act.loom * 0.42
+    const off = {
+      x: act.lookX * unit * 1.6,
+      y: (act.nod * tall + breath * unit * 0.7) * (1 - sits) + act.loom * unit * 3,
+    }
+    piece(`head/${wears}/${mood}/${far}`, whole, neck, tip, grown, off)
+    if (big) {
+      const { x, y, wide, tall: deep } = EYES
+      piece('eyes', { ...spot(x, y), wide, tall: deep }, neck, tip, grown, off, act.open)
+      const seen = spot(x + act.lookX * 2.7, y + 0.3 - act.lookY * 0.9)
+      piece('pupils', { ...seen, wide, tall: deep }, neck, tip, grown, off, act.open * 0.94)
+    }
   }
   if (grip > 0.001 && up > 0.6)
     for (const side of [-1, 1]) {
       // He's got hold of it by the edge. When he lets go, they come up and off.
       const held = ease(Math.min(1, grip)) * ease(Math.min(1, (up - 0.6) / 0.4))
-      const angle = side * (0.86 + Math.sin(now * 1.3 + side) * 0.01)
-      const reach = edge * (0.99 + (1 - held) * 0.5)
+      const angle = side * (0.86 + Math.sin(now * 1.3 + side) * 0.01) + act.x * 0.32
+      const reach = edge * (0.99 + (1 - held) * 0.5 + Math.max(0, act.raise) * 0.42)
       const paw = edge * 0.5
+      const turn = -angle * 0.9 - side * act.raise * 0.5
+      const [x, y] = [
+        middle.x + Math.sin(angle) * reach + jog(59) * 0.5,
+        middle.y + Math.cos(angle) * reach,
+      ]
+      const [c, s] = [Math.cos(turn), Math.sin(turn)]
+      KNUCKLES.forEach(([across, down, lean, long], index) => {
+        // One after another, from the outside in, and then a wait.
+        const beat = (now * 1.5 + (side < 0 ? 0.5 : 0) - index * 0.11) % 1
+        const lift = act.drum * Math.max(0, Math.sin(Math.min(1, beat / 0.3) * Math.PI)) * 0.5
+        const bent = side * lean + (1 - held) * 0.1
+        const length = (paw * FINGER.tall * long * (1 - lift * 0.55)) / 100
+        const [px, py] = [((across - 50) / 100) * paw * side, ((50 - down) / 100) * paw]
+        const drop = length * 0.38
+        const [fx, fy] = [px + Math.sin(bent) * drop, py - Math.cos(bent) * drop + lift * paw * 0.1]
+        all.push({
+          what: 'finger',
+          x: x + fx * c - fy * s,
+          y: y + fx * s + fy * c,
+          wide: (paw * FINGER.wide) / 100,
+          tall: length,
+          turn: turn + bent,
+          flip: side < 0,
+          front: true,
+          dim: held,
+        })
+      })
       all.push({
         what: 'grip',
-        x: middle.x + Math.sin(angle) * reach + jog(59) * 0.5,
-        y: middle.y + Math.cos(angle) * reach,
+        x,
+        y,
         wide: paw,
         tall: paw,
-        turn: -angle * 0.9,
+        turn,
         flip: side < 0,
         front: true,
         dim: held,

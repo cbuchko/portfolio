@@ -19,6 +19,11 @@ const AHEAD = 0.9
 const TOPS_UP = 250
 /** Seconds of nothing at all before the whole lot's switched off. It isn't free, even when it's quiet. */
 const RESTS = 12
+/** How far ahead of itself a sound starts. Any less and a busy moment eats the front of it. */
+const LEAD = 0.012
+/** The most effects going at once. The oldest makes way, so the newest is always heard. */
+const VOICES = 36
+const LOUD = 0.5
 
 // Steps up from C. Sixty-four eighths, eight bars of eight.
 const TUNE = [
@@ -190,7 +195,9 @@ class Sound {
   /** When the last thing that's been asked for finishes, and what's waiting for that. */
   private until = 0
   private rests = 0
-  private resting = false
+  private voices: { gain: GainNode; ends: number }[] = []
+  /** How many have been asked for since it was last awake. */
+  private held = 0
   playing = false
   effectsOn = true
   musicOn = true
@@ -240,8 +247,15 @@ class Sound {
       squash.connect(this.audio.destination)
       this.squash = squash
       this.effects = this.audio.createGain()
-      this.effects.gain.value = 0.5
-      this.effects.connect(squash)
+      this.effects.gain.value = LOUD
+      // They get a limiter to themselves. Sharing one meant a run of loud ones hid whatever came next.
+      const limit = this.audio.createDynamicsCompressor()
+      limit.threshold.value = -9
+      limit.knee.value = 9
+      limit.ratio.value = 6
+      limit.release.value = 0.08
+      this.effects.connect(limit)
+      limit.connect(this.audio.destination)
       this.music = this.audio.createGain()
       this.music.gain.value = 0
       this.music.connect(squash)
@@ -260,18 +274,14 @@ class Sound {
   /** Switches it on, if it's off, and back off again once there's been nothing for a while. */
   private stir() {
     if (!this.audio || document.hidden) return
-    if (this.audio.state === 'suspended') void this.audio.resume()
-    this.resting = false
+    if (this.audio.state !== 'running') void this.audio.resume()
     if (this.rests) return
     const look = () => {
       this.rests = 0
       if (this.audio?.state !== 'running' || this.timer || this.song) return
       const left = this.until + RESTS - this.audio.currentTime
       if (left > 0) this.rests = window.setTimeout(look, left * 1000 + 100)
-      else {
-        this.resting = true
-        void this.audio.suspend()
-      }
+      else void this.audio.suspend()
     }
     this.rests = window.setTimeout(look, RESTS * 1000)
   }
@@ -287,7 +297,7 @@ class Sound {
     const { gain } = this.effects
     gain.cancelScheduledValues(now)
     gain.setTargetAtTime(0, now, 0.012)
-    gain.setTargetAtTime(0.5, now + seconds, 0.05)
+    gain.setTargetAtTime(LOUD, now + seconds, 0.05)
     this.music.gain.setTargetAtTime(0, now, 0.012)
     this.music.gain.setTargetAtTime(this.playing && this.musicOn ? 0.16 : 0, now + seconds, 0.12)
   }
@@ -427,7 +437,7 @@ class Sound {
     }: { at?: number; to?: GainNode | null; slide?: number; soft?: number } = {}
   ) {
     if (!this.audio || !to) return
-    const start = at || this.audio.currentTime
+    const start = at || this.audio.currentTime + LEAD
     const tone = this.audio.createOscillator()
     const gain = this.audio.createGain()
     tone.type = shape
@@ -439,6 +449,7 @@ class Sound {
     tone.connect(gain).connect(to)
     tone.start(start)
     tone.stop(start + long + 0.02)
+    if (to === this.effects) this.makeRoom(gain, start + long)
     this.until = Math.max(this.until, start + long)
   }
 
@@ -453,7 +464,7 @@ class Sound {
     }: { at?: number; to?: GainNode | null; slide?: number } = {}
   ) {
     if (!this.audio || !to || !this.hiss) return
-    const start = at || this.audio.currentTime
+    const start = at || this.audio.currentTime + LEAD
     const source = this.audio.createBufferSource()
     const filter = this.audio.createBiquadFilter()
     const gain = this.audio.createGain()
@@ -468,20 +479,38 @@ class Sound {
     source.connect(filter).connect(gain).connect(to)
     source.start(start, Math.random() * 0.5)
     source.stop(start + long + 0.02)
+    if (to === this.effects) this.makeRoom(gain, start + long)
     this.until = Math.max(this.until, start + long)
+  }
+
+  /** Keeps count of what's going, and fades the oldest out when there's too much of it. */
+  private makeRoom(gain: GainNode, ends: number) {
+    const now = this.audio!.currentTime
+    this.voices = this.voices.filter((one) => one.ends > now)
+    this.voices.push({ gain, ends })
+    while (this.voices.length > VOICES) {
+      const { gain: oldest } = this.voices.shift()!
+      oldest.gain.cancelScheduledValues(now)
+      oldest.gain.setTargetAtTime(0, now, 0.01)
+    }
   }
 
   private ready() {
     if (!this.effectsOn || !this.audio || document.hidden) return false
-    if (!this.resting) return this.audio.state === 'running'
+    if (this.audio.state === 'running') {
+      this.held = 0
+      return true
+    }
+    // It's waking up. The first few wait for it, and any more would all land at once.
     this.stir()
-    return true
+    this.held += 1
+    return this.held <= 3
   }
 
   private run(steps: number[], gap: number, long: number, shape: Shape, loud: number) {
     const now = this.audio!.currentTime
     for (const [index, step] of steps.entries())
-      this.note(semitones(C4, step), long, shape, loud, { at: now + index * gap + 0.001 })
+      this.note(semitones(C4, step), long, shape, loud, { at: now + LEAD + index * gap })
   }
 
   /** Quick presses climb a scale. A pause brings it back down. */
@@ -696,11 +725,6 @@ class Sound {
     if (this.ready()) this.run([4, 0, 7], 0.12, 0.5, 'sine', 0.2)
   }
 
-  /** Everybody wants the same thing all of a sudden. */
-  craze() {
-    if (this.ready()) this.run([12, 16, 19, 16, 19, 24], 0.07, 0.14, 'square', 0.07)
-  }
-
   asked() {
     if (this.ready()) this.run([16, 12], 0.08, 0.16, 'sine', 0.22)
   }
@@ -708,6 +732,48 @@ class Sound {
   /** Every one in a row is a step higher. */
   streak(count: number) {
     if (this.ready()) this.run([10 + count * 2, 14 + count * 2], 0.05, 0.16, 'triangle', 0.26)
+  }
+
+  /** Tape coming off cardboard, and whatever's in it wanting to get out. */
+  rip(best: number) {
+    if (!this.ready()) return
+    const now = this.audio!.currentTime + LEAD
+    this.note(120, 0.22, 'sine', 0.7, { at: now + 0.28, slide: 45 })
+    for (const at of [0.5, 0.62, 0.74]) this.noise(0.06, 700, 0.35, { at: now + at })
+    this.noise(0.3, 900, 0.5, { at: now + 0.88, slide: 5200 })
+    // Anybody listening can tell when there's something good.
+    if (best > 1)
+      for (const [index, step] of [12, 19, 24, 31].entries())
+        this.note(semitones(C4, step), 0.9, 'sine', 0.13, { at: now + 1.02 + index * 0.05 })
+  }
+
+  /** Turning a card over, and how good it is. */
+  turned(rank: number) {
+    if (!this.ready()) return
+    this.noise(0.07, 2400, 0.4)
+    const now = this.audio!.currentTime + LEAD + 0.16
+    const steps = [[7], [7, 14], [7, 12, 16, 23], [0, 7, 12, 16, 19, 24, 28, 31]][rank]
+    for (const [index, step] of steps.entries())
+      this.note(semitones(C4, step), 0.25 + rank * 0.22, 'triangle', 0.26, {
+        at: now + index * 0.07,
+      })
+    if (rank < 3) return
+    for (const step of [-12, 0, 4, 7, 12])
+      this.note(semitones(C4, step), 1.9, 'sine', 0.14, { at: now + 0.56, soft: 0.05 })
+  }
+
+  /** Two things being made into one, whether they like it or not. */
+  fuse(rank: number, holds: number, shows: number) {
+    if (!this.ready()) return
+    const now = this.audio!.currentTime + LEAD
+    this.note(65, holds, 'sawtooth', 0.12, { at: now, slide: 520, soft: 0.5 })
+    this.noise(holds, 250, 0.22, { at: now, slide: 4200 })
+    for (let at = 0.7; at < holds; at += 0.13 - at * 0.03)
+      this.noise(0.04, 1500, 0.3, { at: now + at })
+    this.note(130, 0.8, 'sine', 0.85, { at: now + holds, slide: 30 })
+    const steps = [0, 4, 7, 12, 16, 19, 24, 28].slice(0, 4 + rank * 1.4)
+    for (const [index, step] of steps.entries())
+      this.note(semitones(C4, step), 1, 'triangle', 0.2, { at: now + shows + index * 0.055 })
   }
 
   snap() {
@@ -762,6 +828,13 @@ class Sound {
   /** Winding it up. It gets higher the longer it's held. */
   wind(step: number) {
     if (this.ready()) this.note(semitones(C4, step * 2 - 17), 0.4, 'triangle', 0.3 + step * 0.03)
+  }
+
+  /** A cloth going one way across the page, and then the other. */
+  rub(count: number) {
+    if (!this.ready()) return
+    const back = count % 2
+    this.noise(0.3, back ? 1500 : 950, 0.16, { slide: back ? 950 : 1500 })
   }
 
   /** Counting down the last few. They get lower, and there's more round each of them. */

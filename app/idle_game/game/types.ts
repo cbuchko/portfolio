@@ -26,13 +26,13 @@ export type Part =
   | 'cameras'
 export type Care = Record<Part, number>
 
-export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop'
+export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop' | 'votes'
 /** `mine` is the player's own, once they've stopped working for him. */
 export type Purse = 'visits' | 'cash' | 'votes' | 'mine'
 export type Tab = 'site' | 'shop' | 'friends' | 'rivals' | 'world' | 'mine'
 
 export type Who = 'pigeon' | 'mole' | 'frog' | 'goose' | 'parrot' | 'cat' | 'dog' | 'magpie' | 'owl'
-export type Mood = 'smile' | 'glad' | 'rest' | 'asleep' | 'cross'
+export type Mood = 'smile' | 'glad' | 'rest' | 'asleep' | 'cross' | 'grin'
 /** `beat` is for the ones that tell the story, which nobody should be able to miss. */
 export type Line = { id: number; text: string; mood?: Mood; beat?: boolean }
 export type Aside = { id: number; who: Who; text: string; age: number }
@@ -63,12 +63,13 @@ export type Call = {
   /** From 1 down to 0, and at 0 they hang up. */
   patience: number
   flattered: number
+  /** They won't go any higher, however it's asked. */
+  final?: boolean
   reply: string
   left: number
 }
 
-export type Price = 0 | 1 | 2
-export type Product = { level: number; stock: number; price: Price; sold: number }
+export type Product = { level: number; stock: number; sold: number }
 
 export type Friend = {
   level: number
@@ -104,8 +105,36 @@ export type Auction = {
   next: number
   bids: number
 }
-/** Two of ours, stuck together. They go by which websites they were. */
-export type Mash = { id: number; a: number; b: number; at: number }
+/** One of somebody else's websites that's ours now, or two of them stuck together. */
+export type Card = {
+  id: number
+  site: number
+  with?: number
+  level: number
+  /** What two of them came to when they were stuck together. */
+  by?: number
+  live: boolean
+  at: number
+}
+/** One that's been closed, and what that's worth for good. */
+export type Shut = { id: number; site: number; with?: number; by: number; at: number }
+/** One that's come out of a box. */
+export type Pull = {
+  id: number
+  site: number
+  turned: boolean
+  fresh: boolean
+  /** What level it's just gone up to, if we had one already. */
+  up: number
+  card: number | null
+}
+/** Whatever's being looked at. */
+export type Showing = {
+  id: number
+  sort: 'box' | 'lot' | 'prize' | 'mix'
+  pulls: Pull[]
+  mix?: { a: Card; b: Card; made: number; fresh: boolean }
+}
 /** The fight for who's got the most visited website in the world. */
 export type Table = {
   /** How much of everybody she's still got, from 1 down to 0. */
@@ -249,28 +278,37 @@ export type GameState = {
   bugs: { list: Bug[]; next: number; nextLucky: number; fixed: number }
   ads: { list: PopUp[]; next: number; closed: number; missed: number }
   sponsors: { call: Call | null; next: number; signed: number[]; retainer: number; lost: number }
-  shop: { products: Record<number, Product>; trend: number; trendLeft: number; sold: number }
+  shop: { products: Record<number, Product>; sold: number }
   rivals: {
-    /** Everything that hasn't been bought yet. The first few are for sale. */
-    queue: number[]
-    /** The next one nobody's thought of yet. */
-    made: number
-    /** About what one goes for. It only ever goes up, and only when one's been bought. */
+    cards: Card[]
+    shut: Shut[]
+    /** Every one that's ever been ours, and when it first was. */
+    seen: Record<number, number>
+    /** The same for what comes of sticking them together. */
+    combos: Record<string, number>
+    boxes: number
+    /** How many boxes it's been since there was a good one. */
+    dry: { epic: number; legendary: number }
+    /** What a box costs. It only ever goes up, and only when one's been bought. */
     base: number
+    showing: Showing | null
+    /** What's up at the auction. */
+    lot: { site: number; worth: number } | null
+    nextLot: number
+    /** How many have been won there. */
+    bought: number
     /** Cash a second, evened out over the last minute or so. */
     takings: number
     /** How much cash there'd ever been, last time that was worked out. */
     counted?: number
     auction: Auction | null
-    /** The one that's just been won, until something's been done with it. */
-    deciding: number | null
-    sites: Bought[]
-    mashes: Mash[]
     table: Table | null
     lost: number
   }
   friends: Partial<Record<Who, Friend>>
   auto: boolean
+  /** The same for the shop. */
+  books: boolean
   world: {
     speech: Speech | null
     nextSpeech: number
@@ -295,7 +333,7 @@ export type GameState = {
 }
 
 /** Something that belongs to everybody, for the time being. */
-export type Lot = { id: number; thing: number; size: number; votes: number; cash: number }
+export type Lot = { id: number; thing: number; size: number; votes: number }
 
 /** Things that happened, for whoever draws and plays them. */
 export type GameEvent =
@@ -319,13 +357,17 @@ export type GameEvent =
   | { type: 'hungup' }
   | { type: 'sold'; product: number; amount: number }
   | { type: 'soldout'; product: number }
-  | { type: 'craze'; product: number }
   | { type: 'bid'; ours: boolean }
   | { type: 'dropped' }
   | { type: 'going' }
   | { type: 'hammer'; won: boolean }
-  | { type: 'taken'; kept: boolean; whole: Kind | null }
-  | { type: 'combined'; combo: string; found: boolean }
+  | { type: 'box'; best: number }
+  | { type: 'turned'; id: number; rank: number; fresh: boolean }
+  | { type: 'kept'; id: number }
+  | { type: 'shut'; id: number; amount: number }
+  | { type: 'set'; kind: Kind; all: boolean }
+  | { type: 'lot' }
+  | { type: 'combined'; combo: string; found: boolean; rank: number }
   | {
       type: 'table'
       what: 'pushed' | 'kettle' | 'kind' | 'empty' | 'won'

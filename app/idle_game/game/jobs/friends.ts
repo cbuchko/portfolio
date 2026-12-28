@@ -1,6 +1,7 @@
 import type { Game } from '../engine'
 import { HINTS } from '../story'
 import { KNOWS_ALL, nextPerks, PERKS, TOP } from '../perks'
+import { between } from '../random'
 import type { Friend, Job, Purse, Who } from '../types'
 import * as ads from './ads'
 import * as blog from './blog'
@@ -19,9 +20,11 @@ export const EVERYBODY: Who[] = [
   'magpie',
   'owl',
 ]
-/** How long they last on their feet. */
-const STAMINA = 110
+/** How long they last on their feet, give or take, and how long they're out for. */
+const STAMINA = 115
 const NAP = 25
+/** Nobody drops off until whoever went last is this far through it, or it looks arranged. */
+const APART = 0.6
 export const TREAT = 60
 /** Seconds each job takes somebody who's only just started. */
 const TAKES: Partial<Record<Who, number>> = {
@@ -87,7 +90,7 @@ export const HANDED: Who[] = ['frog', 'parrot', 'pigeon', 'mole', 'magpie', 'goo
 export const share = (game: Game, who: Who) => {
   const friend = game.state.friends[who]
   if (!friend || friend.level < TOP) return
-  change(game, who, { shared: !friend.shared, asleep: false, energy: 1, work: null })
+  change(game, who, { shared: !friend.shared, asleep: false, energy: rested(), work: null })
 }
 /** Another one done, with nobody looking. */
 export const quietly = (game: Game, who: Who, amount: number, purse: Purse) => {
@@ -113,7 +116,7 @@ export const adds = (
   game: Game,
   paid: Partial<Record<Job, number>>,
   boosts: Record<string, number>,
-  per: Record<string, number>
+  per: [id: string, by: number][]
 ) => {
   let times = 1
   let clicks = 1
@@ -127,7 +130,7 @@ export const adds = (
       if (!one) continue
       times *= one.times ?? 1
       clicks *= one.clicks ?? 1
-      for (const other in one.per) per[other] = (per[other] ?? 0) + one.per[other]
+      for (const other in one.per) per.push([other, one.per[other]])
       for (const job in one.pays) {
         const name = job as Job
         paid[name] = (paid[name] ?? 1) * one.pays[name]!
@@ -144,7 +147,7 @@ export const cheers = (game: Game) => {
   if (perk(game, 'spotless') && !broken.list.some(({ lucky }) => !lucky)) times *= 1.1
   if (perk(game, 'better')) times *= 1 + 0.002 * broken.fixed
   if (perk(game, 'megaphone')) times *= 1 + 0.01 * deals.signed.length
-  if (perk(game, 'tour')) times *= 1 + 0.01 * rivals.sites.length
+  if (perk(game, 'tour')) times *= 1 + 0.01 * (rivals.cards.length + rivals.shut.length)
   return times
 }
 /** What one of Biscuit's clicks is worth, next to one of ours. */
@@ -183,8 +186,9 @@ export const able = (game: Game, friend: Friend, who: Who, level: number) => {
 const shoots = (game: Game) => 1 + +perk(game, 'cameras') + +perk(game, 'exposure')
 /** Seconds of visits that come back with Olive each time. */
 const guides = (game: Game) => {
-  const { sites, mashes } = game.state.rivals
-  const stops = sites.length + (perk(game, 'map') ? mashes.length * 2 : 0)
+  const { cards, shut } = game.state.rivals
+  const both = cards.filter((one) => one.with !== undefined).length
+  const stops = cards.length + shut.length + (perk(game, 'map') ? both * 2 : 0)
   return (
     Math.min(30, stops) *
     OWL_BRINGS *
@@ -204,9 +208,12 @@ export const picksIn = ({ state }: Game) => {
   return gus && !gus.asleep ? Math.max(0, Math.ceil(GUS_WAITS + gus.rest)) : -1
 }
 
+/** How rested they are when they start. It's never the same twice, so they never fall into step. */
+const rested = () => between(0.55, 1.25)
+
 export const hire = (): Friend => ({
   level: 1,
-  energy: 1,
+  energy: rested(),
   asleep: false,
   treat: 0,
   work: null,
@@ -221,7 +228,7 @@ const change = (game: Game, who: Who, by: Partial<Friend>) => {
 
 export const wake = (game: Game, who: Who) => {
   if (!game.state.friends[who]?.asleep) return
-  change(game, who, { asleep: false, energy: 1 })
+  change(game, who, { asleep: false, energy: rested() })
   game.emit({ type: 'woke', who })
 }
 
@@ -229,7 +236,7 @@ export const treat = (game: Game, who: Who) => {
   const cost = treatCost(game)
   if (!game.state.friends[who] || game.state.money < cost) return false
   game.state.money -= cost
-  change(game, who, { treat: TREAT, energy: 1, asleep: false })
+  change(game, who, { treat: TREAT, energy: rested(), asleep: false })
   game.emit({ type: 'woke', who })
   return true
 }
@@ -283,7 +290,9 @@ const jobFor = (game: Game, who: Who, friend: Friend): { target: string; id: num
       return bug ? { target: `part-${bug.part}`, id: bug.id } : null
     }
     case 'owl':
-      return friend.rest <= 0 && state.rivals.sites.length ? { target: 'part-family', id: 0 } : null
+      return friend.rest <= 0 && state.rivals.cards.length + state.rivals.shut.length
+        ? { target: 'part-family', id: 0 }
+        : null
     case 'cat':
       return friend.rest <= 0 ? { target: 'part-photos', id: 0 } : null
     default:
@@ -339,9 +348,8 @@ export const tick = (game: Game, dt: number) => {
     const key = priceKey(who, friend.level)
     if (!(key in state.asked)) state.asked[key] = levelCost(game, who, friend.level)
     if (friend.asleep) {
-      const rested = friend.energy + dt / NAP
-      friend.energy = rested
-      if (rested >= 1 && game.has('alarm')) wake(game, who)
+      friend.energy += dt / NAP
+      if (friend.energy >= 1 && game.has('alarm')) wake(game, who)
       continue
     }
     const alone = solo(game, who)
@@ -358,6 +366,14 @@ export const tick = (game: Game, dt: number) => {
           : friend.energy - dt / (STAMINA * (game.has('kettle') ? 2 : 1)),
     }
     if (next.energy! <= 0) {
+      if (
+        EVERYBODY.some(
+          (one) => (state.friends[one]?.asleep ? state.friends[one].energy : 1) < APART
+        )
+      ) {
+        friend.energy = between(0.12, 0.3)
+        continue
+      }
       change(game, who, { ...next, energy: 0, asleep: true, work: null })
       game.hint('asleep', HINTS.asleep)
       game.emit({ type: 'asleep', who })

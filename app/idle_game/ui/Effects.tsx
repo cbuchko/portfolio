@@ -3,12 +3,24 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
 import type { Who } from '../game/types'
 import { UPGRADE } from '../game/upgrades'
-import { COMBOS, KINDS } from '../game/websites'
+import { GOODS_NAMES } from '../game/words'
+import { KINDS } from '../game/websites'
 import { sound, type Tune } from '../fx/sound'
 import { Stage } from '../fx/stage'
+import { morph } from './morph'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
 
 const MONEY = ['#2fbf5f', '#d8f5c8', '#1c7a3a']
+/** What comes off a card, going by how good it is. */
+const SHINES = [
+  ['#d9d4c8'],
+  ['#bcd4ea', '#ffffff', '#7fa9cf'],
+  ['#b98cf0', '#ffffff', '#7c48d0', '#ff9ae0'],
+  ['#ffd34d', '#ffffff', '#f29a1f', '#fff2b8'],
+]
+/** When two of them hit each other, and when what's left can be seen. The styles go by these as well. */
+const HOLDS = 1900
+const SHOWS = 2800
 const BITS = ['#ffd23e', '#ff5fa8', '#2f6fed', '#22b573', '#ffffff']
 
 /** A box round whatever just changed, the way a design program would show it. */
@@ -18,10 +30,19 @@ export const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) =>
   const [shown, setShown] = useState<{ key: number; selector: string; tag: string }>()
   const count = useRef(0)
   useGameEvent((event) => {
-    if (event.type !== 'bought' || !event.first) return
+    if (event.type !== 'bought' || !event.first || game.state.stage === 'planet') return
     const one = UPGRADE[event.id]
-    if (!one?.shows || game.zoom()) return
-    const { shows, title } = one
+    const product = event.id.startsWith('product-') ? +event.id.slice(8) : -1
+    const site = root.current?.querySelector('.site')
+    const far = game.zoom() > 0
+    if (site && !far && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const change = morph(site)
+      requestAnimationFrame(change)
+    }
+    // Out there it's whatever's just gone up that gets pointed at.
+    const shows = far ? '.spot' : product >= 0 ? `[data-product='${product}']` : one?.shows
+    if (!shows) return
+    const title = one?.title ?? GOODS_NAMES[product][0]
     count.current += 1
     const key = count.current
     // It has to be on the page before it can be pointed at.
@@ -29,7 +50,7 @@ export const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) =>
       const inside = shows.startsWith('.purse') || shows === '.amounts' ? '' : '.view '
       const selector = shows === '.page' ? '.view' : inside + shows
       setShown({ key, selector, tag: title })
-      if (!inside || shows === '.page') return
+      if (!inside || shows === '.page' || far) return
       const element = root.current?.querySelector(selector)
       const view = root.current?.querySelector('.view')?.getBoundingClientRect()
       const dock = root.current?.querySelector('.dock')?.getBoundingClientRect()
@@ -57,7 +78,7 @@ export const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) =>
     if (!shown || !box.current) return Infinity
     const target = root.current?.querySelector(shown.selector)?.getBoundingClientRect()
     const view = root.current?.querySelector('.view')?.getBoundingClientRect()
-    if (!target?.width || !view) {
+    if (!target?.width || !view || root.current?.querySelector('.opening')) {
       box.current.style.opacity = '0'
       return
     }
@@ -68,7 +89,11 @@ export const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) =>
     const left = Math.max(whole ? 0 : 4, target.left - edge)
     const inPanel = !shown.selector.startsWith('.view')
     const right = Math.min(inPanel ? innerWidth - 4 : view.right - 5, target.right + edge)
-    const bottom = Math.min(innerHeight - 5, target.bottom + edge)
+    // Whatever's on the page goes behind his box, so this does too.
+    const dock =
+      !inPanel && shown.selector !== '.view .dock' && root.current?.querySelector('.lower')
+    const floor = dock ? dock.getBoundingClientRect().top + 3 : innerHeight
+    const bottom = Math.min(floor - 5, target.bottom + edge)
     box.current.style.opacity = bottom - top > 14 ? '' : '0'
     box.current.style.transform = `translate(${left}px, ${top}px)`
     box.current.style.width = `${right - left}px`
@@ -108,9 +133,17 @@ export const Effects = ({
   // The tune's played better as the page is, and then it's played by somebody else.
   const tune = useGame((now): Tune => {
     if (now.shows('crown')) return 8
-    if (now.shows('oil')) return 6
-    if (now.care().page > 3) return 5
-    return Math.min(4, 1 + now.care().page) as Tune
+    const anthem = now.picked('anthem')
+    if (anthem >= 0) return ([7, 6, 5] as const)[anthem]
+    // Whoever they picked gets a better set of instruments once the lights are down.
+    const late = +(now.care().page > 3)
+    return (
+      [
+        [1, 3],
+        [2, 4],
+        [5, 5],
+      ] as const
+    )[Math.max(0, now.picked('music'))][late]
   })
   const musical = useGame(
     (now) =>
@@ -130,11 +163,14 @@ export const Effects = ({
     const hidden = () => (document.hidden ? sound.sleep() : sound.wake())
     window.addEventListener('resize', fit)
     window.addEventListener('pointerdown', press)
+    // A slow press only counts when it's let go of, and that's when things get bought.
+    window.addEventListener('click', press, true)
     window.addEventListener('keydown', press)
     document.addEventListener('visibilitychange', hidden)
     return () => {
       window.removeEventListener('resize', fit)
       window.removeEventListener('pointerdown', press)
+      window.removeEventListener('click', press, true)
       window.removeEventListener('keydown', press)
       document.removeEventListener('visibilitychange', hidden)
       sound.stop()
@@ -340,13 +376,63 @@ export const Effects = ({
         if (spot) made.burst(spot.x, spot.y, 46, BITS, { speed: 420, up: 150, size: 8 })
         break
       }
+      case 'box':
+        sound.rip(event.best)
+        break
+      case 'turned': {
+        sound.turned(event.rank)
+        const spot = at(`[data-pull="${event.id}"]`)
+        if (!spot || !event.rank) break
+        const colours = SHINES[event.rank]
+        setTimeout(
+          () =>
+            made.burst(spot.x, spot.y, 14 + event.rank * 26, colours, {
+              speed: 260 + event.rank * 90,
+              up: 60 + event.rank * 40,
+              size: 5 + event.rank,
+            }),
+          220
+        )
+        break
+      }
+      case 'kept':
+        sound.good()
+        break
+      case 'shut': {
+        sound.impact(3)
+        const { x, y } = pointer
+        made.say(x, y - 30, `+${short(event.amount)}`, '#ffb52e', 26)
+        made.burst(x, y, 30, BITS, { speed: 340, up: 120, size: 7 })
+        break
+      }
+      case 'set': {
+        const { does, more, name } = KINDS[event.kind]
+        // It lets whatever finished it have its moment first.
+        setTimeout(() => {
+          sound.feature()
+          const spot = at('.opening h2') ?? pointer
+          made.say(
+            spot.x,
+            spot.y - 34,
+            event.all ? `Every one! ${more}` : `${name}: ${does}`,
+            '#ffb52e',
+            26
+          )
+          made.burst(spot.x, spot.y, event.all ? 90 : 40, BITS, { speed: 460, up: 160, size: 8 })
+        }, 900)
+        break
+      }
       case 'combined': {
-        const spot = at('.mixing')
-        const { x, y } = spot ?? pointer
-        if (event.found) sound.feature()
-        else sound.good()
-        made.say(x, y - 30, COMBOS[event.combo].name, '#ffb52e', 26)
-        made.burst(x, y, event.found ? 50 : 24, BITS, { speed: 400, up: 150, size: 8 })
+        sound.fuse(event.rank, HOLDS / 1000, SHOWS / 1000)
+        setTimeout(() => {
+          const spot = at('.mixer')
+          if (spot)
+            made.burst(spot.x, spot.y, 40 + event.rank * 30, SHINES[event.rank], {
+              speed: 560,
+              up: 160,
+              size: 9,
+            })
+        }, SHOWS)
         break
       }
       case 'table': {
@@ -363,16 +449,6 @@ export const Effects = ({
           const spot = at('.name') ?? { x: innerWidth / 3, y: innerHeight / 3 }
           made.burst(spot.x, spot.y, 90, BITS, { speed: 560, up: 220, size: 9 })
         }
-        break
-      }
-      case 'taken': {
-        const { x, y } = pointer
-        if (event.whole) {
-          sound.feature()
-          made.say(x, y - 40, `All three! ${KINDS[event.whole].does}`, '#ffb52e', 30)
-          made.burst(x, y, 60, BITS, { speed: 460, up: 160, size: 8 })
-        } else if (event.kept) sound.good()
-        else sound.impact(3)
         break
       }
       case 'hungup': {
@@ -416,9 +492,6 @@ export const Effects = ({
         if (game.state.stage === 'planet' || game.state.stage === 'ending') break
         if (event.beat) sound.tells()
         else sound.speaks()
-        break
-      case 'craze':
-        sound.craze()
         break
       case 'soldout':
         if (!friends.solo(game, 'goose')) sound.asked()

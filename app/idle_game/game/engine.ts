@@ -1,4 +1,4 @@
-import { BEATS, CAUSES, FRIEND_LINES, HINTS, MUSINGS, SIGN, WAKING } from './story'
+import { ASKING, ASKS_AT, BEATS, CAUSES, FRIEND_LINES, HINTS, MUSINGS, SIGN, WAKING } from './story'
 import type {
   Aside,
   Care,
@@ -12,7 +12,7 @@ import type {
   Who,
   Purse,
 } from './types'
-import { baseCost, MINE_MORE, MORE, OUT, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+import { LOOKS, baseCost, MINE_MORE, MORE, OUT, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
 import * as ads from './jobs/ads'
 import * as blog from './jobs/blog'
 import * as queue from './jobs/queue'
@@ -26,7 +26,6 @@ import * as sponsors from './jobs/sponsors'
 import * as table from './jobs/table'
 import * as town from './jobs/town'
 import * as world from './jobs/world'
-import { WEBSITES } from './websites'
 import { between, chance, idsFrom, newId, pick } from './random'
 
 export const SAVE_VERSION = 7
@@ -41,10 +40,19 @@ export const nextMilestone = (count: number) =>
 export const lastMilestone = (count: number) =>
   count < 100 ? (MILESTONES.findLast((mark) => count >= mark) ?? 0) : Math.floor(count / 50) * 50
 
+const PURSES: Purse[] = ['visits', 'cash', 'votes', 'mine']
+const leads = ({ main, opens }: Upgrade) => !!main || !!opens
+
+/** Seconds it takes him to get the question out. */
+const ASKS_FOR = 1.4
 /** How many things to do once are on offer at the same time. More than this is a wall of text. */
-const MOST_ONCE = 6
+const MOST_ONCE = 5
 /** And never fewer than this, however far off they are, so there's something to save up for. */
 const LEAST_ONCE = 2
+/** How many of them can be for cash, and the same for votes. */
+const MOST_EACH = 3
+/** How long there can be less than that before the next thing comes up anyway. */
+const SHORT = 30
 /** Something is on the list once this many times what has ever come in would pay for it. */
 const SEEN_FROM = 9
 /** What's next to keep buying is a mystery until they've had this much of what it costs. */
@@ -116,21 +124,27 @@ export const freshState = (): GameState => ({
   bugs: { list: [], next: 6, nextLucky: 5, fixed: 0 },
   ads: { list: [], next: 1.5, closed: 0, missed: 0 },
   sponsors: { call: null, next: 2, signed: [], retainer: 0, lost: 0 },
-  shop: { products: {}, trend: -1, trendLeft: 40, sold: 0 },
+  shop: { products: {}, sold: 0 },
   rivals: {
-    queue: WEBSITES.map((_, index) => index),
-    made: WEBSITES.length,
+    cards: [],
+    shut: [],
+    seen: {},
+    combos: {},
+    boxes: 0,
+    dry: { epic: 0, legendary: 0 },
     base: 0,
+    showing: null,
+    lot: null,
+    nextLot: 0,
+    bought: 0,
     takings: 0,
     auction: null,
-    deciding: null,
-    sites: [],
-    mashes: [],
     table: null,
     lost: 0,
   },
   friends: {},
   auto: false,
+  books: false,
   world: {
     speech: null,
     nextSpeech: 2,
@@ -153,10 +167,17 @@ export const freshState = (): GameState => ({
 const FAR = 0.22
 
 /** Seconds of what's coming in that anything can cost, once it's past the first half hour or so. */
-const ASKS = { cash: 320, votes: 120, again: 80 }
+const ASKS = { cash: 420, votes: 155, again: 50, winners: 35 }
+/** For visits it's from the start, more or less, and there's a least as well as a most. */
+const VISITS = { early: [60, 300], late: [260, 420], again: [4, 80] } as const
+const LATE = 40
+/** How many of one thing there are before the thing after it has a price. */
+const NEXT_FROM = 60
+/** Everybody presses it about this often. */
+const PRESSES = 3
 /** Anybody who's been saving up gets asked for some of that as well, so there's still a choice in it. */
 const SAVED = { once: 0.5, again: 0.15 }
-const SETTLES = 44
+const SETTLES = { visits: 14, others: 44 }
 
 export type Rates = { perSecond: number; perClick: number }
 export type Gain = Rates
@@ -183,7 +204,8 @@ const ZOOMS = UPGRADES.filter(({ zoom }) => zoom)
 const BETTERS = new Map(UPGRADES.map((one) => [one, Object.keys({ ...one.boosts, ...one.per })]))
 /** The ones with a price that's settled as it comes up. */
 const SETTLED = UPGRADES.filter(
-  ({ at, purse }) => at >= SETTLES && (purse === 'cash' || purse === 'votes')
+  ({ at, purse, votes }) =>
+    purse !== 'mine' && at >= (purse === 'visits' && !votes ? SETTLES.visits : SETTLES.others)
 )
 
 const GREEDY = [
@@ -233,8 +255,8 @@ export class Game {
       state.bugs.list,
       state.ads.list,
       state.asides,
-      state.rivals.sites,
-      state.rivals.mashes,
+      state.rivals.cards,
+      state.rivals.shut,
       [state.line, ...state.queue],
       [state.sponsors.call, state.world.speech, state.world.protest, state.planet.attack].filter(
         (one) => one !== null
@@ -270,7 +292,15 @@ export class Game {
   /** Works out what everything brings in, from the start. For whenever something has changed. */
   work() {
     const { done, owned, looks, gifts, rivals: sites } = this.state
-    this.worked = { done, owned, looks, gifts, sites: sites.sites, mashes: sites.mashes }
+    this.worked = {
+      done,
+      owned,
+      looks,
+      gifts,
+      cards: sites.cards,
+      shut: sites.shut,
+      seen: sites.seen,
+    }
     this.all = this.value(done, owned)
     this.tried.clear()
     this.shelves = shop.shelves(this)
@@ -281,7 +311,7 @@ export class Game {
   private all!: Worth
   /** What it was all worked out from. */
   private worked!: Pick<GameState, 'done' | 'owned' | 'looks' | 'gifts'> &
-    Pick<GameState['rivals'], 'sites' | 'mashes'>
+    Pick<GameState['rivals'], 'cards' | 'shut' | 'seen'>
   /** What it'd all come to with one more of something, until something changes. */
   private tried = new Map<Upgrade, { many: number; worth: Worth }>()
   /** Everything that's always moving, and so has to be looked at every time. */
@@ -296,8 +326,9 @@ export class Game {
       worked.owned !== s.owned ||
       worked.looks !== s.looks ||
       worked.gifts !== s.gifts ||
-      worked.sites !== s.rivals.sites ||
-      worked.mashes !== s.rivals.mashes
+      worked.cards !== s.rivals.cards ||
+      worked.shut !== s.rivals.shut ||
+      worked.seen !== s.rivals.seen
     )
       return this.work()
     let broken = 0
@@ -323,13 +354,13 @@ export class Game {
     return 1.6 * (this.rates.perSecond / luck + 5) ** 0.17
   }
 
-  private times({ times, paid, doubled, strip, undone }: Worth) {
+  private times({ times, paid, strip, undone }: Worth) {
     const { now } = this
     return (
       times *
       now.times *
       (1 + now.posts * (paid.blog ?? 1)) *
-      (1 + now.sites * (doubled ? 2 : 1)) *
+      (1 + now.sites) *
       (strip ? 1 + 0.03 * now.signed : 1) *
       (1 - undone / UNDOING.length)
     )
@@ -347,46 +378,37 @@ export class Game {
     let times = 1
     let base = 0
     const boosts: Record<string, number> = {}
-    const per: Record<string, number> = {}
+    // Each of these is worth what it says by itself, however many others count the same thing.
+    const per: [id: string, by: number][] = []
     const paid: Partial<Record<Job, number>> = {}
-    for (const id in done) {
-      const one = UPGRADE[id]
-      if (!one) continue
+    const add = (one: Partial<Upgrade>) => {
       click += one.click ?? 0
       clickTimes *= one.clickTimes ?? 1
       clickShare += one.clickShare ?? 0
       times *= one.times ?? 1
       base += one.steady ?? 0
       for (const other in one.boosts) boosts[other] = (boosts[other] ?? 1) * one.boosts[other]
-      for (const other in one.per) per[other] = (per[other] ?? 0) + one.per[other]
+      for (const other in one.per) per.push([other, one.per[other]])
       for (const job in one.pays) {
         const name = job as Job
         paid[name] = (paid[name] ?? 1) * one.pays[name]!
       }
     }
+    for (const id in done) {
+      const one = UPGRADE[id]
+      if (!one) continue
+      add(one)
+      if (one.picks) add(LOOKS[one.picks][s.looks[one.picks] ?? 0])
+    }
     if ('island' in done)
       for (const job of ['ads', 'sponsors', 'shop'] as const) paid[job] = (paid[job] ?? 1) * 2
-    const { 3: first, 4: second } = s.looks
-    if (first === 0) per.photo = (per.photo ?? 0) + 0.005
-    if (first === 1) clickTimes *= 3
-    if (first === 2) paid.blog = (paid.blog ?? 1) * 2
-    if (second === 0) per.film = (per.film ?? 0) + 0.005
-    if (second === 1) paid.shop = (paid.shop ?? 1) * 2
-    if (second === 2) clickTimes *= 3
-    const sets = rivals.wholeSets(this)
-    if (sets.includes('pictures')) per.photo = (per.photo ?? 0) + 0.01
-    if (sets.includes('news')) paid.blog = (paid.blog ?? 1) * 2
-    if (sets.includes('shops')) paid.shop = (paid.shop ?? 1) * 2
-    if (sets.includes('town')) times *= 1.5
-    for (const { combo } of rivals.combos(this)) {
-      times *= combo.times ?? 1
-      clickTimes *= combo.clicks ?? 1
-      for (const other in combo.per) per[other] = (per[other] ?? 0) + combo.per[other]
-      for (const job in combo.pays) {
-        const name = job as Job
-        paid[name] = (paid[name] ?? 1) * combo.pays[name]!
-      }
-    }
+    const pays = (job: Job, by: number) => (paid[job] = (paid[job] ?? 1) * by)
+    const sets = rivals.sets(this)
+    if (sets.pictures) per.push(['photo', 0.01 * sets.pictures])
+    if (sets.news) pays('blog', 1 + sets.news)
+    if (sets.shops) pays('shop', 1 + sets.shops)
+    if (sets.town) times *= 1 + 0.5 * sets.town
+    for (const { clicks, ...trait } of rivals.traits(this)) add({ ...trait, clickTimes: clicks })
     const helped = friends.adds(this, paid, boosts, per)
     times *= helped.times
     clickTimes *= helped.clicks
@@ -401,7 +423,8 @@ export class Game {
       each[id] = many * brings * 2 ** milestones(many) * (boosts[id] ?? 1)
       base += each[id]
     }
-    for (const id in per) times *= 1 + per[id] * ((owned[id] ?? 0) + (id === 'photo' ? s.gifts : 0))
+    for (const [id, by] of per)
+      times *= 1 + by * ((owned[id] ?? 0) + (id === 'photo' ? s.gifts : 0))
     return {
       click,
       clickTimes,
@@ -416,10 +439,15 @@ export class Game {
     }
   }
 
+  /** What everything that wins votes is multiplied by. */
+  winning() {
+    return this.pays('votes') * (this.has('lunch') ? 2 : 1)
+  }
+
   /** Votes a second that one more, or however many there are, would win. */
   votes(id: string, many = this.count(id)) {
     const { votes = 0 } = UPGRADE[id]
-    return many * votes * 2 ** milestones(many) * (this.has('lunch') ? 2 : 1)
+    return many * votes * 2 ** milestones(many) * this.winning()
   }
 
   pays(job: Job) {
@@ -593,10 +621,15 @@ export class Game {
       if (!s.asides.every(stays)) s.asides = s.asides.filter(stays)
     }
     // What matters doesn't wait for the end of a chat about spoons.
-    const done = s.queue[0]?.beat && !s.line.beat ? 0.5 : this.reads(s.line.text, s.line.beat)
+    // Neither does asking for help. By then they're only pressing it to hear what he wants.
+    const asking = s.queue.at(-1)?.text === ASKING
+    const done =
+      s.queue[0]?.beat && !s.line.beat
+        ? 0.5
+        : this.reads(s.line.text, s.line.beat) * (asking ? 0.55 : 1)
     if (s.queue.length && s.lineAge > done) return this.speak()
     // Once he's king, everything he says is about whatever's happening.
-    if (s.clicks < 13 || s.queue.length || s.stage === 'planet') return
+    if (!this.asked || s.queue.length || s.stage === 'planet') return
     s.nextMusing -= dt
     if (s.nextMusing <= 0) {
       s.nextMusing = between(...MUSES)
@@ -647,18 +680,37 @@ export class Game {
    * Settles what something costs the first time it comes up. Nobody's asked for more than a few
    * minutes of whatever they're making, however they've gone about it, and it never changes again.
    */
-  private settle() {
+  private settle(dt: number) {
     const list = this.list()
     if (!list.unsettled.length) return
+    const early = this.early(dt)
     const { asked, rivals: sites } = this.state
     const rates: Partial<Record<Purse, number>> = {
+      visits: this.rates.perSecond + this.rates.perClick * PRESSES,
       cash: Math.max(sites.takings, this.takes()),
       votes: town.votesComing(this),
     }
     list.unsettled = list.unsettled.filter((one) => {
-      const rate = rates[one.purse]
-      if (!rate) return true
-      const seconds = one.grows ? ASKS.again : one.purse === 'votes' ? ASKS.votes : ASKS.cash
+      const coming = rates[one.purse]
+      if (!coming) return true
+      // Two that come up together shouldn't cost the same, or there's nothing to choose between.
+      const rate = coming * (0.75 + 0.6 * ((one.at * 7.37) % 1))
+      if (one.purse === 'visits' && !one.votes) {
+        // Not until it's there to be seen, because that could be a long way off yet.
+        const there = one.grows ? this.near(one) : this.open(one.tab).once.includes(one)
+        if (!there && one !== early) return true
+        const [least, most] = VISITS[one.grows ? 'again' : one.at < LATE ? 'early' : 'late']
+        asked[one.id] = Math.max(rate * least, Math.min(rate * most, baseCost(one)))
+        return false
+      }
+      if (!one.grows && !this.open(one.tab).once.includes(one)) return true
+      const seconds = one.votes
+        ? ASKS.winners
+        : one.grows
+          ? ASKS.again
+          : one.purse === 'votes'
+            ? ASKS.votes
+            : ASKS.cash
       const saved = this.purse(one) * (one.grows ? SAVED.again : SAVED.once)
       asked[one.id] = Math.min(baseCost(one), Math.max(rate * seconds, saved))
       return false
@@ -674,9 +726,9 @@ export class Game {
       listed &&
       listed.done === s.done &&
       listed.owned === s.owned &&
-      listed.awake === s.clicks >= 13 &&
+      listed.awake === this.asked &&
       listed.posts === s.blog.posts.length &&
-      listed.sites === s.rivals.sites.length &&
+      listed.found === s.rivals.seen &&
       listed.stage === s.stage &&
       listed.phase === s.planet.phase &&
       listed.met === s.planet.met
@@ -693,9 +745,9 @@ export class Game {
       done,
       owned,
       stage,
-      awake: s.clicks >= 13,
+      awake: this.asked,
       posts: s.blog.posts.length,
-      sites: s.rivals.sites.length,
+      found: s.rivals.seen,
       phase: s.planet.phase,
       met: s.planet.met,
       seen,
@@ -705,6 +757,13 @@ export class Game {
       open: new Map<Tab, { once: Upgrade[]; again: Upgrade[] }>(),
       more: new Map<Tab, { owned: Upgrade[]; next?: Upgrade }>(),
     }
+  }
+
+  /** Whether he's asked us for any help yet. */
+  get asked() {
+    const { clicks, line, lineAge, queue: next } = this.state
+    if (clicks < ASKS_AT || next.some(({ text }) => text === ASKING)) return false
+    return line.text !== ASKING || lineAge > ASKS_FOR
   }
 
   purse({ purse }: Upgrade) {
@@ -734,14 +793,38 @@ export class Game {
     if (one.needs && !one.needs.every((id) => this.owns(id))) return false
     // Nobody wants to be sold a better one of something they haven't got.
     if (BETTERS.get(one)!.some((id) => !this.count(id))) return false
-    if (one.tab === 'site' && s.clicks < 13) return false
+    if (one.tab === 'site' && !this.asked) return false
     if (one.posts && s.blog.posts.length < one.posts) return false
-    if (one.sites && s.rivals.sites.length < one.sites) return false
+    if (one.sites && rivals.found(this) < one.sites) return false
     return s.stage !== 'planet'
   }
 
   private near(one: Upgrade) {
-    return one.purse !== 'visits' || this.state.lifetime * SEEN_FROM >= baseCost(one)
+    const { asked, lifetime } = this.state
+    if (one.purse !== 'visits' || one.id in asked) return true
+    // There's a next one of these once there's a good few of the last one.
+    if (one.brings && one.needs?.some((id) => this.count(id) >= NEXT_FROM)) return true
+    return lifetime * SEEN_FROM >= baseCost(one)
+  }
+
+  /** How long it's been since there was much to save up for. */
+  private short = 0
+  /** Whatever's next, if there hasn't been enough to buy for a while. Nobody should ever be stuck. */
+  private early(dt: number) {
+    const tab = this.has('screen') ? 'world' : 'site'
+    if (this.open(tab).once.length >= LEAST_ONCE) this.short = 0
+    else this.short += dt
+    if (this.short < SHORT) return
+    this.short = 0
+    const next = this.list().unsettled.filter(
+      (one) => one.tab === tab && one.purse === 'visits' && !one.grows && baseCost(one) < Infinity
+    )
+    return next.sort((a, b) => baseCost(a) - baseCost(b))[0]
+  }
+
+  /** Whether it's got a price yet. Until it has, there's no saying what it'll be. */
+  priced(one: Upgrade) {
+    return !SETTLED.includes(one) || one.id in this.state.asked
   }
 
   /**
@@ -760,13 +843,32 @@ export class Game {
         if (one.votes || this.count(one.id)) all.again.push(one)
         else if (!this.has(one.id)) all.once.push(one)
       }
-      all.once.sort((a, b) => a.at - b.at)
       list.open.set(tab, all)
     }
     const { once, again } = all
-    if (tab === 'friends') return { once: once.slice(0, MOST_ONCE), again }
-    const near = once.filter((one, index) => index < LEAST_ONCE || this.near(one))
-    return { once: near.slice(0, tab === 'shop' ? once.length : MOST_ONCE), again }
+    // Cheapest first. There's no telling which of two is cheaper when they're paid for differently.
+    const order = once
+      .map((one) => ({ one, purse: PURSES.indexOf(one.purse), cost: this.cost(one) }))
+      .sort((a, b) => a.purse - b.purse || a.cost - b.cost)
+      .map(({ one }) => one)
+    // The same goes for money. If it was all there at once it'd all be bought at once.
+    const soon = PURSES.flatMap((purse) =>
+      purse === 'visits'
+        ? []
+        : once
+            .filter((one) => one.purse === purse)
+            .sort((a, b) => a.at - b.at)
+            .slice(0, MOST_EACH)
+    )
+    const near = order.filter((one, at) =>
+      one.purse === 'visits'
+        ? (at < LEAST_ONCE && one.at < SETTLES.visits) || this.near(one)
+        : leads(one) || soon.includes(one)
+    )
+    // The way on is never the thing that didn't fit, and nor is anything that's already been seen.
+    const stays = (one: Upgrade) => leads(one) || one.id in this.state.asked
+    let room = MOST_ONCE - near.filter(stays).length
+    return { once: near.filter((one) => stays(one) || room-- > 0), again }
   }
 
   /**
@@ -795,7 +897,7 @@ export class Game {
   /** Whether they've come far enough to be told what the next one is. */
   known(one: Upgrade) {
     const ever = one.purse === 'mine' ? this.state.mineEver : this.state.lifetime
-    return this.count(one.id) > 0 || ever >= baseCost(one) * KNOWN_FROM
+    return this.count(one.id) > 0 || ever >= this.asks(one) * KNOWN_FROM
   }
 
   tabs(): Tab[] {
@@ -810,6 +912,11 @@ export class Game {
   /** Somebody's moved a sticker. It's kept as how far across and down the page it is. */
   stick(slot: number, x: number, y: number) {
     this.state.stuck = { ...this.state.stuck, [slot]: [x, y] }
+  }
+
+  /** Which one they picked, or -1 if they haven't been asked yet. */
+  picked(id: string) {
+    return this.shows(id) ? (this.state.looks[UPGRADE[id].picks!] ?? 0) : -1
   }
 
   /** They've had a look at it, so it isn't new any more. */
@@ -859,7 +966,10 @@ export class Game {
       s.friends = { ...s.friends, [who]: friends.hire() }
       this.aside(who, FRIEND_LINES[who].hello)
     } else if (id === 'giftshop')
-      s.shop.products = { 0: { level: 1, stock: shop.holds(this), price: 1, sold: 0 } }
+      s.shop.products = { 0: { level: 1, stock: shop.holds(this), sold: 0 } }
+    else if (id === 'blog') blog.takeOut(this)
+    else if (id === 'autobuy') s.auto = true
+    else if (id === 'bookkeeper') s.books = true
     else if (id === 'rivals') rivals.open(this)
     else if (id === 'table') table.start(this)
     else if (id === 'screen') this.go('world')
@@ -868,7 +978,8 @@ export class Game {
       s.bugs.list = []
       s.sponsors.call = null
       s.rivals.auction = null
-      s.rivals.deciding = null
+      s.rivals.showing = null
+      s.rivals.lot = null
       s.world.speech = null
       s.world.protest = null
       s.asides = []
@@ -1096,7 +1207,7 @@ export class Game {
     world.tick(this, dt)
     boss.tick(this, dt)
     town.tick(this, dt)
-    this.settle()
+    this.settle(dt)
     this.shopping(dt)
     this.talk(dt)
   }
@@ -1104,10 +1215,13 @@ export class Game {
   private wait = 0
   /** The list buying things by itself. It never spends more than it can spare. */
   private shopping(dt: number) {
-    if (!this.state.auto || !this.has('autobuy') || this.state.stage === 'planet') return
+    const { auto, books, stage } = this.state
+    if (stage === 'planet' || !(auto || books)) return
     this.wait -= dt
     if (this.wait > 0) return
     this.wait = 0.4
+    if (books && this.has('bookkeeper')) shop.keepBooks(this)
+    if (!auto || !this.has('autobuy')) return
     // The first of anything is theirs to buy.
     const choices = MORE.filter((one) => this.count(one.id))
       .map((one) => ({ one, cost: this.cost(one) }))

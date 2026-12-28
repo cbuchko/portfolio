@@ -47,13 +47,16 @@ export const moves = (game: Game): Move[] => [
     waits: 16,
     cost: game.state.rivals.table?.mugs ?? 0,
   },
-  ...game.state.rivals.mashes.slice(-4).map(({ id, a, b }) => ({
-    id: String(id),
-    title: combined(a, b),
-    does: 'Send them all over',
-    pulls: 0.032,
-    waits: 17,
-  })),
+  ...rivals
+    .fused(game)
+    .slice(-4)
+    .map(({ id, site, with: other }) => ({
+      id: String(id),
+      title: combined(site, other!),
+      does: 'Send them all over',
+      pulls: 0.032,
+      waits: 17,
+    })),
 ]
 
 export const start = (game: Game) => {
@@ -113,6 +116,7 @@ export const tick = (game: Game, dt: number) => {
     game.state.done = { ...game.state.done, won: game.state.playedFor }
     game.work()
     game.say(TABLE.won, 'glad', true, true)
+    rivals.prize(game)
     game.emit({ type: 'table', what: 'won' })
     return
   }

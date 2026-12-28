@@ -1,3 +1,39 @@
+/* These are told what they are so that one colour can turn into another. */
+@property --ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #fff;
+}
+@property --deep {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #fff;
+}
+@property --wall {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #eee;
+}
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+@property --soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #555;
+}
+@property --pop {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #00e;
+}
+.pc:not([data-stage='ending']) {
+  transition: 0.9s;
+  transition-property: --ground, --deep, --wall, --ink, --soft, --pop;
+}
+
 /*
  * The website. It starts out as text on a white page, and every part of it gets better by itself:
  * `data-page` and `data-type` on the outside, and `data-care` on each section.
@@ -193,23 +229,42 @@
 /* ———————————————————————————————————————————————— the sign, the counter and the button */
 .sign {
   position: relative;
+  color: #a8261c;
   font:
-    16px/1.4 'Times New Roman',
-    Times,
+    700 clamp(14px, 4.4cqw, 23px) / 1.4 var(--clicker-stencil),
+    'Stardos Stencil',
     serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
+/* Exactly as much room as the word takes up, so that putting it back doesn't move the rest. */
 .worn {
   position: relative;
   display: inline-block;
-  filter: blur(0.2125em) contrast(0.8);
-  opacity: 0.32;
-  transform: skewX(-9deg);
-}
-.worn > span {
+  width: 8.357em;
+  height: 1.4em;
+  vertical-align: bottom;
   user-select: none;
+}
+.smudge {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+}
+.smudge text {
+  font-size: 23px;
+  letter-spacing: 0.04em;
 }
 .count {
   margin: 12px 0;
+}
+.count {
+  transition: opacity 0.5s;
+}
+.count[data-nobody] {
+  opacity: 0;
 }
 .count b {
   font-variant-numeric: tabular-nums;

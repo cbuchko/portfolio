@@ -1,7 +1,7 @@
 import type { Game } from '../engine'
 import { BRANDS } from '../brands'
 import type { Call, Temper } from '../types'
-import { TEMPERS } from '../words'
+import { FINALLY, TEMPERS } from '../words'
 import * as friends from './friends'
 import * as shop from './shop'
 import { crowded, front } from './queue'
@@ -28,7 +28,7 @@ const often = (game: Game) =>
 
 /** How likely they are to hang up if you try it. */
 export const risk = (game: Game, call: Call, move: Move) => {
-  if (move === 'flatter' || friends.perk(game, 'namedrop')) return 0
+  if (move === 'flatter') return 0
   const nerves = (1 - call.patience) ** 1.25
   return Math.min(0.95, move === 'ask' ? nerves : TAKES[call.temper].bluff + nerves * 0.6)
 }
@@ -96,8 +96,12 @@ export const hangUp = (game: Game) => {
 export const haggle = (game: Game, move: Move) => {
   const { sponsors } = game.state
   const { call } = sponsors
-  if (!call) return
-  if (chance(risk(game, call, move))) return hangUp(game)
+  if (!call || (call.final && move !== 'flatter')) return
+  if (chance(risk(game, call, move))) {
+    if (!friends.perk(game, 'namedrop')) return hangUp(game)
+    sponsors.call = { ...call, final: true, reply: pick(FINALLY), left: Math.max(call.left, 12) }
+    return
+  }
   const takes = TAKES[call.temper]
   const tone = TEMPERS[call.temper]
   const next = { ...call, left: Math.max(call.left, 12) }

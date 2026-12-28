@@ -23,7 +23,7 @@ const CRUSHED = 0.09
 export const UNREST_COSTS = 0.45
 
 export const votesFor = (game: Game, option: number) =>
-  10 * 1.16 ** game.state.world.speeches * PROMISES[option].votes * (game.has('lunch') ? 2 : 1)
+  10 * 1.16 ** game.state.world.speeches * PROMISES[option].votes * game.winning()
 
 /** What wins votes by itself, and whether it's by being liked or by being rich. */
 export const WINNERS = [

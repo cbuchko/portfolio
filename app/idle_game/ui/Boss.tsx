@@ -1,33 +1,15 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { sound } from '../fx/sound'
-import { UNDOS } from '../game/fight'
 import * as boss from '../game/jobs/boss'
 import type { Sort } from '../game/types'
 import { Photo } from './parts'
-import { useFrame, useGame, useRunner } from './runner'
+import { useFrame, useGame, useGameEvent, useRunner } from './runner'
 
 /**
  * The end of it. He's got the whole planet, and he can reach anything that's on the page. Whoever's
  * playing isn't on the page. What they buy now is for themselves, and none of it says what it's for,
  * because working that out is the good bit.
  */
-
-/** How much of it's still his. */
-const Bar = () => {
-  const undone = useGame((game) => game.undone())
-  const phase = useGame(({ state }) => state.planet.phase)
-  if (phase !== 'on') return null
-  return (
-    <div className="boss-bar">
-      <p className="boss-name">{undone < 7 ? 'King Rummage' : 'Rummage'}</p>
-      <p className="boss-life" aria-label={`${UNDOS.length - undone} left of ${UNDOS.length}`}>
-        {UNDOS.map(({ id }, at) => (
-          <i key={id} data-gone={at >= UNDOS.length - undone || undefined} />
-        ))}
-      </p>
-    </div>
-  )
-}
 
 /** Each of them's got a place round the planet, and they all press it in turn. */
 const MOST = 26
@@ -135,6 +117,55 @@ const Handle = () => {
   )
 }
 
+/**
+ * What a press looks like from their side, once they've got more ways to do it: a menu that comes up
+ * with the right one already picked, and the keys going down on their own.
+ */
+const Pressed = () => {
+  const runner = useRunner()
+  const right = useGame((game) => game.has('m-right'))
+  const keys = useGame((game) => game.has('m-shortcut'))
+  const menu = useRef<HTMLUListElement>(null)
+  const cap = useRef<HTMLSpanElement>(null)
+  const playing = useRef<(Animation | undefined)[]>([])
+  useGameEvent((event) => {
+    if (event.type !== 'click' || !event.byHand) return
+    for (const one of playing.current) one?.cancel()
+    const { x, y } = runner.pointer
+    const box = menu.current?.offsetParent?.getBoundingClientRect()
+    if (menu.current && box) {
+      const scale = box.width / (menu.current.offsetParent as HTMLElement).offsetWidth
+      menu.current.style.left = `${(x - box.left) / scale + 12}px`
+      menu.current.style.top = `${(y - box.top) / scale - 96}px`
+    }
+    playing.current = [
+      menu.current?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 420),
+      cap.current?.animate([{ transform: 'translateY(5px)' }, { transform: 'none' }], {
+        duration: 160,
+        easing: 'ease-out',
+      }),
+    ]
+  })
+  return (
+    <>
+      {right && (
+        <ul className="boss-menu" ref={menu} aria-hidden>
+          <li>Back</li>
+          <li data-on="">Refresh</li>
+          <li>Save raccoon as…</li>
+          <li>Inspect</li>
+        </ul>
+      )}
+      {keys && (
+        <p className="boss-keys" aria-hidden>
+          <span>Ctrl</span>
+          <span ref={cap}>R</span>
+        </p>
+      )}
+    </>
+  )
+}
+
 /** What goes over the top of the planet. */
 export const BossView = () => {
   useControls()
@@ -144,6 +175,7 @@ export const BossView = () => {
   return (
     <div className="boss">
       {!over && <Cursors />}
+      {!over && <Pressed />}
       {shouting && (
         <span className="boss-shout" aria-hidden>
           <i />
@@ -153,7 +185,6 @@ export const BossView = () => {
       )}
       <Handle />
       <Windows />
-      <Bar />
       {frozen && (
         <span className="boss-big" aria-hidden>
           <i />

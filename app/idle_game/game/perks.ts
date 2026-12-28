@@ -71,7 +71,7 @@ export const PERKS: Record<string, Perk> = {
   neck: { who: 'goose', tier: 0, title: 'Long neck', does: 'Shelves hold twice as much' },
   orderly: { who: 'goose', tier: 1, title: 'Orderly queue', does: 'Customers ×1.5' },
   gun: { who: 'goose', tier: 1, title: 'Price gun', does: 'Shop prices +40%' },
-  trends: { who: 'goose', tier: 2, title: 'Trend spotter', does: 'Crazes last twice as long' },
+  trends: { who: 'goose', tier: 2, title: 'Trend spotter', does: 'Customers ×1.5' },
   stern: {
     who: 'goose',
     tier: 2,
@@ -79,7 +79,7 @@ export const PERKS: Record<string, Perk> = {
     does: 'Shop cash ×1.5',
     pays: { shop: 1.5 },
   },
-  hiss: { who: 'goose', tier: 3, title: 'Word of beak', does: 'There’s always a craze on' },
+  hiss: { who: 'goose', tier: 3, title: 'Word of beak', does: 'Customers ×2' },
   egg: { who: 'goose', tier: 3, title: 'Golden egg', does: 'Shop cash ×2', pays: { shop: 2 } },
 
   typing: { who: 'pigeon', tier: 0, title: 'Both feet', does: 'Writes twice as fast', fast: 2 },
@@ -134,8 +134,8 @@ export const PERKS: Record<string, Perk> = {
     who: 'cat',
     tier: 0,
     title: 'Good light',
-    does: '+0.5% visits per photo',
-    per: { photo: 0.005 },
+    does: '+0.3% visits per photo',
+    per: { photo: 0.003 },
   },
   tripod: { who: 'cat', tier: 1, title: 'Tripod', does: 'Works 30% faster', fast: 1.3 },
   prints: {
@@ -164,7 +164,12 @@ export const PERKS: Record<string, Perk> = {
     pays: { sponsors: 1.4 },
   },
   louder: { who: 'parrot', tier: 0, title: 'Louder phone', does: 'Sponsors call twice as often' },
-  namedrop: { who: 'parrot', tier: 1, title: 'Name drop', does: 'Nobody ever hangs up on you' },
+  namedrop: {
+    who: 'parrot',
+    tier: 1,
+    title: 'Name drop',
+    does: 'They make a final offer instead of hanging up',
+  },
   twice: { who: 'parrot', tier: 1, title: 'Says it twice', does: 'One in four signs up twice' },
   contract: {
     who: 'parrot',
@@ -185,7 +190,7 @@ export const PERKS: Record<string, Perk> = {
   sense: { who: 'magpie', tier: 0, title: 'Sixth sense', does: 'Twice as many lucky mistakes' },
   shiny: { who: 'magpie', tier: 0, title: 'Holds on tight', does: 'Luck lasts 10s longer' },
   nest: { who: 'magpie', tier: 1, title: 'Nest egg', does: 'All visits ×1.15', times: 1.15 },
-  fingers: { who: 'magpie', tier: 1, title: 'Light fingers', does: 'Websites sell for 25% less' },
+  fingers: { who: 'magpie', tier: 1, title: 'Light fingers', does: 'Boxes cost 25% less' },
   pockets: { who: 'magpie', tier: 2, title: 'Deep pockets', does: 'Lucky mistakes pay cash too' },
   double: { who: 'magpie', tier: 2, title: 'Extra shiny', does: 'Luck is ×7 instead of ×5' },
   hoard: { who: 'magpie', tier: 3, title: 'Hoard', does: 'Luck lasts twice as long' },
