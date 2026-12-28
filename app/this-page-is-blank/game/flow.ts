@@ -19,7 +19,7 @@ const STEPS: Record<Exclude<Purse, 'mine'>, number[]> = {
   votes: [28, 65, 110],
 }
 /** It all goes quicker to begin with, while there isn't much to look at in between. */
-const EARLY = { least: 0.35, until: 9 }
+const EARLY = { least: 0.3, until: 12 }
 /** Anything with another one after it gets dearer by itself, so it never starts off as the big one. */
 const AGAIN = 45
 /** What there's always another one of. The first is a treat, and there's a lot of them to come. */
@@ -42,8 +42,10 @@ const APART = [0, 2, 6, 12, 18]
 const STUCK = 40
 /** When there's only this much left to buy, it's time there was something new. */
 const SHORT = 3
-/** How much of its turn each part of the game gets at being the new one, before there's another. */
-const TURN = 0.95
+/** How much of its turn each part of the game always gets at being the new one, before there's another. */
+const TURN = 0.6
+/** Minutes it takes to save up for one, so it turns up this much before it's meant to be bought. */
+const SAVES = 0.7
 /** How many of one thing there are before the next one turns up. It's more, the further along it is. */
 const enough = ({ tab, at }: Upgrade) => (tab === 'world' ? 14 : 8 + (at * at) / 28)
 /** Everybody presses it about this often. */
@@ -53,7 +55,10 @@ const PRESSES = 3
  * minute it's early by, up to this many. So somebody who's racing ahead has something left for later.
  */
 const EARLIER = { each: 25, most: 200 }
-/** Nothing's ever further off than this many seconds when it turns up, whatever else is going on. */
+/**
+ * Nothing's ever further off than this many seconds when it turns up, whatever else is going on. It's
+ * a good deal less to begin with, when everything's going up too fast to go by.
+ */
 const FARTHEST = 300
 /**
  * And it's in less of a hurry to turn up, by this much more for every minute it's early by. It's only
@@ -206,22 +211,21 @@ export class Flow {
   }
 
   /**
-   * Whether it's time for the next part of the game. That's once they've had everything that comes
-   * before it and got used to the last one, or as soon as they're running out of things to buy. If
-   * they aren't buying any of it, it comes anyway.
+   * Whether it's time for the next part of the game. That's when it was always meant to be, so long as
+   * they've had a while with the last one, or a bit sooner if they're running out of things to buy.
    */
   private time(one: Upgrade, lane: Lane) {
     const last = WAYS[WAYS.indexOf(one) - 1]
-    const turn = this.along() - this.from >= (one.at - (last?.at ?? 0)) * TURN
-    if (last?.tab === 'world') return turn || (this.choices() < 1 && lane.since > STUCK)
+    const had = this.along() - this.from
+    if (had >= (one.at - (last?.at ?? 0)) * TURN && this.along() >= one.at - SAVES) return true
+    if (last?.tab === 'world') return this.choices() < 1 && lane.since > STUCK
     const site = this.lanes.find(({ key }) => key === 'site/visits')!
     const rest = site.all.filter(
       (other) =>
         !leads(other) && !isMore(other) && this.game.seen(other) && !this.game.owns(other.id)
     )
     const before = rest.some((other) => other.at < one.at && !this.game.priced(other))
-    if (!turn) return !before && rest.length <= SHORT
-    return !before || Math.min(site.since, lane.since) > STUCK
+    return !before && rest.length <= SHORT
   }
 
   /** Whether they've had enough of the thing before it. The first of them's always there. */
@@ -240,7 +244,8 @@ export class Flow {
       early * (seconds * (0.88 + 0.24 * ((one.at * 7.37) % 1)) + (leads(one) ? 0 : this.early(one)))
     const up = Math.min(QUICKENS.most, lane.growing * time)
     const allows = up > 0.01 ? (Math.exp(up) - 1) / up : 1
-    const price = this.coming(lane.purse) * (leads(one) ? time : Math.min(FARTHEST, time * allows))
+    const price =
+      this.coming(lane.purse) * (leads(one) ? time : Math.min(FARTHEST * early ** 2, time * allows))
     asked[one.id] = leads(one) ? price : Math.max(price, this.game.purse(one) * BITE)
     if (one.brings) this.game.size(one.id, BRINGS)
     lane.since = 0

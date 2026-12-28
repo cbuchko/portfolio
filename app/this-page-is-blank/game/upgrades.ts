@@ -70,7 +70,7 @@ const from = (tab: Tab, purse: Purse, list: Made[]): Upgrade[] =>
 const PAGES = from('site', 'visits', [
   {
     id: 'photo',
-    at: 1.5,
+    at: 1.3,
     title: 'Photo',
     needs: ['picture'],
     grows: 1.15,
@@ -80,7 +80,7 @@ const PAGES = from('site', 'visits', [
   },
   {
     id: 'sticker',
-    at: 3.8,
+    at: 3.4,
     title: 'Sticker',
     needs: ['photo'],
     grows: 1.16,
@@ -90,7 +90,7 @@ const PAGES = from('site', 'visits', [
   },
   {
     id: 'answer',
-    at: 6.4,
+    at: 5.5,
     title: 'Answer',
     needs: ['sticker'],
     grows: 1.17,
@@ -100,7 +100,7 @@ const PAGES = from('site', 'visits', [
   },
   {
     id: 'duck',
-    at: 12.8,
+    at: 8.9,
     title: 'Duck',
     needs: ['answer'],
     grows: 1.19,
@@ -110,7 +110,7 @@ const PAGES = from('site', 'visits', [
   },
   {
     id: 'plot',
-    at: 20.5,
+    at: 14.2,
     title: 'Plot',
     needs: ['duck'],
     grows: 1.21,
@@ -120,7 +120,7 @@ const PAGES = from('site', 'visits', [
   },
   {
     id: 'place',
-    at: 27.4,
+    at: 22.2,
     title: 'Country',
     needs: ['plot'],
     grows: 1.235,
@@ -130,7 +130,7 @@ const PAGES = from('site', 'visits', [
   },
   {
     id: 'film',
-    at: 33.4,
+    at: 29.1,
     title: 'Short film',
     needs: ['place'],
     grows: 1.26,
@@ -140,7 +140,7 @@ const PAGES = from('site', 'visits', [
   },
   {
     id: 'game',
-    at: 42.1,
+    at: 39.1,
     title: 'Arcade game',
     needs: ['film'],
     grows: 1.28,
@@ -150,7 +150,7 @@ const PAGES = from('site', 'visits', [
   },
   {
     id: 'camera',
-    at: 52.4,
+    at: 51.1,
     title: 'Camera',
     needs: ['game'],
     grows: 1.3,
@@ -172,7 +172,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'picture',
-    at: 1,
+    at: 0.9,
     title: 'Profile photo',
     does: '+1 visit per second',
     needs: ['title'],
@@ -183,7 +183,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'center',
-    at: 1.8,
+    at: 1.6,
     title: 'Centered page',
     does: '+3 visits per click',
     click: 3,
@@ -192,7 +192,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'headings',
-    at: 2.4,
+    at: 2.2,
     title: 'Pink headings',
     does: '+5 visits per click',
     click: 5,
@@ -201,7 +201,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'pop',
-    at: 3.2,
+    at: 2.8,
     title: 'Yellow background',
     does: '+15 visits per click',
     sets: { page: 1 },
@@ -211,7 +211,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'borders',
-    at: 4.2,
+    at: 3.8,
     title: 'Fancy borders',
     does: 'All visits ×1.25',
     times: 1.25,
@@ -220,7 +220,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'dots',
-    at: 5.3,
+    at: 4.8,
     title: 'Polka dots',
     shows: '.page',
     says: 'I had some dots left over from something, so I used all of them. I honestly think it’s nearly done.',
@@ -228,7 +228,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'captions',
-    at: 2.8,
+    at: 2.5,
     title: 'Photo captions',
     does: 'Photos ×2',
     needs: ['photo'],
@@ -239,7 +239,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'mouse',
-    at: 5,
+    at: 4.5,
     title: 'Click confetti',
     does: 'Pick what flies out',
     picks: 5,
@@ -247,7 +247,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'unpop',
-    at: 7.8,
+    at: 7,
     title: 'Calmer colours',
     does: 'All visits ×1.5',
     needs: ['pop'],
@@ -258,7 +258,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'wallpaper',
-    at: 9.4,
+    at: 7.7,
     title: 'Wallpaper',
     does: 'Pick a pattern',
     picks: 6,
@@ -267,7 +267,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'box',
-    at: 5.9,
+    at: 5.1,
     title: 'Speech box',
     does: 'All visits ×1.25',
     times: 1.25,
@@ -276,7 +276,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'hold',
-    at: 6.6,
+    at: 5.8,
     title: 'Hold to click',
     does: 'Hold the button down',
     shows: '.refresh',
@@ -284,7 +284,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'readable',
-    at: 7.3,
+    at: 6.4,
     title: 'Readable font',
     does: 'Answers ×2',
     needs: ['answer'],
@@ -295,7 +295,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'warm',
-    at: 11.1,
+    at: 8.3,
     title: 'Click streak',
     does: 'Keep clicking for up to ×3',
     shows: '.refresh',
@@ -303,7 +303,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'lineup',
-    at: 15.4,
+    at: 9.9,
     title: 'Photo grid',
     does: '+0.4% visits per photo',
     needs: ['captions'],
@@ -314,7 +314,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'blog',
-    at: 3.6,
+    at: 6,
     title: 'Blog',
     does: 'Type posts to get visits',
     shows: '.blog',
@@ -323,7 +323,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'beside',
-    at: 10.2,
+    at: 8,
     title: 'Better layout',
     does: 'All visits ×1.5',
     times: 1.5,
@@ -333,7 +333,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'colourbutton',
-    at: 13.7,
+    at: 9.2,
     title: 'Coloured button',
     sets: { button: 1 },
     shows: '.refresh',
@@ -342,7 +342,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'twocolours',
-    at: 17.1,
+    at: 10.5,
     title: 'Colour scheme',
     does: 'Pick one',
     needs: ['unpop'],
@@ -353,7 +353,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'bigphoto',
-    at: 18,
+    at: 11.2,
     title: 'Bigger photo',
     does: 'All visits ×1.5',
     needs: ['picture'],
@@ -364,7 +364,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'frames',
-    at: 25.7,
+    at: 20.2,
     title: 'Picture frames',
     does: 'Pick a kind',
     needs: ['photo'],
@@ -374,7 +374,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'bylines',
-    at: 19.7,
+    at: 13.2,
     title: 'Dated posts',
     does: 'Posts ×1.5',
     needs: ['blog'],
@@ -385,7 +385,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'confetti',
-    at: 22.3,
+    at: 16.2,
     title: 'Confetti button',
     does: '1 click in 20 is worth ×15',
     shows: '.refresh',
@@ -393,7 +393,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'ads',
-    at: 6,
+    at: 10.7,
     title: 'Pop-up ads',
     does: 'Close them for cash',
     shows: '.purse-cash',
@@ -402,7 +402,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'music',
-    at: 26.6,
+    at: 21.2,
     title: 'Music',
     does: 'Pick who plays it',
     picks: 8,
@@ -410,7 +410,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'giftshop',
-    at: 10,
+    at: 15.8,
     title: 'Gift shop',
     does: 'Sell things for cash',
     needs: ['ads'],
@@ -420,7 +420,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'help',
-    at: 19,
+    at: 30.4,
     title: 'Help wanted',
     does: 'Hire your first friend',
     needs: ['giftshop'],
@@ -429,7 +429,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'typeface',
-    at: 29.1,
+    at: 24.2,
     title: 'Proper typeface',
     does: '+0.4% visits per answer',
     needs: ['readable'],
@@ -440,7 +440,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'room',
-    at: 30,
+    at: 25.2,
     title: 'Breathing room',
     does: 'All visits ×1.5',
     needs: ['beside'],
@@ -451,7 +451,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'phone',
-    at: 23,
+    at: 25.6,
     title: 'Sponsor hotline',
     does: 'Haggle for cash per second',
     needs: ['giftshop'],
@@ -461,7 +461,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'headlines',
-    at: 31,
+    at: 33.6,
     title: 'Headlines',
     does: 'Riskier posts, bigger rewards',
     needs: ['blog'],
@@ -471,7 +471,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'moving',
-    at: 35,
+    at: 36.4,
     title: 'Animations',
     does: 'All visits ×1.5, but things break',
     times: 1.5,
@@ -482,7 +482,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'farm',
-    at: 14.5,
+    at: 21.4,
     title: 'Farm',
     does: 'Grow things and sell them',
     needs: ['giftshop'],
@@ -492,7 +492,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'feature',
-    at: 36,
+    at: 32.1,
     title: 'Feature photo',
     does: '+0.2% visits per photo',
     needs: ['lineup'],
@@ -503,7 +503,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'depth',
-    at: 30.9,
+    at: 26.1,
     title: '3D button',
     needs: ['colourbutton'],
     clickShare: 0.006,
@@ -513,7 +513,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'proper',
-    at: 38.6,
+    at: 35.1,
     title: 'Studio portrait',
     does: 'All visits ×1.5',
     needs: ['bigphoto'],
@@ -524,14 +524,14 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'nights',
-    at: 41.2,
+    at: 38.1,
     title: 'Night lights',
     does: 'Earn in full while you’re away',
     says: 'You go to bed whenever you need to. I’m nocturnal, so honestly this was always going to be my shift.',
   },
   {
     id: 'magazine',
-    at: 26.9,
+    at: 32.1,
     title: 'Magazine layout',
     needs: ['bylines'],
     purse: 'cash',
@@ -543,7 +543,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'strip',
-    at: 46.4,
+    at: 44.1,
     title: 'Sponsor strip',
     does: '+3% visits per sponsor',
     needs: ['phone'],
@@ -553,7 +553,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'index',
-    at: 43.8,
+    at: 41.1,
     title: 'Search box',
     does: '+0.2% visits per answer',
     needs: ['answer'],
@@ -564,7 +564,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'lucky',
-    at: 36.9,
+    at: 37,
     title: 'Lucky mistakes',
     does: 'Click the gold ones for ×5',
     needs: ['moving'],
@@ -572,7 +572,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'dark',
-    at: 40,
+    at: 43.8,
     title: 'Dark mode',
     does: 'Pick one',
     needs: ['giftshop'],
@@ -584,7 +584,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'poster',
-    at: 45.5,
+    at: 43.1,
     title: 'Poster lettering',
     does: 'Pick a style',
     needs: ['typeface'],
@@ -595,7 +595,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'fullscreen',
-    at: 48.9,
+    at: 47.1,
     title: 'Full-screen photo',
     does: 'All visits ×1.5',
     needs: ['room'],
@@ -606,7 +606,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'rivals',
-    at: 27,
+    at: 39,
     title: 'Other websites',
     does: 'Collect them, a box at a time',
     needs: ['giftshop'],
@@ -616,7 +616,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'clocks',
-    at: 38.6,
+    at: 42.4,
     title: 'Always open',
     does: '+0.4% visits per country',
     needs: ['place'],
@@ -628,7 +628,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'wall',
-    at: 63.6,
+    at: 64,
     title: 'Answer wall',
     does: '+0.2% visits per answer',
     needs: ['index'],
@@ -639,7 +639,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'glass',
-    at: 47.2,
+    at: 45.1,
     title: 'Glass button',
     needs: ['depth'],
     clickShare: 0.01,
@@ -649,7 +649,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'exhibition',
-    at: 44.4,
+    at: 47.6,
     title: 'Photo exhibition',
     needs: ['feature'],
     purse: 'cash',
@@ -661,7 +661,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'lighting',
-    at: 39.2,
+    at: 37.3,
     title: 'Stage lighting',
     needs: ['proper'],
     purse: 'cash',
@@ -673,7 +673,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'cover',
-    at: 57.5,
+    at: 57,
     title: 'Cover story',
     does: 'Posts ×3',
     needs: ['magazine'],
@@ -684,7 +684,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'shiny',
-    at: 18.8,
+    at: 12.2,
     title: 'Shiny stickers',
     does: 'Stickers ×3',
     needs: ['sticker'],
@@ -695,7 +695,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'bread',
-    at: 24.8,
+    at: 19.2,
     title: 'Bag of bread',
     does: 'Ducks ×2',
     needs: ['duck'],
@@ -706,7 +706,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'glasshouse',
-    at: 34.3,
+    at: 30.1,
     title: 'Glasshouse',
     does: 'Plots ×3',
     needs: ['plot'],
@@ -717,7 +717,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'neon',
-    at: 54.1,
+    at: 53.1,
     title: 'Neon lights',
     does: 'Arcade games ×2',
     needs: ['game'],
@@ -728,7 +728,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'nightvision',
-    at: 64.4,
+    at: 65,
     title: 'Night vision',
     does: 'Cameras ×2',
     needs: ['camera'],
@@ -739,7 +739,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'autobuy',
-    at: 56.7,
+    at: 56,
     title: 'Auto-buy',
     does: 'Buys the repeat items for you',
     shows: '.amounts',
@@ -758,7 +758,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'screening',
-    at: 62,
+    at: 63,
     title: 'Screening room',
     needs: ['film'],
     purse: 'cash',
@@ -770,7 +770,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'gilded',
-    at: 65.3,
+    at: 66,
     title: 'Gold frames',
     does: '+0.2% visits per photo',
     needs: ['exhibition'],
@@ -781,7 +781,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'portraits',
-    at: 27.6,
+    at: 39.6,
     title: 'Family portraits',
     does: 'All visits ×1.5',
     needs: ['rivals'],
@@ -793,7 +793,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'cabinets',
-    at: 63.6,
+    at: 64.6,
     title: 'Glass cabinets',
     does: 'Shop cash ×2',
     needs: ['flagship'],
@@ -805,7 +805,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'credits',
-    at: 62.7,
+    at: 63,
     title: 'Sponsor credits',
     does: 'Sponsors pay ×2',
     needs: ['strip'],
@@ -816,7 +816,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'closeup',
-    at: 50.3,
+    at: 52.7,
     title: 'Close-up',
     needs: ['lighting'],
     purse: 'cash',
@@ -828,7 +828,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'sequence',
-    at: 55,
+    at: 54,
     title: 'Title sequence',
     does: 'All visits ×2',
     needs: ['fullscreen'],
@@ -839,7 +839,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'table',
-    at: 47,
+    at: 47.9,
     title: 'The top spot',
     does: 'Take on the biggest website',
     needs: ['rivals'],
@@ -848,7 +848,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'screen',
-    at: 49,
+    at: 49.4,
     title: 'Big screen in town',
     does: 'All visits ×2',
     needs: ['won'],
@@ -863,7 +863,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'admail',
     group: 'Advertising',
-    at: 10.5,
+    at: 12,
     title: 'More advertisers',
     does: 'Pop-ups come 15% more often',
     needs: ['ads'],
@@ -873,7 +873,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'adsize',
     group: 'Advertising',
-    at: 15.8,
+    at: 17.2,
     title: 'Pricier ads',
     does: 'Pop-ups pay +50%',
     needs: ['ads'],
@@ -882,7 +882,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'billboard',
     group: 'Advertising',
-    at: 26.3,
+    at: 27.6,
     title: 'Billboard',
     does: 'All visits +5%',
     needs: ['ads'],
@@ -893,7 +893,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'shelf',
     group: 'The shop',
-    at: 21,
+    at: 22.4,
     title: 'Shelves',
     does: 'Customers ×2',
     needs: ['giftshop'],
@@ -904,7 +904,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'bookkeeper',
     group: 'The shop',
-    at: 36.8,
+    at: 38,
     title: 'Bookkeeper',
     does: 'Buys shop things for you',
     needs: ['giftshop'],
@@ -914,7 +914,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'boxes',
     group: 'The shop',
-    at: 31.5,
+    at: 32.8,
     title: 'Stockroom',
     does: 'Stock ×3',
     needs: ['giftshop'],
@@ -923,7 +923,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'window',
     group: 'The shop',
-    at: 42,
+    at: 43.2,
     title: 'Window display',
     does: 'Pick what goes in it',
     needs: ['shelf'],
@@ -935,7 +935,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'patter',
     group: 'The phone',
-    at: 52.5,
+    at: 53.6,
     title: 'People skills',
     does: 'See who’s about to hang up',
     needs: ['phone'],
@@ -944,7 +944,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'secondline',
     group: 'The phone',
-    at: 57.8,
+    at: 58.8,
     title: 'Phone book',
     does: 'Sponsors call 25% more often',
     needs: ['phone'],
@@ -954,7 +954,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'tinker',
     group: 'The workshop',
-    at: 47.3,
+    at: 48.4,
     title: 'Tinkering',
     does: 'More breaks, fixes pay +30%',
     needs: ['moving'],
@@ -964,7 +964,7 @@ const BUSINESS = from('shop', 'cash', [
   {
     id: 'flagship',
     group: 'The shop',
-    at: 63,
+    at: 64,
     title: 'Flagship store',
     does: 'Customers ×4',
     needs: ['window'],
@@ -978,7 +978,7 @@ const BUSINESS = from('shop', 'cash', [
 const FARM = from('farm', 'cash', [
   {
     id: 's-carrot',
-    at: 15.5,
+    at: 22.2,
     title: 'Carrot seeds',
     does: 'They pay more, and take longer',
     needs: ['farm'],
@@ -986,7 +986,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'can',
-    at: 18.4,
+    at: 24.8,
     title: 'Bigger watering can',
     does: 'Waters the beds next to it too',
     needs: ['farm'],
@@ -994,7 +994,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 's-wheat',
-    at: 21.2,
+    at: 27.3,
     title: 'Wheat seeds',
     does: 'Two of them make flour, one day',
     needs: ['farm'],
@@ -1002,7 +1002,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'mill',
-    at: 24.1,
+    at: 29.9,
     title: 'Mill',
     does: 'Turns wheat into flour',
     needs: ['s-wheat'],
@@ -1010,7 +1010,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 's-berry',
-    at: 27,
+    at: 32.5,
     title: 'Strawberry seeds',
     does: 'They pay more, and make jam',
     needs: ['farm'],
@@ -1018,7 +1018,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'compost',
-    at: 29.8,
+    at: 35,
     title: 'Compost',
     does: 'Pick what goes in it',
     needs: ['farm'],
@@ -1027,7 +1027,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'jampan',
-    at: 32.7,
+    at: 37.6,
     title: 'Jam pan',
     does: 'Turns strawberries into jam',
     needs: ['s-berry'],
@@ -1035,7 +1035,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 's-tomato',
-    at: 35.6,
+    at: 40.2,
     title: 'Tomato seeds',
     does: 'They pay more, and take longer',
     needs: ['farm'],
@@ -1043,7 +1043,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'scarecrow',
-    at: 38.4,
+    at: 42.7,
     title: 'Scarecrow',
     does: 'Ripe crops keep ×4 longer',
     needs: ['farm'],
@@ -1051,7 +1051,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'oven',
-    at: 41.3,
+    at: 45.3,
     title: 'Oven',
     does: 'Turns flour and jam into cake',
     needs: ['mill', 'jampan'],
@@ -1059,7 +1059,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 's-corn',
-    at: 44.2,
+    at: 47.9,
     title: 'Sweetcorn seeds',
     does: 'They pay more, and take longer',
     needs: ['farm'],
@@ -1067,7 +1067,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'sprinkler',
-    at: 47.1,
+    at: 50.5,
     title: 'Sprinkler',
     does: 'One watering does every bed',
     needs: ['can'],
@@ -1075,7 +1075,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'prize',
-    at: 49.9,
+    at: 53,
     title: 'Prize seeds',
     does: '1 in 10 grows enormous, worth ×3',
     needs: ['farm'],
@@ -1083,7 +1083,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 's-sunflower',
-    at: 52.8,
+    at: 55.6,
     title: 'Sunflower seeds',
     does: 'They bring visits as well',
     needs: ['farm'],
@@ -1091,7 +1091,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'tractor',
-    at: 55.7,
+    at: 58.2,
     title: 'Tractor',
     does: 'Replants whatever you pick',
     needs: ['farm'],
@@ -1099,7 +1099,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 's-pumpkin',
-    at: 58.5,
+    at: 60.7,
     title: 'Pumpkin seeds',
     does: 'They pay the most, and take the longest',
     needs: ['farm'],
@@ -1107,7 +1107,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'souppot',
-    at: 61.4,
+    at: 63.3,
     title: 'Soup pot',
     does: 'Turns pumpkins and carrots into soup',
     needs: ['s-pumpkin', 's-carrot'],
@@ -1115,7 +1115,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'lamps',
-    at: 64.3,
+    at: 65.9,
     title: 'Heat lamps',
     does: 'Everything grows ×1.4 faster',
     needs: ['farm'],
@@ -1123,7 +1123,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'show',
-    at: 67.1,
+    at: 68.4,
     title: 'Village show',
     does: 'Crops sell for ×1.5',
     needs: ['farm'],
@@ -1132,7 +1132,7 @@ const FARM = from('farm', 'cash', [
   },
   {
     id: 'hedges',
-    at: 70,
+    at: 71,
     title: 'Pull up the hedges',
     does: 'Plots ×10',
     needs: ['plot', 'mayor'],
@@ -1156,63 +1156,63 @@ const TREASURY = from('shop', 'votes', [
 const FRIENDS = from('friends', 'cash', [
   {
     id: 'pigeon',
-    at: 36.6,
+    at: 44.3,
     title: 'Gus',
     does: 'Writes blog posts',
     needs: ['help', 'blog'],
   },
   {
     id: 'frog',
-    at: 23.7,
+    at: 33.8,
     title: 'Kevin',
     does: 'Eats pop-ups',
     needs: ['help'],
   },
   {
     id: 'dog',
-    at: 20.5,
+    at: 31.2,
     title: 'Biscuit',
     does: 'Clicks the button',
     needs: ['help'],
   },
   {
     id: 'mole',
-    at: 39.9,
+    at: 46.9,
     title: 'Doris',
     does: 'Fixes what’s broken',
     needs: ['help', 'moving'],
   },
   {
     id: 'goose',
-    at: 27,
+    at: 36.4,
     title: 'Brenda',
     does: 'Restocks the shop',
     needs: ['help'],
   },
   {
     id: 'rabbit',
-    at: 33.4,
+    at: 41.7,
     title: 'Turnip',
     does: 'Waters and picks the crops',
     needs: ['help', 'farm'],
   },
   {
     id: 'cat',
-    at: 43.1,
+    at: 49.5,
     title: 'Pim',
     does: 'Takes free photos',
     needs: ['help', 'photo'],
   },
   {
     id: 'parrot',
-    at: 49.5,
+    at: 54.8,
     title: 'Sal',
     does: 'Answers the phone',
     needs: ['help', 'phone'],
   },
   {
     id: 'kettle',
-    at: 30.2,
+    at: 39.1,
     title: 'Kettle',
     does: 'Friends stay awake ×2 longer',
     needs: ['help'],
@@ -1220,7 +1220,7 @@ const FRIENDS = from('friends', 'cash', [
   },
   {
     id: 'alarm',
-    at: 56,
+    at: 60,
     title: 'School bell',
     does: 'Friends wake themselves up',
     needs: ['kettle'],
@@ -1228,14 +1228,14 @@ const FRIENDS = from('friends', 'cash', [
   },
   {
     id: 'magpie',
-    at: 46.3,
+    at: 52.1,
     title: 'Dot',
     does: 'Grabs the lucky mistakes',
     needs: ['help', 'lucky'],
   },
   {
     id: 'owl',
-    at: 52.8,
+    at: 57.4,
     title: 'Olive',
     does: 'Brings people over from sites you own',
     needs: ['help', 'rivals'],
@@ -1245,7 +1245,7 @@ const FRIENDS = from('friends', 'cash', [
 const RIVALS = from('rivals', 'cash', [
   {
     id: 'mash',
-    at: 28.5,
+    at: 39.8,
     title: 'Sticky tape',
     does: 'Combine two websites into one',
     needs: ['rivals'],
@@ -1253,7 +1253,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'care',
-    at: 31.2,
+    at: 41.9,
     title: 'Loving care',
     does: 'Pay to level up any website',
     needs: ['rivals'],
@@ -1261,7 +1261,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'links',
-    at: 33.9,
+    at: 43.9,
     title: 'Link between them',
     does: 'Websites you own bring +5%',
     needs: ['rivals'],
@@ -1270,7 +1270,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'hearing',
-    at: 36.7,
+    at: 46,
     title: 'Good hearing',
     does: 'Rivals give their next card away more',
     needs: ['rivals'],
@@ -1278,7 +1278,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'bigbox',
-    at: 39.4,
+    at: 48.1,
     title: 'Bigger boxes',
     does: '4 websites in every box',
     needs: ['rivals'],
@@ -1286,7 +1286,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'trophies',
-    at: 42.1,
+    at: 50.2,
     title: 'Trophy cabinet',
     does: '+2% visits per battle won',
     needs: ['rivals'],
@@ -1294,7 +1294,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'peek',
-    at: 50.3,
+    at: 56.4,
     title: 'Quick peek',
     does: 'See a rival’s card, once a battle',
     needs: ['rivals'],
@@ -1302,7 +1302,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'shelves',
-    at: 44.8,
+    at: 52.3,
     title: 'Longer shelf',
     does: 'Room to run 2 more',
     needs: ['rivals'],
@@ -1310,7 +1310,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'redirect',
-    at: 53,
+    at: 58.5,
     title: 'Warm welcome',
     does: 'Websites you own bring ×2',
     needs: ['rivals'],
@@ -1318,7 +1318,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'rules',
-    at: 47.5,
+    at: 54.3,
     title: 'House rules',
     does: 'Pick one',
     needs: ['rivals'],
@@ -1327,7 +1327,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'again',
-    at: 55.7,
+    at: 60.5,
     title: 'Best of whatever',
     does: 'Play a lost round again, once a battle',
     needs: ['rivals'],
@@ -1335,7 +1335,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'shinybox',
-    at: 58.4,
+    at: 62.6,
     title: 'Off the back of a lorry',
     does: 'Twice as many epics and legendaries',
     needs: ['rivals'],
@@ -1343,7 +1343,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'league',
-    at: 61.1,
+    at: 64.7,
     title: 'World league',
     does: 'Battle the 3 biggest websites',
     needs: ['won'],
@@ -1351,7 +1351,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'nextdoor',
-    at: 63.8,
+    at: 66.8,
     title: 'Next door as well',
     does: 'Room to run 4 more',
     needs: ['shelves'],
@@ -1359,7 +1359,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'opendoor',
-    at: 66.6,
+    at: 68.8,
     title: 'All comers',
     does: 'Rivals turn up twice as often',
     needs: ['rivals'],
@@ -1367,7 +1367,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'stronger',
-    at: 69.3,
+    at: 70.9,
     title: 'Stronger tape',
     does: 'Combinations bring ×1.5',
     needs: ['mash'],
@@ -1375,7 +1375,7 @@ const RIVALS = from('rivals', 'cash', [
   },
   {
     id: 'onelogin',
-    at: 72,
+    at: 73,
     title: 'One password',
     does: 'Websites you own bring ×2',
     needs: ['redirect'],
@@ -1384,7 +1384,7 @@ const RIVALS = from('rivals', 'cash', [
   {
     // Nobody can buy this one. It's what there is for beating her.
     id: 'won',
-    at: 48,
+    at: 48.6,
     title: 'Number one',
     does: 'All visits ×3',
     needs: ['nobody'],
@@ -1397,7 +1397,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'mayor',
     purse: 'cash',
-    at: 49.6,
+    at: 50.1,
     title: 'Run for mayor',
     does: 'Give speeches for votes',
     needs: ['screen'],
@@ -1408,7 +1408,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'flag',
     purse: 'votes',
-    at: 52.5,
+    at: 52,
     title: 'Town flag',
     does: 'Pick a design',
     needs: ['mayor'],
@@ -1417,7 +1417,7 @@ const WORLD = from('world', 'visits', [
   },
   {
     id: 'rally',
-    at: 52.4,
+    at: 52,
     title: 'Rally',
     needs: ['mayor'],
     grows: 1.6,
@@ -1426,7 +1426,7 @@ const WORLD = from('world', 'visits', [
   },
   {
     id: 'statue',
-    at: 54,
+    at: 53.7,
     title: 'Statue',
     needs: ['mayor'],
     grows: 1.18,
@@ -1435,7 +1435,7 @@ const WORLD = from('world', 'visits', [
   },
   {
     id: 'mast',
-    at: 58.7,
+    at: 58.8,
     title: 'Phone mast',
     needs: ['statue'],
     grows: 1.18,
@@ -1444,7 +1444,7 @@ const WORLD = from('world', 'visits', [
   },
   {
     id: 'park',
-    at: 63.5,
+    at: 63.8,
     title: 'Theme park',
     needs: ['mast'],
     grows: 1.185,
@@ -1453,7 +1453,7 @@ const WORLD = from('world', 'visits', [
   },
   {
     id: 'satellite',
-    at: 68.2,
+    at: 68.9,
     title: 'Satellite',
     needs: ['park'],
     grows: 1.19,
@@ -1473,7 +1473,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'techco',
     purse: 'cash',
-    at: 55.5,
+    at: 56,
     title: 'Tech company',
     does: 'All visits ×2',
     needs: ['mayor'],
@@ -1496,7 +1496,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'island',
     purse: 'cash',
-    at: 56.7,
+    at: 56.8,
     title: 'Island office',
     does: 'All cash ×2',
     needs: ['mayor'],
@@ -1506,7 +1506,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'selloff',
     purse: 'votes',
-    at: 54.8,
+    at: 54.4,
     title: 'For Sale signs',
     does: 'Sell off the town, in Business',
     needs: ['mayor'],
@@ -1515,7 +1515,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'holiday',
     purse: 'votes',
-    at: 59.3,
+    at: 59.2,
     title: 'National holiday',
     does: 'All visits +5%',
     needs: ['mayor'],
@@ -1526,7 +1526,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'rename',
     purse: 'votes',
-    at: 63.8,
+    at: 64,
     title: 'Rename the town',
     does: 'Shop cash ×3',
     needs: ['mayor'],
@@ -1536,7 +1536,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'overseas',
     purse: 'votes',
-    at: 57,
+    at: 56.8,
     title: 'Overseas factory',
     does: 'Restocking is free',
     needs: ['mayor'],
@@ -1546,7 +1546,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'oil',
     purse: 'votes',
-    at: 61.5,
+    at: 61.6,
     title: 'Pond drilling',
     does: 'Unlocks oil wells',
     needs: ['mayor'],
@@ -1556,7 +1556,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'well',
     purse: 'cash',
-    at: 62.1,
+    at: 62.2,
     title: 'Oil well',
     needs: ['oil'],
     grows: 1.3,
@@ -1564,7 +1564,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'lunch',
     purse: 'cash',
-    at: 64,
+    at: 64.5,
     title: 'Lobster lunch',
     does: 'Votes ×2',
     needs: ['mayor'],
@@ -1573,7 +1573,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'president',
     purse: 'votes',
-    at: 61.5,
+    at: 62,
     title: 'Run for president',
     does: 'All visits ×4',
     needs: ['mayor'],
@@ -1585,7 +1585,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'anthem',
     purse: 'votes',
-    at: 66,
+    at: 66.4,
     title: 'National anthem',
     does: 'Pick how it goes',
     needs: ['president'],
@@ -1594,7 +1594,7 @@ const WORLD = from('world', 'visits', [
   },
   {
     id: 'parade',
-    at: 55.6,
+    at: 55.4,
     title: 'Parade',
     needs: ['mayor'],
     grows: 1.6,
@@ -1604,7 +1604,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'ballots',
     purse: 'cash',
-    at: 71.3,
+    at: 72.2,
     title: 'Spare ballot box',
     needs: ['mayor'],
     grows: 1.5,
@@ -1615,7 +1615,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'papers',
     purse: 'cash',
-    at: 67.7,
+    at: 68.3,
     title: 'Buy the papers',
     does: 'Unrest cut in half',
     needs: ['mayor'],
@@ -1624,7 +1624,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'schoolbooks',
     purse: 'votes',
-    at: 68.3,
+    at: 68.8,
     title: 'New schoolbooks',
     does: 'Posts bring ×3',
     needs: ['blog', 'mayor'],
@@ -1634,7 +1634,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'compulsory',
     purse: 'votes',
-    at: 65.5,
+    at: 66,
     title: 'Mandatory visits',
     does: 'All visits ×5',
     needs: ['president'],
@@ -1646,7 +1646,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'forest',
     purse: 'votes',
-    at: 70.5,
+    at: 71.2,
     title: 'Forest flyers',
     does: '+0.8% visits per statue',
     needs: ['statue', 'compulsory'],
@@ -1657,7 +1657,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'judges',
     purse: 'votes',
-    at: 72.8,
+    at: 73.6,
     title: 'Friendly judges',
     does: 'Taxes ×3',
     needs: ['treasury'],
@@ -1666,7 +1666,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'weather',
     purse: 'votes',
-    at: 75,
+    at: 76,
     title: 'Own the weather',
     does: 'The town sells for ×2',
     needs: ['selloff'],
@@ -1675,7 +1675,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'drones',
     purse: 'cash',
-    at: 75,
+    at: 76,
     title: 'Drones',
     does: 'Crushing protests pays ×2',
     needs: ['president'],
@@ -1685,7 +1685,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'neighbours',
     purse: 'votes',
-    at: 69.5,
+    at: 70,
     title: 'Invasion',
     does: '+0.8% visits per country',
     needs: ['compulsory'],
@@ -1697,7 +1697,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'election',
     purse: 'votes',
-    at: 73,
+    at: 73.5,
     title: 'No more elections',
     does: 'All visits ×5',
     needs: ['neighbours'],
@@ -1709,7 +1709,7 @@ const WORLD = from('world', 'visits', [
   {
     id: 'crown',
     purse: 'votes',
-    at: 76,
+    at: 77,
     title: 'The crown',
     does: 'Make me king of everywhere',
     needs: ['election'],
@@ -1726,7 +1726,7 @@ const WORLD = from('world', 'visits', [
 const BETTER = from('site', 'visits', [
   {
     id: 'coloured',
-    at: 4.7,
+    at: 4.2,
     title: 'Coloured stickers',
     does: 'Stickers ×2',
     needs: ['sticker'],
@@ -1736,7 +1736,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'sizes',
-    at: 8.5,
+    at: 7.3,
     title: 'Bigger stickers',
     does: 'Stickers ×2',
     needs: ['sticker'],
@@ -1746,7 +1746,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'movable',
-    at: 21.4,
+    at: 15.2,
     title: 'Movable stickers',
     does: '+0.4% visits per sticker',
     needs: ['sticker'],
@@ -1756,7 +1756,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'hats',
-    at: 16.2,
+    at: 10.2,
     title: 'Duck hats',
     does: 'Pick what they wear',
     needs: ['duck'],
@@ -1766,7 +1766,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'askers',
-    at: 14.5,
+    at: 9.5,
     title: 'Signed questions',
     does: 'Answers ×2',
     needs: ['answer'],
@@ -1776,7 +1776,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'trays',
-    at: 23.1,
+    at: 17.2,
     title: 'Seed trays',
     does: 'Plots ×2',
     needs: ['plot'],
@@ -1786,7 +1786,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'flags',
-    at: 31.7,
+    at: 27.1,
     title: 'Little flags',
     does: 'Countries ×2',
     needs: ['place'],
@@ -1796,7 +1796,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'detailed',
-    at: 32.6,
+    at: 28.1,
     title: 'Detailed stickers',
     does: '+0.2% visits per sticker',
     needs: ['sticker'],
@@ -1806,7 +1806,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'ducklings',
-    at: 35.2,
+    at: 31.1,
     title: 'Ducklings',
     does: '+0.4% visits per duck',
     needs: ['duck'],
@@ -1816,7 +1816,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'flights',
-    at: 40.3,
+    at: 37.1,
     title: 'Flight paths',
     does: 'Countries ×2',
     needs: ['place'],
@@ -1826,7 +1826,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'playbills',
-    at: 42.9,
+    at: 40.1,
     title: 'Film posters',
     does: 'Films ×2',
     needs: ['film'],
@@ -1836,7 +1836,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'googly',
-    at: 44.6,
+    at: 42.1,
     title: 'Googly eyes',
     does: '+0.2% visits per sticker',
     needs: ['sticker'],
@@ -1846,7 +1846,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'bees',
-    at: 48.1,
+    at: 46.1,
     title: 'Beehives',
     does: '+0.4% visits per plot',
     needs: ['plot'],
@@ -1856,7 +1856,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'fountain',
-    at: 49.8,
+    at: 48.1,
     title: 'Fountain',
     does: '+0.2% visits per duck',
     needs: ['duck'],
@@ -1866,7 +1866,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'subtitles',
-    at: 50.7,
+    at: 49.1,
     title: 'Subtitles',
     does: 'Films ×2',
     needs: ['film'],
@@ -1876,7 +1876,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'scores',
-    at: 53.2,
+    at: 52.1,
     title: 'High scores',
     does: 'Arcade games ×2',
     needs: ['game'],
@@ -1886,7 +1886,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'rowboat',
-    at: 58.4,
+    at: 58,
     title: 'Pedal boat',
     does: '+0.2% visits per duck',
     needs: ['duck'],
@@ -1896,7 +1896,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'maze',
-    at: 60.1,
+    at: 60,
     title: 'Maize maze',
     does: '+0.2% visits per plot',
     needs: ['plot'],
@@ -1906,7 +1906,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'extralids',
-    at: 61.8,
+    at: 62,
     title: 'Extra lids',
     does: 'Arcade games ×3',
     needs: ['game'],
@@ -1916,7 +1916,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'zoomlens',
-    at: 59.3,
+    at: 59,
     title: 'Zoom lenses',
     does: 'Cameras ×2',
     needs: ['camera'],
@@ -1926,7 +1926,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'citylights',
-    at: 66.1,
+    at: 67,
     title: 'City lights',
     does: '+0.2% visits per country',
     needs: ['place'],
@@ -1936,7 +1936,7 @@ const BETTER = from('site', 'visits', [
   },
   {
     id: 'facefinder',
-    at: 67,
+    at: 68,
     title: 'Face finder',
     does: 'Cameras ×3',
     needs: ['camera'],
@@ -1953,7 +1953,7 @@ const BETTER = from('site', 'visits', [
 const BUTTON = from('site', 'visits', [
   {
     id: 'bigbutton',
-    at: 2.1,
+    at: 1.9,
     title: 'Bigger button',
     does: '+6 visits per click',
     click: 6,
@@ -1962,7 +1962,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'ripples',
-    at: 7,
+    at: 6.1,
     title: 'Ripples',
     clickShare: 0.003,
     shows: '.refresh',
@@ -1970,7 +1970,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'bulb',
-    at: 7.6,
+    at: 6.7,
     title: 'Light bulb',
     grows: 3,
     clickShare: 0.0003,
@@ -1979,7 +1979,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'tenth',
-    at: 11.9,
+    at: 8.6,
     title: 'Loyalty card',
     does: 'Every 10th click is worth ×5',
     shows: '.refresh',
@@ -1987,7 +1987,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'odometer',
-    at: 24,
+    at: 18.2,
     title: 'Click counter',
     does: 'The more you’ve clicked, the more clicks are worth',
     shows: '.refresh',
@@ -1995,7 +1995,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'hotter',
-    at: 28.3,
+    at: 23.2,
     title: 'Hotter streak',
     does: 'Keep clicking for up to ×5',
     needs: ['warm'],
@@ -2004,7 +2004,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'echo',
-    at: 37.8,
+    at: 34.1,
     title: 'Echo',
     clickShare: 0.006,
     shows: '.refresh',
@@ -2012,7 +2012,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'cannon',
-    at: 39.5,
+    at: 36.1,
     title: 'Confetti cannon',
     does: '1 click in 10 is worth ×15',
     needs: ['confetti'],
@@ -2021,7 +2021,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'rockets',
-    at: 51.5,
+    at: 50.1,
     title: 'Rockets',
     does: 'Every 10th click is worth ×10',
     needs: ['tenth'],
@@ -2030,7 +2030,7 @@ const BUTTON = from('site', 'visits', [
   },
   {
     id: 'velvet',
-    at: 55.8,
+    at: 55,
     title: 'Velvet rope',
     needs: ['glass'],
     clickShare: 0.012,
@@ -2043,7 +2043,7 @@ const BUTTON = from('site', 'visits', [
 const GRANDER = from('world', 'visits', [
   {
     id: 'goldplate',
-    at: 57.2,
+    at: 57.1,
     title: 'Gold plating',
     does: 'Statues ×2',
     needs: ['statue'],
@@ -2052,7 +2052,7 @@ const GRANDER = from('world', 'visits', [
   },
   {
     id: 'morebars',
-    at: 60.3,
+    at: 60.5,
     title: 'Bigger dishes',
     does: 'Phone masts ×2',
     needs: ['mast'],
@@ -2061,7 +2061,7 @@ const GRANDER = from('world', 'visits', [
   },
   {
     id: 'plinths',
-    at: 61.9,
+    at: 62.2,
     title: 'Taller statues',
     does: '+0.4% visits per statue',
     needs: ['statue'],
@@ -2070,7 +2070,7 @@ const GRANDER = from('world', 'visits', [
   },
   {
     id: 'coaster',
-    at: 65.1,
+    at: 65.5,
     title: 'Rollercoasters',
     does: 'Theme parks ×2',
     needs: ['park'],
@@ -2079,7 +2079,7 @@ const GRANDER = from('world', 'visits', [
   },
   {
     id: 'horns',
-    at: 66.7,
+    at: 67.2,
     title: 'Loudspeakers',
     does: '+0.4% visits per phone mast',
     needs: ['mast'],
@@ -2088,7 +2088,7 @@ const GRANDER = from('world', 'visits', [
   },
   {
     id: 'spaceads',
-    at: 69.8,
+    at: 70.6,
     title: 'Space adverts',
     does: 'Satellites ×2',
     needs: ['satellite'],
@@ -2097,7 +2097,7 @@ const GRANDER = from('world', 'visits', [
   },
   {
     id: 'nightshow',
-    at: 71.4,
+    at: 72.3,
     title: 'Fireworks every night',
     does: '+0.4% visits per theme park',
     needs: ['park'],
@@ -2106,7 +2106,7 @@ const GRANDER = from('world', 'visits', [
   },
   {
     id: 'beams',
-    at: 73,
+    at: 74,
     title: 'Spotlights from space',
     does: 'Satellites ×3',
     needs: ['satellite'],
