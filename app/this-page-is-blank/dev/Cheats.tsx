@@ -9,7 +9,6 @@ import {
   change,
   cheating,
   fill,
-  keepPrices,
   letGo,
   mine,
   putBy,
@@ -51,7 +50,6 @@ const Cheats = () => {
   const minutes = useGame(({ state }) => Math.floor(state.playedFor / 60))
   const stage = useGame(({ state }) => state.stage)
 
-  useEffect(() => keepPrices(game), [game])
   useEffect(() => {
     const timer = setTimeout(() => {
       const { buys } = cheating()

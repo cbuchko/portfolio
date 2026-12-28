@@ -1,3 +1,28 @@
+/** It goes on a good deal longer than anybody thought it would. */
+const FIRSTS = [
+  ['', ''],
+  ['un', 'U'],
+  ['duo', 'D'],
+  ['tre', 'T'],
+  ['quattuor', 'Qa'],
+  ['quin', 'Qi'],
+  ['sex', 'Sx'],
+  ['septen', 'Sp'],
+  ['octo', 'Oc'],
+  ['novem', 'No'],
+]
+const TENS = [
+  ['vigintillion', 'Vg'],
+  ['trigintillion', 'Tg'],
+  ['quadragintillion', 'Qg'],
+  ['quinquagintillion', 'Qq'],
+  ['sexagintillion', 'Sg'],
+  ['septuagintillion', 'St'],
+  ['octogintillion', 'Og'],
+  ['nonagintillion', 'Ng'],
+]
+  .flatMap(([name, letters]) => FIRSTS.map(([a, b]) => [a + name, b + letters]))
+  .slice(1)
 const NAMES = [
   '',
   'thousand',
@@ -21,6 +46,7 @@ const NAMES = [
   'octodecillion',
   'novemdecillion',
   'vigintillion',
+  ...TENS.map(([one]) => one),
 ]
 const SHORT = [
   '',
@@ -45,6 +71,7 @@ const SHORT = [
   'Od',
   'Nd',
   'Vg',
+  ...TENS.map(([, one]) => one),
 ]
 
 const split = (value: number): [number, number] => {

@@ -62,19 +62,6 @@ export const fill = (game: Game, purses: Purse[]) => {
   }
 }
 
-/** New things ask for some of whatever's been saved up, and none of this has been. */
-export const keepPrices = (game: Game) => {
-  const settle = game['settle']
-  game['settle'] = (dt: number) => {
-    const { endless } = now
-    if (!endless.length) return settle.call(game, dt)
-    game.purse = (one) => (endless.includes(one.purse) ? 0 : purse.call(game, one))
-    settle.call(game, dt)
-    game.purse = purse
-  }
-  const { purse } = game
-}
-
 export const buyEverything = (game: Game) => {
   // Buying some of it is what puts the rest of it on the list, so it's only what's there now.
   const all = UPGRADES.filter((one) => {

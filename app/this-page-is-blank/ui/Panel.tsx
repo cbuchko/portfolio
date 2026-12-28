@@ -194,6 +194,8 @@ const Going = () => {
 
 type Amount = 1 | 10 | 'max'
 
+const perClick = (much: number) => `+${short(Math.max(1, much))} visits per click`
+
 /** How long something's on the list before it stops being pointed out. */
 const NOTICED = 25
 
@@ -270,7 +272,10 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
     if (id === 'well' || id === 'tax') return `+${money(game.makes(id, many))} per second`
     if (one.votes)
       return `+${short(game.votes(id, game.count(id) + many) - game.votes(id))} votes per second`
-    return one.brings || one.clicks ? `+${short(game.gain(one, many).perSecond)} per second` : ''
+    if (one.brings || one.clicks) return `+${short(game.gain(one, many).perSecond)} per second`
+    // These go up with everything else, so there's no one number that would stay true.
+    if (one.clickShare) return perClick(game.gain(one, many).perClick)
+    return ''
   })
   // These go by how many there are, so it says what that comes to.
   const comes = useGame((game) =>
@@ -317,6 +322,10 @@ const SAYS: Record<number, string[]> = {
   13: ['♪', '♫', '♬'],
 }
 
+/** What one of them's worth right now, when it goes by how much is coming in. */
+const PerClick = ({ share }: { share: number }) =>
+  useGame((game) => perClick(game.clicksFrom(share)))
+
 /** The ones that ask which. */
 const Choose = ({ id }: { id: string }) => {
   const { act } = useRunner()
@@ -337,7 +346,7 @@ const Choose = ({ id }: { id: string }) => {
         <Price {...price} />
       </div>
       <div className="swatches">
-        {LOOKS[one.picks!].map(({ name, does }, look) => (
+        {LOOKS[one.picks!].map(({ name, does, clickShare }, look) => (
           <button
             key={name}
             aria-disabled={!can}
@@ -346,7 +355,7 @@ const Choose = ({ id }: { id: string }) => {
           >
             <i data-says={SAYS[one.picks!]?.[look]}>{SAYS[one.picks!]?.[look]}</i>
             <b>{name}</b>
-            <small>{does}</small>
+            <small>{clickShare ? <PerClick share={clickShare} /> : does}</small>
           </button>
         ))}
       </div>
@@ -407,7 +416,17 @@ const Next = ({ id }: { id: string }) => {
 /** Enough of them in the list that it's worth buying them by the handful. */
 const HANDFUL = 5
 
-const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
+const NONE: string[] = []
+const More = ({
+  tab,
+  also = NONE,
+  children,
+}: {
+  tab: Tab
+  /** Anything else there's always another one of. */
+  also?: string[]
+  children?: ReactNode
+}) => {
   const list = useGame((game) => {
     const { owned, next } = game.more(tab)
     return `${next?.id ?? ''}|${owned.map(({ id }) => id).join(' ')}`
@@ -419,7 +438,7 @@ const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
   )
   const shops = useGame((game) => game.has('autobuy')) && tab !== 'mine'
   const [amount, setAmount] = useState<Amount>(1)
-  if (!next && !owned.length && !children) return null
+  if (!next && !owned.length && !also.length && !children) return null
   return (
     <section className="more">
       <div className="heading amounts">
@@ -437,7 +456,7 @@ const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
       </div>
       <ul className="rows">
         {next && <Next key={next} id={next} />}
-        {owned.map((id) => (
+        {[...owned, ...also].map((id) => (
           <Buy key={id} id={id} amount={amount} />
         ))}
       </ul>
@@ -448,7 +467,9 @@ const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
 
 const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
   const worldly = useGame((game) => game.has('screen'))
-  const { once } = useOpen('site')
+  const { once, again } = useOpen('site')
+  // She's the only thing left between here and there.
+  const table = useGame((game) => game.has('table') && !game.has('won'))
   return (
     <>
       <Once ids={once} />
@@ -457,7 +478,12 @@ const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
           The site’s finished. <b>What’s next is in World</b>
         </button>
       )}
-      <More tab="site" />
+      {!once.length && table && (
+        <button className="onward" onClick={() => go('rivals')}>
+          That’s everything up. <b>Next is The Kitchen Table, in Rivals</b>
+        </button>
+      )}
+      <More tab="site" also={again} />
     </>
   )
 }

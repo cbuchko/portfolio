@@ -123,7 +123,7 @@ export const press = (game: Game) => {
   if (!theirs(game)) return
   const amount = rates(game).perClick * swing(game)
   keep(game, amount)
-  game.emit({ type: 'click', amount, crit: false, byHand: true })
+  game.emit({ type: 'click', amount, crit: false, byHand: true, tenth: false })
 }
 
 /** Whether something's on the list yet. A thing to stop him with turns up once there's a use for it. */

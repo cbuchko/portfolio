@@ -283,6 +283,8 @@ export type GameState = {
     hot: { draft: number } | null
     /** Which time round it's already been decided whether anything's popular. */
     asked: number
+    /** Which time round it last came out by itself. */
+    shown: number
     /** Whether it's been got out to write on, and how long the last wait was. */
     out: boolean
     waits: number
@@ -374,6 +376,8 @@ export type GameState = {
   town: { lots: Lot[]; next: number; listed: number; sold: number }
   /** What things were going for when they first came up, so the price never moves after that. */
   asked: Record<string, number>
+  /** What the first of each thing there's always another one of brings in, settled the same way. */
+  brings: Record<string, number>
   /** Where the stickers that have been moved were put. */
   stuck: Record<number, [x: number, y: number]>
   planet: Fight
@@ -384,7 +388,7 @@ export type Lot = { id: number; thing: number; size: number; votes: number }
 
 /** Things that happened, for whoever draws and plays them. */
 export type GameEvent =
-  | { type: 'click'; amount: number; crit: boolean; byHand: boolean }
+  | { type: 'click'; amount: number; crit: boolean; byHand: boolean; tenth: boolean }
   | { type: 'gain'; from: string; amount: number; purse: Purse }
   | { type: 'bought'; id: string; first: boolean }
   | { type: 'milestone'; id: string }
