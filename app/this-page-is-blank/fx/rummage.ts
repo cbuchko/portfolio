@@ -1,5 +1,24 @@
 import type { Mood } from '../game/types'
 import { art, mix, type Pen } from './brush'
+import {
+  along,
+  both,
+  ellipse,
+  fill,
+  inside,
+  INK,
+  lampOver,
+  part,
+  pathOf,
+  ring,
+  SHADE,
+  shadow,
+  stroke,
+  tube,
+  coatOf,
+  type Flow,
+  type Spot,
+} from './coat'
 import { drawCrown, furOver } from './crown'
 
 /**
@@ -10,18 +29,10 @@ import { drawCrown, furOver } from './crown'
  * He's 100 wide and 125 tall, and he looks straight out of it.
  */
 
-const INK = '#241b26'
 export const FUR = '#a39a9c'
 export const DARK = '#4a414b'
 const PALE = '#f6eee3'
 const EAR = '#d9a7a0'
-/** What a shadow's made of. */
-const SHADE = '32 20 44'
-
-export type Spot = readonly [x: number, y: number]
-/** Which way the hair lies, from anywhere on him. */
-type Flow = (x: number, y: number) => Spot
-
 /** How it's got up. All of it creeps in, over the whole of the game. */
 export type Pose = {
   mood?: Mood
@@ -37,210 +48,6 @@ export type Pose = {
   tail?: 'left' | 'right'
   /** Half of him, for when his head has to be able to go off and do things. */
   only?: 'head' | 'body'
-}
-
-// ————————————————————————————————————————————————— how he's made
-
-const PATHS = new Map<string, Path2D>()
-const pathOf = (text: string) => {
-  let path = PATHS.get(text)
-  if (!path) PATHS.set(text, (path = new Path2D(text)))
-  return path
-}
-
-/** The right half of something, from the top of it to the bottom, and then the same back up again. */
-const both = (x: number, y: number, ...curves: number[][]) => {
-  let back = ''
-  let [px, py] = [x, y]
-  for (const [ax, ay, bx, by, cx, cy] of curves) {
-    back = `C${100 - bx} ${by} ${100 - ax} ${ay} ${100 - px} ${py} ${back}`
-    ;[px, py] = [cx, cy]
-  }
-  return `M${x} ${y} ${curves.map((one) => `C${one.join(' ')}`).join(' ')} ${px === 50 ? '' : `L${100 - px} ${py}`} ${back}Z`
-}
-
-/** Somewhere along a curve, and which way it's going there. */
-const along = ([a, b, c, d]: readonly Spot[], t: number) => {
-  const u = 1 - t
-  const at = (i: 0 | 1) =>
-    u ** 3 * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t ** 3 * d[i]
-  const goes = (i: 0 | 1) =>
-    3 * u * u * (b[i] - a[i]) + 6 * u * t * (c[i] - b[i]) + 3 * t * t * (d[i] - c[i])
-  const [gx, gy] = [goes(0), goes(1)]
-  const long = Math.hypot(gx, gy) || 1
-  return { x: at(0), y: at(1), gx: gx / long, gy: gy / long }
-}
-/** Something long and round, as wide as it says it is at every part of it, and round at both ends. */
-const tube = (spine: readonly Spot[], wide: (t: number) => number, from = 0, to = 1) => {
-  const STEPS = 40
-  const sides: string[][] = [[], []]
-  for (let step = 0; step <= STEPS; step++) {
-    const t = from + ((to - from) * step) / STEPS
-    const { x, y, gx, gy } = along(spine, t)
-    for (const side of [0, 1]) {
-      const out = (wide(t) / 2) * (side ? 1 : -1)
-      sides[side].push(`${(x - gy * out).toFixed(2)} ${(y + gx * out).toFixed(2)}`)
-    }
-  }
-  const [left, right] = sides
-  const round = (t: number) => (wide(t) / 2).toFixed(2)
-  const [first, last] = [round(from), round(to)]
-  return `M${left.join('L')}A${last} ${last} 0 0 1 ${right.at(-1)}L${right.reverse().join('L')}A${first} ${first} 0 0 1 ${left[0]}Z`
-}
-/** A ring round something like that. It bends the way it would if the thing's round. */
-const ring = (
-  spine: readonly Spot[],
-  wide: (t: number) => number,
-  from: number,
-  to: number,
-  spare = 0,
-  tip = false
-) => {
-  const across = (t: number, back: boolean) => {
-    const bend = back && tip ? 24 : 1.6
-    const { x, y, gx, gy } = along(spine, t)
-    const out = (wide(t) / 2 + spare) * (back ? -1 : 1)
-    const at = (side: number, on: number) =>
-      `${(x + gy * out * side + gx * on).toFixed(2)} ${(y - gx * out * side + gy * on).toFixed(2)}`
-    return `${at(1, 0)}Q${at(0, bend * 2)} ${at(-1, 0)}`
-  }
-  return `M${across(from, false)}L${across(to, true)}Z`
-}
-
-// ————————————————————————————————————————————————— his coat
-
-type Coat = { edge: Path2D; dark: Path2D; light: Path2D }
-const COATS = new Map<string, Coat>()
-let tester: Pen | null = null
-/**
- * The hair on a part of him. Each one's thick where it grows and nothing at the end of it. The ones
- * round the edge are kept apart, because they go on behind and they're what makes it look soft.
- */
-const coatOf = (text: string, [x, y, w, h]: number[], flow: Flow, long: number) => {
-  const before = COATS.get(text)
-  if (before) return before
-  tester ??= document.createElement('canvas').getContext('2d')!
-  const path = pathOf(text)
-  const coat: Coat = { edge: new Path2D(), dark: new Path2D(), light: new Path2D() }
-  let seed = 11
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const hair = (to: Path2D, px: number, py: number, dx: number, dy: number, thick: number) => {
-    const size = Math.hypot(dx, dy) || 1
-    const [nx, ny] = [(-dy / size) * thick, (dx / size) * thick]
-    // They all bend a bit, and always downhill.
-    const [mx, my] = [px + dx * 0.55, py + dy * 0.5 - size * 0.06]
-    to.moveTo(px - nx, py - ny)
-    to.quadraticCurveTo(mx - nx * 0.7, my - ny * 0.7, px + dx, py + dy)
-    to.quadraticCurveTo(mx + nx * 0.7, my + ny * 0.7, px + nx, py + ny)
-  }
-  for (let left = Math.min(5200, w * h * 1.7); left > 0; left -= 1) {
-    const px = x + random() * w
-    const py = y + random() * h
-    if (!tester.isPointInPath(path, px, py)) continue
-    const [fx, fy] = flow(px, py)
-    const size = Math.hypot(fx, fy) || 1
-    const reach = (long * (0.65 + random() * 0.7)) / size
-    const stray = (random() - 0.5) * 0.5
-    const dx = (fx - fy * stray) * reach
-    const dy = (fy + fx * stray) * reach
-    if (!tester.isPointInPath(path, px + dx, py + dy))
-      hair(coat.edge, px, py, dx * 1.05, dy * 1.05, 0.62)
-    else if (random() < 0.42) hair(random() < 0.55 ? coat.dark : coat.light, px, py, dx, dy, 0.2)
-  }
-  COATS.set(text, coat)
-  return coat
-}
-
-type Lamp = CanvasGradient | null
-/** Up on the left, the way a photographer would have it. By the end, it's from underneath. */
-const lampOver = (pen: Pen, x: number, y: number, reach: number): Lamp => {
-  if (art.level < 4) return null
-  const under = Math.min(1, Math.max(0, (art.sly - 0.5) * 2))
-  const lamp = pen.createRadialGradient(
-    x - reach * (0.34 - 0.2 * under),
-    y - reach * (0.46 - 0.86 * under),
-    0,
-    x - reach * 0.08,
-    y - reach * (0.12 - 0.3 * under),
-    reach * 1.16
-  )
-  lamp.addColorStop(0, `rgb(255 250 240 / ${0.3 - 0.06 * under})`)
-  lamp.addColorStop(0.45, 'rgb(255 250 240 / 0)')
-  lamp.addColorStop(0.5, `rgb(${SHADE} / 0)`)
-  lamp.addColorStop(0.78, `rgb(${SHADE} / ${0.15 + 0.1 * under})`)
-  lamp.addColorStop(1, `rgb(${SHADE} / ${0.42 + 0.18 * under})`)
-  return lamp
-}
-
-type Furry = { box: number[]; flow: Flow; long?: number }
-/** One part of him: what colour it is, the hair on it, and the light on all of that. */
-const part = (pen: Pen, text: string, colour: string, lamp: Lamp, furry?: Furry) => {
-  const path = pathOf(text)
-  const coat =
-    furry && art.level > 4 ? coatOf(text, furry.box, furry.flow, furry.long ?? 3.4) : null
-  if (coat) {
-    pen.fillStyle = colour
-    pen.fill(coat.edge)
-    if (lamp) {
-      pen.fillStyle = lamp
-      pen.fill(coat.edge)
-    }
-  }
-  pen.fillStyle = colour
-  pen.fill(path)
-  if (coat) {
-    pen.fillStyle = `rgb(${SHADE} / 0.2)`
-    pen.fill(coat.dark)
-    pen.fillStyle = 'rgb(255 250 240 / 0.26)'
-    pen.fill(coat.light)
-  }
-  if (!lamp) return
-  pen.fillStyle = lamp
-  pen.fill(path)
-}
-const fill = (pen: Pen, text: string, colour: string | CanvasGradient) => {
-  pen.fillStyle = colour
-  pen.fill(pathOf(text))
-}
-const stroke = (pen: Pen, text: string, colour: string, width: number) => {
-  pen.strokeStyle = colour
-  pen.lineWidth = width
-  pen.lineCap = pen.lineJoin = 'round'
-  pen.stroke(pathOf(text))
-}
-/** Draws something that never comes out over the edge of something else. */
-const inside = (pen: Pen, text: string, draw: () => void) => {
-  pen.save()
-  pen.clip(pathOf(text))
-  draw()
-  pen.restore()
-}
-/** A soft shadow, squashed to whatever size it needs to be. */
-const shadow = (pen: Pen, x: number, y: number, rx: number, ry: number, much: number) => {
-  pen.save()
-  pen.translate(x, y)
-  pen.scale(rx, ry)
-  if (art.level < 4) {
-    pen.fillStyle = `rgb(${SHADE} / ${much * 0.42})`
-    pen.beginPath()
-    pen.arc(0, 0, 0.8, 0, Math.PI * 2)
-  } else {
-    const soft = pen.createRadialGradient(0, 0, 0, 0, 0, 1)
-    soft.addColorStop(0, `rgb(${SHADE} / ${much})`)
-    soft.addColorStop(0.55, `rgb(${SHADE} / ${much * 0.55})`)
-    soft.addColorStop(1, `rgb(${SHADE} / 0)`)
-    pen.fillStyle = soft
-    pen.beginPath()
-    pen.arc(0, 0, 1, 0, Math.PI * 2)
-  }
-  pen.fill()
-  pen.restore()
-}
-const ellipse = (pen: Pen, x: number, y: number, rx: number, ry: number, colour: string) => {
-  pen.fillStyle = colour
-  pen.beginPath()
-  pen.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, Math.PI * 2)
-  pen.fill()
 }
 
 // ————————————————————————————————————————————————— his head

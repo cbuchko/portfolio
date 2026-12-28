@@ -1,7 +1,9 @@
 import { shot, type Place, type Thing } from '../game/shots'
 import type { Who } from '../game/types'
-import { art, drawnAs, FLAT, mix, type Art, type Pen } from './brush'
-import { drawArm, drawFace, drawHand, drawLive, drawRaccoon, type Pose, type Spot } from './rummage'
+import { art, drawnAs, FLAT, type Art, type Pen } from './brush'
+import type { Spot } from './coat'
+import { FRIENDS } from './friends'
+import { drawArm, drawFace, drawHand, drawLive, drawRaccoon, type Pose } from './rummage'
 
 /**
  * Every photograph on the site, all drawn here from the same few parts. They are nearly all of the
@@ -14,39 +16,6 @@ const TALL = 1.25
 
 type Bounds = [x: number, y: number, w: number, h: number]
 
-/** Whatever has fur, or feathers, near enough. */
-const FURRY = new Set<string>()
-const HAIRS = new Map<string, Path2D[]>()
-let tester: Pen | null = null
-/** Three lots of hair for a shape: its own colour, which frays the edge, then dark, then light. */
-const hairs = (key: string, path: Path2D, [x, y, w, h]: Bounds) => {
-  const before = HAIRS.get(key)
-  if (before) return before
-  tester ??= document.createElement('canvas').getContext('2d')!
-  const lots = [new Path2D(), new Path2D(), new Path2D()]
-  let seed = 7
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  // Drawn round nothing in particular, so it's an ear.
-  const ear = Math.abs(x + w / 2) < 2
-  for (let left = Math.min(2200, w * h * 0.55); left > 0; left -= 1) {
-    const px = x + random() * w
-    const py = y + random() * h
-    if (!tester.isPointInPath(path, px, py)) continue
-    // Away from the nose on a face, and down everywhere else.
-    let dx = ear ? px * 0.3 : px - 50
-    let dy = ear ? -8 : py < 78 ? py - 61 : 16
-    const long = Math.hypot(dx, dy) || 1
-    const reach = (1.5 + random() * 1.7) / long
-    dx = dx * reach + (random() - 0.5) * 0.9
-    dy = dy * reach + (random() - 0.5) * 0.9
-    const lot = lots[Math.floor(random() * 3)]
-    lot.moveTo(px, py)
-    lot.quadraticCurveTo(px + dx * 0.6, py + dy * 0.5, px + dx, py + dy + 0.4)
-  }
-  HAIRS.set(key, lots)
-  return lots
-}
-
 /** Fills it in, and then does whatever else there's the skill for. */
 const paint = (pen: Pen, key: string, path: Path2D, bounds: Bounds | null, colour: string) => {
   pen.fillStyle = colour
@@ -54,18 +23,6 @@ const paint = (pen: Pen, key: string, path: Path2D, bounds: Bounds | null, colou
   if (art.level < 4 || !bounds || colour.startsWith('rgb')) return
   const [x, y, w, h] = bounds
   if (w * h < 24) return
-  if (art.level > 4 && FURRY.has(colour) && w * h > 120) {
-    const [own, dark, light] = hairs(key, path, bounds)
-    pen.lineCap = 'round'
-    pen.lineWidth = 0.55
-    pen.strokeStyle = colour
-    pen.stroke(own)
-    pen.lineWidth = 0.42
-    pen.strokeStyle = 'rgb(30 16 40 / 0.3)'
-    pen.stroke(dark)
-    pen.strokeStyle = 'rgb(255 250 240 / 0.38)'
-    pen.stroke(light)
-  }
   // Lit from up on the left, the way a photographer would. By the end, it's from underneath.
   const under = Math.min(1, Math.max(0, (art.sly - 0.5) * 2))
   const light = pen.createRadialGradient(
@@ -421,311 +378,21 @@ const behind = (pen: Pen, thing: Thing) => {
 
 // ————————————————————————————————————————————————— them
 
-const INK = '#241b26'
-
-/**
- * Everybody else's eyes. They haven't got a mask to be seen against. `lid` is the colour of the
- * eyelids, and they come down further the longer anybody has worked here.
- */
-const eyes = (pen: Pen, x: number, y: number, wide: number, size = 1, lid = '', room = 1) => {
-  const { sly } = art
-  for (const side of [-1, 1]) {
-    const at = x + side * wide
-    oval(pen, at, y, (4.4 - sly * 1.9) * size, (5.4 - sly * 1.9) * size, INK)
-    oval(pen, at + 1.3 * size, y - 2 * size, (1.7 - sly) * size, (1.9 - sly) * size, '#ffffff')
-    if (!lid || sly < 0.08) continue
-    pen.save()
-    pen.translate(at, y)
-    pen.rotate(side * (0.05 + sly * 0.28))
-    const reach = 7.4 * size * room
-    // Only over the eye itself.
-    pen.beginPath()
-    pen.arc(0, 0, reach, 0, Math.PI * 2)
-    pen.clip()
-    box(pen, -reach, -reach * 1.5, reach * 2, reach * (0.55 + sly * 0.72), lid)
-    pen.restore()
-  }
-}
 /** Whether they've got to the point where something else shows. */
 const gone = (from: number) => art.sly > from
 
-for (const colour of [
-  '#8694b0',
-  '#b4bfd4',
-  '#5a4a52',
-  '#77646d',
-  '#fdfdfd',
-  '#e3e6ea',
-  '#e2493f',
-  '#2f9e6b',
-  '#ee9f45',
-  '#fff1dc',
-  '#c9925c',
-  '#fbeedd',
-  '#7d5230',
-  '#23242c',
-  '#f4f5f8',
-  '#8f6d4f',
-  '#ecd9b8',
-  '#cda683',
-  '#f6e9d6',
-])
-  FURRY.add(colour)
-
-const FRIENDS: Record<Who, { place: Place; draw: (pen: Pen) => void }> = {
-  pigeon: {
-    place: 'office',
-    draw: (pen) => {
-      line(pen, 'M42 100 V112 M58 100 V112 M36 113 H46 M54 113 H64', '#e58a6a', 3.6)
-      shape(pen, 'M70 82 L94 98 L74 102 Z', '#5d6b86')
-      oval(pen, 50, 82, 29, 25, '#8694b0')
-      oval(pen, 50, 90, 19, 16, '#b4bfd4')
-      shape(pen, 'M26 66 C30 78 70 78 74 66 L70 52 H30 Z', '#4e9a83')
-      shape(pen, 'M30 58 C36 66 64 66 70 58 L68 50 H32 Z', '#8a6bb0')
-      oval(pen, 50, 42, 21, 21, '#8694b0')
-      const iris = mix('#ffb35c', '#f0442e', art.sly)
-      oval(pen, 39, 41, 6.6, 7.4, iris)
-      oval(pen, 61, 41, 6.6, 7.4, iris)
-      eyes(pen, 50, 41, 11, 0.9, '#8694b0', 1.15)
-      shape(pen, 'M44 47 H56 L50 58 Z', '#3d3a45')
-      oval(pen, 50, 47.5, 6, 3, '#ffffff')
-      line(pen, 'M24 74 C20 86 26 96 36 98 M76 74 C80 86 74 96 64 98', '#5d6b86', 6)
-    },
-  },
-  mole: {
-    place: 'park',
-    draw: (pen) => {
-      oval(pen, 50, 114, 44, 9, '#7a5230')
-      oval(pen, 50, 80, 31, 37, '#5a4a52')
-      oval(pen, 50, 92, 20, 22, '#77646d')
-      shape(pen, 'M24 48 C24 20 76 20 76 48 Z', '#ffcb2f')
-      box(pen, 18, 45, 64, 6, '#e5a915', 3)
-      box(pen, 45, 23, 10, 22, '#e5a915', 3)
-      // It can't see. Later on, it turns out that it can.
-      if (gone(0.4))
-        for (const x of [38, 62]) {
-          oval(pen, x, 60, 1.5 + art.sly * 3.4, 1.5 + art.sly * 3.4, '#ffffff')
-          oval(pen, x, 60, 1.4, 1.6, INK)
-        }
-      else line(pen, 'M34 61 Q38 57.5 42 61 M58 61 Q62 57.5 66 61', '#ffffff', 2.6)
-      oval(pen, 50, 72, 13, 9, '#e8a79c')
-      oval(pen, 50, 68, 7, 5, '#d4695f')
-      line(pen, 'M44 77 Q50 81 56 77', INK, 2)
-      for (const side of [-1, 1]) {
-        oval(pen, 50 + side * 30, 95, 10, 11, '#e8a79c')
-        for (const claw of [-6, 0, 6])
-          line(pen, `M${50 + side * 30 + claw} 102 v${7 + art.sly * 6}`, '#f6eee3', 3 - art.sly)
-      }
-    },
-  },
-  frog: {
-    place: 'studio',
-    draw: (pen) => {
-      oval(pen, 22, 103, 17, 10, '#4c8f3f')
-      oval(pen, 78, 103, 17, 10, '#4c8f3f')
-      oval(pen, 50, 90, 33, 24, '#69b352')
-      oval(pen, 50, 96, 23, 17, '#dcedb5')
-      oval(pen, 30, 43, 13, 13, '#69b352')
-      oval(pen, 70, 43, 13, 13, '#69b352')
-      oval(pen, 50, 63, 38, 24, '#69b352')
-      oval(pen, 30, 42, 8.6, 9, '#ffffff')
-      oval(pen, 70, 42, 8.6, 9, '#ffffff')
-      eyes(pen, 50, 42, 20, 1.05, '#69b352', 1.3)
-      const up = 65 - art.sly * 9
-      line(pen, `M${20 - art.sly * 5} ${up} C34 78 66 78 ${80 + art.sly * 5} ${up}`, '#33692a', 3)
-      if (gone(0.55))
-        for (let x = 28; x < 74; x += 6)
-          shape(pen, `M${x} ${73 - Math.abs(50 - x) * 0.12} l4 0 l-2 4 Z`, '#ffffff')
-      line(pen, 'M57 73 C58 84 66 88 74 86', '#ee7f86', 7)
-      box(pen, 71, 78, 17, 14, '#ffffff', 2)
-      box(pen, 71, 78, 17, 4, '#e2412f', 1)
-      oval(pen, 36, 110, 9, 4.6, '#4c8f3f')
-      oval(pen, 64, 110, 9, 4.6, '#4c8f3f')
-    },
-  },
-  goose: {
-    place: 'park',
-    draw: (pen) => {
-      line(pen, 'M42 102 V113 M58 102 V113', '#e98a2b', 4)
-      shape(pen, 'M32 116 L42 108 L50 116 Z M50 116 L58 108 L68 116 Z', '#e98a2b')
-      shape(pen, 'M74 78 L95 72 L82 96 Z', '#ffffff')
-      oval(pen, 52, 88, 32, 21, '#fdfdfd')
-      oval(pen, 60, 88, 20, 13, '#e3e6ea')
-      box(pen, 33, 28, 24, 62, '#fdfdfd', 12)
-      oval(pen, 45, 34, 18, 17, '#fdfdfd')
-      eyes(pen, 45, 32, 8.5, 0.86, '#fdfdfd')
-      // Quite sure about it.
-      line(pen, 'M31 24.5 L41 27.5 M59 24.5 L49 27.5', INK, 2.6)
-      shape(pen, 'M35 40 C38 36 52 36 55 40 L52 50 C49 53 41 53 38 50 Z', '#f0982f')
-      line(pen, 'M37 45 H53', '#b9651a', 1.8)
-      // Geese really do have these. Nobody likes to bring it up.
-      if (gone(0.4)) for (let x = 38; x < 53; x += 3) shape(pen, `M${x} 45 h2 l-1 2.6 Z`, '#ffffff')
-    },
-  },
-  parrot: {
-    place: 'kitchen',
-    draw: (pen) => {
-      box(pen, 12, 106, 76, 7, '#8a5a2e', 3)
-      shape(pen, 'M40 96 L36 124 L50 118 L64 124 L60 96 Z', '#2f7fe0')
-      oval(pen, 50, 76, 27, 33, '#e2493f')
-      oval(pen, 50, 86, 16, 20, '#ffcb2f')
-      shape(
-        pen,
-        'M24 64 C14 78 18 98 30 104 C34 90 34 76 24 64 Z M76 64 C86 78 82 98 70 104 C66 90 66 76 76 64 Z',
-        '#2f9e6b'
-      )
-      shape(pen, 'M44 24 C40 10 46 6 50 16 C54 4 62 8 56 24 Z', '#ffcb2f')
-      oval(pen, 50, 42, 23, 22, '#e2493f')
-      oval(pen, 38, 42, 9, 9.6, '#ffffff')
-      oval(pen, 62, 42, 9, 9.6, '#ffffff')
-      eyes(pen, 50, 42, 12, 1, '#e2493f', 1.4)
-      shape(pen, 'M42 47 C44 41 56 41 58 47 C58 56 54 60 50 64 C46 60 42 56 42 47 Z', '#3d3a45')
-      line(pen, 'M42 104 V109 M58 104 V109', '#3d3a45', 6)
-    },
-  },
-  cat: {
-    place: 'beach',
-    draw: (pen) => {
-      line(pen, 'M70 108 C92 110 94 88 86 78', '#d9822c', 8)
-      oval(pen, 50, 95, 25, 21, '#ee9f45')
-      oval(pen, 50, 100, 14, 14, '#fff1dc')
-      shape(pen, 'M22 48 L20 16 L43 30 Z M78 48 L80 16 L57 30 Z', '#ee9f45')
-      shape(pen, 'M26 38 L25 24 L36 31 Z M74 38 L75 24 L64 31 Z', '#f3b7a8')
-      oval(pen, 50, 50, 31, 26, '#ee9f45')
-      line(pen, 'M50 26 V35 M42 27 L43 35 M58 27 L57 35', '#d9822c', 3)
-      oval(pen, 50, 61, 13, 9.5, '#fff1dc')
-      oval(pen, 37, 49, 7, 7.6, '#d6e88a')
-      oval(pen, 63, 49, 7, 7.6, '#d6e88a')
-      for (const x of [37, 63]) {
-        oval(pen, x, 49, 2.6 - art.sly * 1.5, 6, INK)
-        box(pen, x - 9, 39.5, 18, 5.4 + art.sly * 3.4, '#ee9f45')
-      }
-      shape(pen, 'M46.5 56 H53.5 L50 60 Z', '#d4695f')
-      line(pen, 'M44 63 Q47 66.5 50 63 Q53 66.5 56 63', INK, 2)
-      line(pen, 'M29 59 L14 56 M29 63 L15 65 M71 59 L86 56 M71 63 L85 65', '#ffffff', 1.5)
-      box(pen, 40, 84, 20, 30, '#17181d', 3.5)
-      oval(pen, 50, 99, 3.4, 3.4, '#6b7180')
-      oval(pen, 38, 100, 6.4, 5.6, '#fff1dc')
-      oval(pen, 62, 100, 6.4, 5.6, '#fff1dc')
-    },
-  },
-  dog: {
-    place: 'studio',
-    draw: (pen) => {
-      line(pen, 'M70 104 C86 104 90 92 88 84', '#b98250', 8)
-      oval(pen, 50, 96, 25, 20, '#c9925c')
-      oval(pen, 50, 101, 15, 14, '#fbeedd')
-      oval(pen, 50, 48, 28, 27, '#c9925c')
-      oval(pen, 36, 44, 10.5, 12, '#fbeedd')
-      oval(pen, 21, 50, 10, 22, '#7d5230', 0.22)
-      oval(pen, 79, 50, 10, 22, '#7d5230', -0.22)
-      // The last one to go. It takes a lot.
-      const loyal = art.sly
-      art.sly = Math.max(0, loyal * 1.6 - 0.7)
-      eyes(pen, 50, 46, 13, 1.1, '#c9925c', 1.1)
-      art.sly = loyal
-      oval(pen, 50, 62, 15, 11, '#fbeedd')
-      if (!gone(0.6)) {
-        shape(pen, 'M43 68 H57 V79 C57 86 43 86 43 79 Z', '#ee7f86')
-        line(pen, 'M50 70 V79', '#d4606a', 1.6)
-      }
-      line(pen, 'M40 66 Q45 71 50 66 Q55 71 60 66', INK, 2.2)
-      oval(pen, 50, 57, 6.4, 4.6, INK)
-      box(pen, 32, 78, 36, 6, '#2f7fe0', 3)
-      oval(pen, 50, 87, 4.4, 4.4, '#ffcb2f')
-      oval(pen, 38, 113, 9.4, 5, '#fbeedd')
-      oval(pen, 62, 113, 9.4, 5, '#fbeedd')
-    },
-  },
-  magpie: {
-    place: 'park',
-    draw: (pen) => {
-      shape(pen, 'M66 82 L98 104 L88 112 L58 98 Z', '#1f4f7a')
-      line(pen, 'M43 102 V112 M57 102 V112 M37 113 H47 M53 113 H63', '#3d3a45', 3.4)
-      oval(pen, 49, 80, 26, 25, '#23242c')
-      oval(pen, 49, 89, 19, 16, '#f4f5f8')
-      shape(pen, 'M23 66 C14 80 20 98 34 102 C36 90 34 76 23 66 Z', '#2d6fa8')
-      shape(pen, 'M75 66 C84 80 78 98 64 102 C62 90 64 76 75 66 Z', '#2d6fa8')
-      shape(pen, 'M24 66 C28 70 30 74 30 80 C25 78 22 73 24 66 Z', '#f4f5f8')
-      shape(pen, 'M74 66 C70 70 68 74 68 80 C73 78 76 73 74 66 Z', '#f4f5f8')
-      oval(pen, 49, 43, 22, 21, '#23242c')
-      oval(pen, 39, 41, 7.4, 8, '#ffffff')
-      oval(pen, 59, 41, 7.4, 8, '#ffffff')
-      eyes(pen, 49, 41, 10, 0.95, '#23242c', 1.3)
-      shape(pen, 'M41 49 C45 46 53 46 57 49 L49 65 Z', '#6b6776')
-      // She found it. It was on the floor, or near the floor.
-      pen.strokeStyle = '#f2b630'
-      pen.lineWidth = 3.6
-      pen.beginPath()
-      pen.arc(49, 70, 6.6, 0, Math.PI * 2)
-      pen.stroke()
-      oval(pen, 49, 78, 2.8, 2.8, '#8fe3ff')
-    },
-  },
-  rabbit: {
-    place: 'park',
-    draw: (pen) => {
-      // One of them's always been like that.
-      shape(pen, 'M40 40 C28 26 26 2 34 0 C44 -1 47 22 47 38 Z', '#cda683')
-      shape(pen, 'M40 34 C34 24 32 8 36 6 C41 7 43 22 44 34 Z', '#e8a79c')
-      shape(
-        pen,
-        'M55 38 C57 18 62 4 70 6 C80 10 90 24 87 33 C83 40 78 28 70 24 C66 26 63 32 62 40 Z',
-        '#cda683'
-      )
-      shape(pen, 'M70 24 C76 22 84 28 85 32 C81 34 77 27 70 24 Z', '#e8a79c')
-      oval(pen, 74, 100, 8, 8, '#f6e9d6')
-      oval(pen, 34, 112, 14, 6, '#cda683')
-      oval(pen, 66, 112, 14, 6, '#cda683')
-      oval(pen, 50, 90, 25, 23, '#cda683')
-      shape(pen, 'M31 84 H69 L73 104 C66 114 34 114 27 104 Z', '#3f6fb0')
-      line(pen, 'M35 86 L32 72 M65 86 L68 72', '#3f6fb0', 5)
-      box(pen, 41, 88, 18, 13, '#345d95', 3)
-      oval(pen, 50, 53, 27, 23, '#cda683')
-      oval(pen, 50, 62, 17, 12.5, '#f6e9d6')
-      eyes(pen, 50, 50, 13, 1.08, '#cda683', 1.1)
-      box(pen, 46, 67, 3.7, 7.5, '#ffffff', 1)
-      box(pen, 50.3, 67, 3.7, 7.5, '#ffffff', 1)
-      line(pen, 'M42 66 Q46 69 50 65 Q54 69 58 66', INK, 2.1)
-      shape(pen, 'M45 57 H55 L50 63 Z', '#d4695f')
-      line(pen, 'M31 61 L20 58 M31 65 L20 67 M69 61 L80 58 M69 65 L80 67', '#a07a58', 1.2)
-      // Hers. She hasn't touched it.
-      shape(pen, 'M70 88 C66 74 76 70 82 72 C92 74 92 86 82 91 L78 99 Z', '#f5eef4')
-      shape(pen, 'M69 82 C68 72 78 69 84 72 C90 75 90 80 88 83 Z', '#a8559a')
-      line(pen, 'M79 71 L76 58 M80 71 L82 56 M81 72 L88 60', '#4f9d3a', 4)
-      oval(pen, 70, 92, 7, 6, '#cda683')
-      oval(pen, 31, 92, 6.5, 8, '#cda683')
-    },
-  },
-  owl: {
-    place: 'night',
-    draw: (pen) => {
-      line(pen, 'M41 108 V114 M59 108 V114', '#d99a3a', 5)
-      oval(pen, 50, 84, 29, 28, '#8f6d4f')
-      oval(pen, 50, 90, 19, 20, '#ecd9b8')
-      line(
-        pen,
-        'M41 82 L44 86 L47 82 M53 82 L56 86 L59 82 M47 91 L50 95 L53 91 M39 92 L42 96 L45 92 M55 92 L58 96 L61 92',
-        '#a9825c',
-        2
-      )
-      shape(pen, 'M25 34 L22 10 L44 25 Z M75 34 L78 10 L56 25 Z', '#8f6d4f')
-      oval(pen, 50, 44, 30, 25, '#8f6d4f')
-      oval(pen, 37, 45, 14.5, 15, '#ecd9b8')
-      oval(pen, 63, 45, 14.5, 15, '#ecd9b8')
-      const iris = mix('#ffc23d', '#f0442e', art.sly)
-      oval(pen, 37, 45, 9.6, 10, iris)
-      oval(pen, 63, 45, 9.6, 10, iris)
-      eyes(pen, 50, 45, 13, 1.1, '#8f6d4f', 1.5)
-      shape(pen, 'M45 52 H55 L50 62 Z', '#d99a3a')
-      shape(pen, 'M21 70 C12 82 18 102 32 106 C35 94 32 80 21 70 Z', '#7a5a40')
-      // The torch, and what it's pointing at.
-      box(pen, 72, 84, 9, 19, '#3d3a45', 2)
-      shape(pen, 'M69 74 H84 L81 85 H72 Z', '#c4324a')
-      oval(pen, 76.5, 74, 7.6, 2.6, '#fff3b0')
-      shape(pen, 'M79 70 C89 80 86 100 74 105 C69 96 70 88 74 84 Z', '#7a5a40')
-    },
-  },
+/** Where each of them had their photo taken. */
+const WHERE: Record<Who, Place> = {
+  pigeon: 'office',
+  mole: 'park',
+  frog: 'studio',
+  goose: 'park',
+  parrot: 'kitchen',
+  cat: 'beach',
+  dog: 'studio',
+  magpie: 'park',
+  rabbit: 'park',
+  owl: 'night',
 }
 
 /** Three of the cousins. There are always more of them than there are in the photo. */
@@ -778,10 +445,10 @@ export const drawPhoto = (pen: Pen, name: string, how: Art = FLAT) =>
       pen.restore()
       return holding(pen, thing)
     }
-    const { place, draw } = FRIENDS[first as Who]
-    goTo(pen, place)
-    oval(pen, 50, 111, 32, 4, 'rgb(20 30 40 / 0.22)')
-    draw(pen)
+    const who = first as Who
+    goTo(pen, WHERE[who])
+    oval(pen, 50, 115, 32, 4, 'rgb(20 30 40 / 0.22)')
+    FRIENDS[who](pen)
   })
 
 /** Only his head, for anything small. */
@@ -790,7 +457,7 @@ export const drawHead = (pen: Pen, pose: Pose = {}, how: Art = FLAT) =>
 
 /** One of them on their own, with nothing behind them, for walking about on the page. */
 export const drawFriend = (pen: Pen, who: Who, how: Art = FLAT) =>
-  drawnAs(how, () => FRIENDS[who].draw(pen))
+  drawnAs(how, () => FRIENDS[who](pen))
 
 const FULL = 320
 const kept = new Map<string, string>()
@@ -1004,12 +671,25 @@ export const friendSprite = (who: Who, sharp: number, how: Art = FLAT) => {
 
 export const friendKept = (who: Who, sharp: number, how: Art) =>
   friends.has(`${who}@${sharp}/${how.level}/${how.sly}`)
+const met = new Set<Who>()
 export const friendSoon = (
   who: Who,
   sharp: number,
   how: Art,
   done: (sprite: HTMLCanvasElement) => void
-) => whenever(() => done(friendSprite(who, sharp, how)))
+) => {
+  const draw = () => done(friendSprite(who, sharp, how))
+  if (how.level < 5 || met.has(who)) return whenever(draw)
+  // All of the hair's got to be worked out the first time, so that's done a frame before it's used.
+  let stop = whenever(() => {
+    met.add(who)
+    const [, pen] = paper(4, 5)
+    pen.scale(0.04, 0.04)
+    drawFriend(pen, who, how)
+    stop = whenever(draw)
+  })
+  return () => stop()
+}
 
 const thumbs = new Map<string, HTMLCanvasElement>()
 /** A very small photo, for when there are hundreds of them. */
