@@ -5,6 +5,10 @@ import { between, chance, newId, pick } from '../random'
 
 const EVERY = 55
 const QUICKEST = 5
+/** What each bit of tinkering adds to a fix. It adds up, and never on top of itself. */
+const BETTER = 0.3
+/** What one's worth when nobody had to look for it, because there's another one along in a moment. */
+const ALONE = 0.25
 const LUCKY_EVERY = 75
 const LUCKY_STAYS = 14
 const ROOM = 4
@@ -43,7 +47,7 @@ const breaks = (game: Game, lucky: boolean) => {
   // It's been dealt with before anybody could've noticed.
   if (!lucky && friends.solo(game, 'mole')) {
     bugs.fixed += 1
-    const amount = fixPays(game)
+    const amount = fixPays(game) * ALONE
     game.earn('', amount)
     return friends.quietly(game, 'mole', amount, 'visits')
   }
@@ -92,7 +96,7 @@ export const tick = (game: Game, dt: number) => {
 }
 
 export const fixPays = (game: Game) =>
-  game.worth('bugs', 8, 15) * 1.3 ** game.count('tinker') * Math.max(1, QUICKEST / often(game))
+  game.worth('bugs', 8, 15) * (1 + BETTER * game.count('tinker'))
 
 export const fix = (game: Game, id: number, byHand = true) => {
   const { state } = game

@@ -17,9 +17,8 @@ const writing = ({ state: { blog } }: Game) => (blog.choosing || blog.out) && bl
 const BREATH = 0.7
 
 const wanting = (game: Game): Record<Wants, boolean> => {
-  const { rivals, world, sponsors } = game.state
+  const { world, sponsors } = game.state
   return {
-    auction: !!rivals.auction,
     protest: !!world.protest,
     speech: !!world.speech,
     call: !!sponsors.call && !friends.solo(game, 'parrot'),
@@ -27,14 +26,16 @@ const wanting = (game: Game): Record<Wants, boolean> => {
 }
 
 export const front = ({ state }: Game): Wants | null =>
-  state.wants.breath > 0 || state.rivals.showing ? null : (state.wants.line[0] ?? null)
+  state.wants.breath > 0 || state.rivals.showing || state.rivals.match
+    ? null
+    : (state.wants.line[0] ?? null)
 
 /** Whether the line's long enough that nobody else should join it. Nobody talks over the story
- * either, or turns up in the middle of a fight. */
+ * either, or turns up in the middle of a match. */
 export const crowded = (game: Game) =>
   game.state.wants.line.length > 1 ||
   game.telling() ||
-  !!game.state.rivals.table ||
+  !!game.state.rivals.match ||
   !!game.state.rivals.showing
 
 /** Has somebody dealt with now, whoever they were behind. */
@@ -47,7 +48,7 @@ export const tick = (game: Game, dt: number) => {
   const { line, breath } = state.wants
   const now = wanting(game)
   // There's nobody, which is most of the time.
-  if (!line.length && !breath && !now.auction && !now.protest && !now.speech && !now.call) return
+  if (!line.length && !breath && !now.protest && !now.speech && !now.call) return
   const kept = line.filter((one) => now[one])
   const next = [
     ...kept,

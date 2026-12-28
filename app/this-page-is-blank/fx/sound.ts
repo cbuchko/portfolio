@@ -21,7 +21,9 @@ const RESTS = 12
 const LEAD = 0.012
 /** The most effects going at once. The oldest makes way, so the newest is always heard. */
 const VOICES = 36
-const LOUD = 0.5
+const LOUD = 0.34
+/** Nothing any higher than this. It's only ever the part that hurts. */
+const BRIGHT = 3800
 
 // Steps up from C. Sixty-four eighths, eight bars of eight.
 const TUNE = [
@@ -46,7 +48,7 @@ const CHORDS = [
 ]
 /** The same note in a worse mood. */
 const dark = (step: number) => step - ([4, 9, 11].includes(((step % 12) + 12) % 12) ? 1 : 0)
-const CLIMB = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+const CLIMB = [0, 2, 4, 7, 9, 12]
 
 class Sound {
   private audio: AudioContext | null = null
@@ -120,7 +122,11 @@ class Sound {
       limit.knee.value = 9
       limit.ratio.value = 6
       limit.release.value = 0.08
-      this.effects.connect(limit)
+      const soften = this.audio.createBiquadFilter()
+      soften.type = 'lowpass'
+      soften.frequency.value = BRIGHT
+      soften.Q.value = 0.4
+      this.effects.connect(soften).connect(limit)
       limit.connect(this.audio.destination)
       this.music = this.audio.createGain()
       this.music.gain.value = 0
@@ -373,40 +379,40 @@ class Sound {
       this.note(semitones(C4, step), long, shape, loud, { at: now + LEAD + index * gap })
   }
 
-  /** Quick presses climb a scale. A pause brings it back down. */
+  /**
+   * The one they'll hear ten thousand times, so there's hardly anything to it: a soft tap, low down,
+   * that's a little higher while they're quick about it.
+   */
   click(era: Tune, crit: boolean) {
     if (!this.ready()) return
     const now = performance.now()
-    this.climb = now - this.lastClick < 420 ? Math.min(this.climb + 0.34, CLIMB.length - 1) : 0
+    const gap = now - this.lastClick
+    this.climb = gap < 420 ? Math.min(this.climb + 0.12, CLIMB.length - 1) : 0
     this.lastClick = now
-    const pitch = semitones(C4, CLIMB[Math.floor(this.climb)])
-    if (era === 8) this.note(70, 0.5, 'sine', 0.4, { slide: 40 })
-    else if (era <= 1) {
-      this.noise(0.025, 2600, 0.5)
-      this.note(pitch, 0.05, 'triangle', 0.18)
-    } else if (era === 2) this.note(pitch * 1.5, 0.09, 'triangle', 0.32)
-    else if (era === 3) this.note(pitch * 1.5, 0.12, 'sine', 0.3, { slide: pitch * 2.4 })
-    else if (era === 4) {
-      this.noise(0.03, 3200, 0.35)
-      this.note(pitch * 2, 0.08, 'triangle', 0.2)
-    } else if (era === 5) this.note(pitch, 0.1, 'sine', 0.4, { slide: pitch * 0.7 })
-    else if (era === 6) this.note(pitch, 0.13, 'sawtooth', 0.09, { slide: pitch / 2 })
-    else this.note(pitch / 2, 0.5, 'sine', 0.32, { slide: pitch / 3 })
-    if (crit) this.run([12, 19, 24], 0.04, 0.22, 'triangle', 0.25)
+    // Holding it down shouldn't be any louder than pressing it.
+    const loud = gap < 140 ? 0.55 : 1
+    const pitch = semitones(C4, CLIMB[Math.floor(this.climb)] - 12)
+    if (era === 8) this.note(70, 0.4, 'sine', 0.3 * loud, { slide: 40 })
+    else if (era <= 2) {
+      this.noise(0.022, 900, 0.3 * loud)
+      this.note(pitch, 0.06, 'sine', 0.26 * loud, { slide: pitch * 0.8 })
+    } else if (era <= 4) this.note(pitch, 0.09, 'sine', 0.32 * loud, { slide: pitch * 0.75 })
+    else this.note(pitch * 0.75, 0.12, 'sine', 0.34 * loud, { slide: pitch * 0.5 })
+    if (crit) this.run([7, 12], 0.05, 0.2, 'sine', 0.2)
   }
 
   buy() {
     if (!this.ready()) return
     this.noise(0.03, 1500, 0.4)
-    this.run([0, 7, 12], 0.055, 0.2, 'triangle', 0.3)
+    this.run([-5, 0, 7], 0.055, 0.2, 'sine', 0.3)
   }
 
   again() {
-    if (this.ready()) this.run([7, 12], 0.04, 0.1, 'triangle', 0.22)
+    if (this.ready()) this.run([0, 5], 0.04, 0.1, 'sine', 0.22)
   }
 
   milestone() {
-    if (this.ready()) this.run([0, 4, 7, 12, 16, 19, 24], 0.045, 0.3, 'triangle', 0.24)
+    if (this.ready()) this.run([0, 4, 7, 12], 0.06, 0.3, 'sine', 0.26)
   }
 
   wrong() {
@@ -418,20 +424,11 @@ class Sound {
   }
 
   good() {
-    if (this.ready()) this.run([12, 16], 0.05, 0.14, 'sine', 0.26)
+    if (this.ready()) this.run([4, 9], 0.06, 0.16, 'sine', 0.24)
   }
 
   coin() {
-    if (this.ready()) this.run([23, 28], 0.06, 0.22, 'square', 0.06)
-  }
-
-  popup() {
-    if (this.ready()) this.note(520, 0.09, 'square', 0.05, { slide: 780 })
-  }
-
-  /** Something came loose. */
-  broke() {
-    if (this.ready()) this.note(330, 0.16, 'square', 0.05, { slide: 120 })
+    if (this.ready()) this.run([12, 16], 0.06, 0.2, 'sine', 0.2)
   }
 
   fixed() {
@@ -441,7 +438,7 @@ class Sound {
   }
 
   feature() {
-    if (this.ready()) this.run([12, 16, 19, 24, 28, 31, 36], 0.05, 0.4, 'square', 0.09)
+    if (this.ready()) this.run([0, 4, 7, 12, 16], 0.06, 0.4, 'sine', 0.24)
   }
 
   /** Whether anything can be heard at all. */
@@ -455,7 +452,7 @@ class Sound {
     const from = semitones(C4, [0, 2, 4, 7, 9][count % 5] + (big ? 0 : 7))
     this.noise(0.06, 900, 0.3, { slide: 300 })
     this.note(from * 0.6, 0.12, 'sine', 0.4, { slide: from * 1.5 })
-    if (big) this.run([12, 16, 19, 24, 28], 0.06, 0.4, 'triangle', 0.24)
+    if (big) this.run([0, 4, 7, 12], 0.06, 0.4, 'sine', 0.24)
   }
 
   /** Something going in, and being patted down. */
@@ -476,75 +473,12 @@ class Sound {
       })
   }
 
-  /** One of the machines, finishing. */
-  made() {
-    if (this.ready()) this.run([16, 21], 0.08, 0.2, 'sine', 0.14)
-  }
-
-  /** Off it goes. */
-  walk() {
-    if (this.ready()) this.run([7, 9, 12, 14], 0.09, 0.12, 'sine', 0.26)
-  }
-
-  /** A phone, somewhere. */
-  ring() {
-    if (!this.ready()) return
-    const now = this.audio!.currentTime
-    for (const ring of [0, 0.42])
-      for (let at = 0; at < 5; at++)
-        this.note(at % 2 ? 1180 : 940, 0.05, 'triangle', 0.16, {
-          at: now + ring + at * 0.055 + 0.001,
-        })
-  }
-
   raise() {
-    if (this.ready()) this.run([12, 17, 21], 0.06, 0.2, 'triangle', 0.28)
+    if (this.ready()) this.run([5, 9, 12], 0.06, 0.2, 'sine', 0.24)
   }
 
   hangUp() {
     if (this.ready()) this.run([-5, -5, -5], 0.22, 0.16, 'square', 0.06)
-  }
-
-  /** There's something new on the list. */
-  idea() {
-    if (this.ready()) this.run([19, 24], 0.09, 0.3, 'sine', 0.2)
-  }
-
-  /** Rummage, clearing his throat. */
-  speaks() {
-    if (!this.ready()) return
-    const from = 330 + Math.random() * 50
-    this.note(from, 0.09, 'triangle', 0.16, { slide: from * 1.5 })
-    this.note(from * 1.35, 0.12, 'triangle', 0.14, {
-      slide: from * 1.05,
-      at: this.audio!.currentTime + 0.1,
-    })
-  }
-
-  /** The same few notes every time there's something everybody ought to hear. */
-  tells() {
-    if (!this.ready()) return
-    this.run([7, 12, 16], 0.13, 0.5, 'triangle', 0.3)
-    this.run([0, 4], 0.02, 1.1, 'sine', 0.16)
-  }
-
-  /** The kettle, on its way up to boiling. */
-  kettle() {
-    if (this.ready()) this.note(620, 1.6, 'sine', 0.12, { slide: 1480 })
-  }
-
-  /** Somebody putting a bowl down in front of you. */
-  nan() {
-    if (this.ready()) this.run([4, 0, 7], 0.12, 0.5, 'sine', 0.2)
-  }
-
-  asked() {
-    if (this.ready()) this.run([16, 12], 0.08, 0.16, 'sine', 0.22)
-  }
-
-  /** Every one in a row is a step higher. */
-  streak(count: number) {
-    if (this.ready()) this.run([10 + count * 2, 14 + count * 2], 0.05, 0.16, 'triangle', 0.26)
   }
 
   /** Tape coming off cardboard, and whatever's in it wanting to get out. */
@@ -565,7 +499,7 @@ class Sound {
     if (!this.ready()) return
     this.noise(0.07, 2400, 0.4)
     const now = this.audio!.currentTime + LEAD + 0.16
-    const steps = [[7], [7, 14], [7, 12, 16, 23], [0, 7, 12, 16, 19, 24, 28, 31]][rank]
+    const steps = [[0], [0, 7], [0, 5, 9, 12], [-12, -5, 0, 4, 7, 12, 16]][rank]
     for (const [index, step] of steps.entries())
       this.note(semitones(C4, step), 0.25 + rank * 0.22, 'triangle', 0.26, {
         at: now + index * 0.07,
@@ -589,6 +523,16 @@ class Sound {
       this.note(semitones(C4, step), 1, 'triangle', 0.2, { at: now + shows + index * 0.055 })
   }
 
+  /** Two cards meeting in the middle. */
+  clash(won: boolean) {
+    if (!this.ready()) return
+    this.note(120, 0.24, 'sine', 0.6, { slide: 48 })
+    this.noise(0.09, 700, 0.4, { slide: 260 })
+    const now = this.audio!.currentTime + LEAD + 0.12
+    for (const [index, step] of (won ? [0, 7] : [-5, -9]).entries())
+      this.note(semitones(C4, step), 0.24, 'sine', 0.24, { at: now + index * 0.09 })
+  }
+
   snap() {
     if (this.ready()) this.note(900, 0.18, 'sawtooth', 0.12, { slide: 90 })
   }
@@ -603,21 +547,6 @@ class Sound {
     if (!this.ready()) return
     this.noise(1.1, 300, 0.5, { slide: 5000 })
     this.run([0, 7, 12, 16, 19, 24], 0.11, 0.9, 'triangle', 0.2)
-  }
-
-  /** Him, when he's as big as this. */
-  roar() {
-    if (!this.ready()) return
-    this.note(150, 1.1, 'sawtooth', 0.3, { slide: 62 })
-    this.note(97, 1.2, 'square', 0.16, { slide: 48 })
-    this.noise(0.9, 700, 0.5, { slide: 160 })
-  }
-
-  /** An arm that size, coming this way. */
-  reach() {
-    if (!this.ready()) return
-    this.note(60, 2.6, 'sawtooth', 0.12, { slide: 210 })
-    this.noise(2.6, 200, 0.22, { slide: 1500 })
   }
 
   /** Something going back to how it was. */
@@ -643,31 +572,10 @@ class Sound {
     if (this.ready()) this.note(semitones(C4, step * 2 - 17), 0.4, 'triangle', 0.3 + step * 0.03)
   }
 
-  /** A cloth going one way across the page, and then the other. */
-  rub(count: number) {
-    if (!this.ready()) return
-    const back = count % 2
-    this.noise(0.3, back ? 1500 : 950, 0.16, { slide: back ? 950 : 1500 })
-  }
-
-  /** Counting down the last few. They get lower, and there's more round each of them. */
-  tick(left: number) {
-    if (!this.ready()) return
-    const near = 1 - left / 10
-    this.noise(0.03, 2600 - near * 1500, 0.5)
-    this.note(semitones(C4, left * 1.5 - 14), 0.35 + near * 1.3, 'sine', 0.3 + near * 0.25)
-  }
-
-  nobody() {
-    if (!this.ready()) return
-    this.note(66, 4.5, 'sine', 0.9, { slide: 33 })
-    this.note(semitones(C4, -24), 4, 'triangle', 0.22, { soft: 0.02 })
-    this.noise(1.6, 240, 0.6, { slide: 60 })
-  }
-
   /** The word comes back, over `long` seconds, a note at a time, and then all of it at once. */
   theEnd(long: number) {
-    if (!this.ready()) return
+    // It's more of a tune than a noise, so it goes by whether they want tunes.
+    if (!this.musicOn || !this.audio || document.hidden) return
     const now = this.audio!.currentTime
     for (const [index, step] of [-24, -12, -5, 0, 4, 7, 11].entries())
       this.note(semitones(C4, step), long * 1.5 - index * 0.3, 'sine', 0.17, {
@@ -676,23 +584,6 @@ class Sound {
       })
     for (const step of [-24, -12, 0, 4, 7, 12, 16])
       this.note(semitones(C4, step), 6, 'sine', 0.16, { at: now + long, soft: 0.05 })
-  }
-
-  /** One thing fewer. It's lower every time, all the way back down to where it started. */
-  unbuy(gone: number) {
-    if (!this.ready()) return
-    const scale = [0, 2, 4, 7, 9]
-    const step = Math.round((1 - gone) * 14)
-    const pitch = semitones(C4, scale[step % 5] + 12 * Math.floor(step / 5) - 10)
-    // The loud bit's at the end, because that's where the beginning is.
-    this.note(pitch, 0.17, 'triangle', 0.1, { soft: 0.13 })
-  }
-
-  /** Time stops, and then it goes the other way. */
-  rewind() {
-    if (!this.ready()) return
-    this.note(210, 1.1, 'sine', 0.2, { slide: 48 })
-    this.noise(1.5, 500, 0.2, { slide: 5200 })
   }
 }
 

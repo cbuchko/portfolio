@@ -25,6 +25,7 @@ const nothing = () => () => {}
 const PICKS = UPGRADES.filter(({ picks }) => picks).map(({ id }) => id)
 const BossView = late.end.part((all) => all.BossView)
 const Cards = late.end.part((all) => all.Cards)
+const Battle = late.end.part((all) => all.Battle)
 const Rewind = late.end.part((all) => all.Rewind)
 
 const Welcome = () => {
@@ -157,6 +158,7 @@ const Game = () => {
                 <Walkers small={small} />
                 <Pinned small={small} />
                 <Cards />
+                <Battle />
               </>
             )}
             <Dock small={small || stage === 'planet'} />

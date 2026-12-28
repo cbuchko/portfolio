@@ -6,7 +6,6 @@
  */
 
 type Streak = { angle: number; far: number; quick: number; colour: string }
-type Lost = { age: number; angle: number; far: number; text: string }
 type Tear = { y: number; tall: number; quick: number }
 
 const COLOURS = ['#8fa2ff', '#ffc24b', '#ffffff', '#6fd6ff', '#ff8f6b']
@@ -14,8 +13,6 @@ const STREAKS = 64
 /** How many clocks there are, one inside the other, and how much smaller each of them is. */
 const CLOCKS = 6
 const SMALLER = 1.75
-/** Seconds for something to fall back in. */
-const FALLS = 0.85
 
 export const makeTimewarp = (canvas: HTMLCanvasElement) => {
   const pen = canvas.getContext('2d')!
@@ -35,7 +32,6 @@ export const makeTimewarp = (canvas: HTMLCanvasElement) => {
   }))
   let into = 0
   let turned = 0
-  let lost: Lost[] = []
   let day = 0
   let flash = 0
   let clean = true
@@ -55,7 +51,7 @@ export const makeTimewarp = (canvas: HTMLCanvasElement) => {
    */
   const draw = (dt: number, speed: number, x: number, y: number, pale: boolean) => {
     if (!wide) fit()
-    if (speed < 0.01 && !lost.length && flash < 0.01) {
+    if (speed < 0.01 && flash < 0.01) {
       if (!clean) pen.clearRect(0, 0, wide, tall)
       clean = true
       return
@@ -132,25 +128,6 @@ export const makeTimewarp = (canvas: HTMLCanvasElement) => {
       pen.stroke()
     }
 
-    // All those numbers that floated up out of it. They'd like to go home.
-    lost = lost.filter((one) => (one.age += dt) < FALLS)
-    if (lost.length) {
-      pen.font = `800 ${Math.round(Math.max(14, tall * 0.032))}px "Helvetica Neue", Arial, sans-serif`
-      pen.textAlign = 'center'
-      pen.lineWidth = 5
-      pen.lineJoin = 'round'
-      for (const one of lost) {
-        const part = one.age / FALLS
-        const far = one.far * (1 - part ** 2.2) * tall
-        const [px, py] = [cx + Math.cos(one.angle) * far, cy + Math.sin(one.angle) * far]
-        pen.globalAlpha = Math.min(1, part * 5) * (1 - part ** 6)
-        pen.strokeStyle = 'rgb(12 12 32 / 0.9)'
-        pen.strokeText(one.text, px, py)
-        pen.fillStyle = '#ffd873'
-        pen.fillText(one.text, px, py)
-      }
-    }
-
     // Where the tape's been wound too many times.
     for (const tear of tears) {
       tear.y -= dt * tear.quick * (0.3 + speed)
@@ -183,16 +160,6 @@ export const makeTimewarp = (canvas: HTMLCanvasElement) => {
   return {
     fit,
     draw,
-    /** Something's just stopped having been bought. */
-    undo: (text: string) => {
-      if (lost.length < 7)
-        lost.push({
-          age: 0,
-          angle: between(Math.PI * 0.85, Math.PI * 2.15),
-          far: between(0.3, 0.6),
-          text,
-        })
-    },
     /** It's a different place all of a sudden. */
     jump: () => {
       flash = 1

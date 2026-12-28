@@ -3,7 +3,7 @@ import { money, short } from '../game/numbers'
 import type { Card, Pull, Showing } from '../game/types'
 import { comboOf, COMBOS, rank, website } from '../game/websites'
 import { useGame, useRunner } from './runner'
-import { at, Box, CardBack, nameOf, percent, SiteCard } from './SiteCard'
+import { at, Box, CardBack, nameOf, Ours, percent } from './SiteCard'
 
 /**
  * Whatever's just come out of a box, held up where it can be looked at. Everything else waits, because
@@ -16,8 +16,6 @@ export const Cards = () => {
   return <Opening key={showing.id} showing={showing} />
 }
 
-const useTimes = () => useGame((game) => rivals.helped(game))
-
 // ————————————————————————————————————————————————— a box
 
 const Opening = ({ showing: { sort, pulls } }: { showing: Showing }) => {
@@ -27,16 +25,11 @@ const Opening = ({ showing: { sort, pulls } }: { showing: Showing }) => {
   const all = pulls.every(({ turned }) => turned)
   const fresh = pulls.filter((one) => one.fresh).length
   const best = Math.max(...pulls.map(({ site }) => rank(site)))
-  const says =
-    sort === 'lot'
-      ? 'Sold to you!'
-      : sort === 'prize'
-        ? 'It’s all yours'
-        : !all
-          ? 'Turn them over'
-          : fresh
-            ? `${fresh === pulls.length ? 'All' : fresh} new!`
-            : 'You had all of those'
+  const says = !all
+    ? 'Turn them over'
+    : fresh
+      ? `${fresh === pulls.length ? 'All' : fresh} new!`
+      : 'You had all of those'
   return (
     <div className="opening" data-sort={sort} role="dialog" aria-label="A box of websites">
       {sort === 'box' && (
@@ -86,7 +79,6 @@ const Opening = ({ showing: { sort, pulls } }: { showing: Showing }) => {
 
 const Turning = ({ pull: { id, site, turned, fresh, up, card } }: { pull: Pull }) => {
   const { act } = useRunner()
-  const times = useTimes()
   const cards = useGame(({ state }) => state.rivals.cards)
   const mine = cards.find((one) => one.id === card)
   const shown: Card = mine ?? { id, site, level: Math.max(1, up), live: false, at: 0 }
@@ -102,7 +94,7 @@ const Turning = ({ pull: { id, site, turned, fresh, up, card } }: { pull: Pull }
       <i className="rays" />
       <span className="turning-in">
         <CardBack />
-        <SiteCard card={shown} shut={turned && !mine} times={times} />
+        <Ours card={shown} shut={turned && !mine} />
       </span>
       {turned && fresh && <mark>New</mark>}
       {turned && up > 0 && <mark data-up>Level {up}!</mark>}
@@ -111,7 +103,7 @@ const Turning = ({ pull: { id, site, turned, fresh, up, card } }: { pull: Pull }
 }
 
 /** Run it or shut it. One of them goes on for ever and the other one's all at once. */
-const Choice = ({ pull: { card, up } }: { pull: Pull }) => {
+export const Choice = ({ pull: { card, up } }: { pull: Pull }) => {
   const { act } = useRunner()
   const what = useGame((game) => {
     const one = card === null ? undefined : rivals.card(game, card)
@@ -169,7 +161,6 @@ const Choice = ({ pull: { card, up } }: { pull: Pull }) => {
 /** They slide together, there's a lot of shaking, and then it's something else. */
 const Mixing = ({ a, b, made, fresh }: NonNullable<Showing['mix']>) => {
   const { act } = useRunner()
-  const times = useTimes()
   const cards = useGame(({ state }) => state.rivals.cards)
   const card = cards.find((one) => one.id === made)
   const combo = COMBOS[comboOf(website(a.site).kind, website(b.site).kind)]
@@ -179,13 +170,13 @@ const Mixing = ({ a, b, made, fresh }: NonNullable<Showing['mix']>) => {
       <div className="mixer" data-rank={rivals.grade(card)}>
         <i className="rays" />
         <span className="mix-a">
-          <SiteCard card={a} times={times} />
+          <Ours card={a} />
         </span>
         <span className="mix-b">
-          <SiteCard card={b} times={times} />
+          <Ours card={b} />
         </span>
         <span className="mix-made">
-          <SiteCard card={card} times={times} />
+          <Ours card={card} />
         </span>
         <i className="mix-flash" />
       </div>

@@ -21,6 +21,8 @@ const WAS = {
   discolights: 'maze',
   course: 'camera',
   stream: 'camera',
+  paddle: 'hearing',
+  whispers: 'peek',
 }
 
 /** What they used to be: a list of websites, and which of them had been taped together. */
@@ -48,7 +50,7 @@ const collected = ({ rivals }: GameState, { sites = [], mashes = [] }: Owned) =>
     seen: {} as Record<number, number>,
     combos: {} as Record<string, number>,
     boxes: Math.ceil(sites.length / 3),
-    auction: null,
+    match: null,
     showing: null,
   }
   for (const { id, site, kept, at } of sites) {

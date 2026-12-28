@@ -3,10 +3,10 @@ import { HALF, pageAt, type Camera, type Sight } from '../fx/scene/camera'
 import type { Look, Owned, Thing } from '../fx/scene/town'
 import type { Giant } from '../fx/scene/giant'
 import type { World as Scene } from '../fx/scene/world'
+import * as boss from '../game/jobs/boss'
 import type { makeProwl } from '../fx/scene/prowl'
 import type { Game } from '../game/engine'
 import { UNDOING } from '../game/fight'
-import { sound } from '../fx/sound'
 import type { GameState } from '../game/types'
 import { UPGRADE, WORLDLY } from '../game/upgrades'
 import { scene as made } from './late'
@@ -119,7 +119,11 @@ const LOW = -0.2
 const towards = (from: number, to: number, part: number) => from + (to - from) * part
 
 /** How he'd be if nothing took any time. */
-const giantFor = ({ planet, stage }: GameState, undone: number): Omit<Giant, 'mood' | 'act'> => {
+const giantFor = (
+  { planet, stage }: GameState,
+  undone: number,
+  lurch: (turned: number) => number
+): Omit<Giant, 'mood' | 'act'> => {
   // On the way back it's only how much of it there is that counts.
   if (stage === 'ending')
     planet = {
@@ -132,14 +136,20 @@ const giantFor = ({ planet, stage }: GameState, undone: number): Omit<Giant, 'mo
   const left = 1 - undone / UNDOING.length
   const beaten = phase === 'beaten'
   const loose = planet.reeling > 0
+  const turned = boss.turned(planet)
+  const loud = attack && ['rant', 'shove', 'size'].includes(attack.sort)
   return {
     wears: undone < 7 ? 'crown' : 'tie',
-    size: beaten ? 0.42 : 1.05 + 1.15 * left + (attack?.sort === 'size' ? attack.at * 1.5 : 0),
-    up: phase === 'rising' ? Math.max(0, Math.min(1, (time - 0.9) / 4.5)) : 1,
+    turned,
+    size: beaten
+      ? 0.42
+      : (1.05 + 1.15 * left) * lurch(turned) + (attack?.sort === 'size' ? attack.at * 1.5 : 0),
+    // He's up before he's started, so everybody gets a last look at him.
+    up: phase === 'rising' ? Math.max(0, Math.min(1, (time - 0.5) / 2.6)) : 1,
     sits: beaten ? 1 : 0,
-    grip: beaten || loose || (phase === 'rising' && time < 5.3) ? 0 : 1,
+    grip: beaten || loose || turned < 1 ? 0 : 1,
     swipe: attack?.sort === 'swipe' ? 1 - attack.left / attack.lasts : -1,
-    shake: attack && ['rant', 'shove', 'size'].includes(attack.sort) ? 0.55 : 0,
+    shake: turned > 0 && turned < 0.95 ? 0.5 : loud ? 0.55 : 0,
   }
 }
 
@@ -279,12 +289,16 @@ export const World = ({ children }: { children: ReactNode }) => {
     // Everything on this side of the screen's been paused, and that means him.
     if (!back && planet.frozen > 0) return
     const undone = UNDOING.filter((id) => game.shows(id)).length
-    const to = giantFor(game.state, undone)
+    const to = giantFor(game.state, undone, made.now()!.lurch)
     const { giant: was } = one
     const part = 1 - Math.exp(-dt * 3.4)
     one.low = towards(one.low, to.sits ? -0.05 : LOW, 1 - Math.exp(-dt * 0.8))
     if (was) {
-      to.size = towards(was.size, to.size, part)
+      // It's all at once while he's changing, and it shakes everything.
+      const changing = to.turned > 0 && to.turned < 1
+      if (changing && to.size - was.size > 0.12 && jolt.current < 0.2 && !calm.current)
+        jolt.current = 0.9
+      to.size = towards(was.size, to.size, changing ? 1 - Math.exp(-dt * 14) : part)
       // He takes his time sitting down, but on the way back he has to be up before he's any bigger.
       to.sits = towards(was.sits, to.sits, 1 - Math.exp(-dt * (back ? 9 : 1.3)))
       to.grip = towards(was.grip, to.grip, part)
@@ -300,6 +314,7 @@ export const World = ({ children }: { children: ReactNode }) => {
       {
         phase: to.sits > 0.02 ? 'beaten' : back ? 'on' : planet.phase,
         time: planet.time,
+        turned: to.turned,
         sort: back ? null : (attack?.sort ?? null),
         part: attack ? 1 - attack.left / attack.lasts : 0,
         pull: attack ? Math.sign(attack.x) : 0,
@@ -314,7 +329,6 @@ export const World = ({ children }: { children: ReactNode }) => {
     jolt.current = Math.max(0, jolt.current - dt * 1.7)
     if (slams) {
       jolt.current = 0.6
-      sound.impact(0.3)
     }
     const [x, y, turn] = attack?.sort === 'shove' ? [attack.x, attack.y, attack.turn] : [0, 0, 0]
     const quick = 1 - Math.exp(-dt * 12)

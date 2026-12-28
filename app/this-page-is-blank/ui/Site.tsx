@@ -11,7 +11,7 @@ import { combined, website } from '../game/websites'
 import { Mashed, MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
 import { pages } from './late'
-import { useFrame, useGame, usePageFrame, useRunner, write } from './runner'
+import { useFrame, useGame, usePageFrame, useRunner, write, usePhone } from './runner'
 
 const Arcade = pages.part((all) => all.Arcade)
 const Asked = pages.part((all) => all.Asked)
@@ -242,13 +242,21 @@ export const buttonBox = () =>
 export const Pinned = ({ small }: { small: boolean }) => {
   const runner = useRunner()
   const away = useGame(() => runner.away)
-  if (!small && !away) return null
+  // It's down by their thumb already. See Thumb.
+  const phone = usePhone()
+  if (phone || (!small && !away)) return null
   return (
     <div className="pinned">
       <Refresh />
     </div>
   )
 }
+/** And on a phone, where nobody can reach the top. */
+export const Thumb = () => (
+  <div className="pinned thumb">
+    <Refresh />
+  </div>
+)
 
 /** Everybody who's ever been, and never fewer. */
 const Counter = () => {

@@ -58,9 +58,14 @@ export const ASKS_AT = 12
 export const ASKING =
   'You wouldn’t want to help me fix it up, would you? You press the button, people turn up, and we spend that on making it nice. I’ve got half a biscuit here with your name on it.'
 
+/** How many presses it takes for him to say anything. It's only the page until then. */
+export const HE_SPOKE_AT = 3
 /** By how many times the button has been pressed. */
 export const WAKING: Record<number, Said> = {
-  3: ['Hello? Is somebody there? You’re the first person who’s pressed that in ages!', 'glad'],
+  [HE_SPOKE_AT]: [
+    'Hello? Is somebody there? You’re the first person who’s pressed that in ages!',
+    'glad',
+  ],
   7: 'Sorry, hi, I’m Rummage. I look after this website, or I would if there was any of it left. I’m a raccoon, if that wasn’t obvious from my handwriting.',
   [ASKS_AT]: ASKING,
 }
@@ -307,8 +312,10 @@ export const HINTS = {
   soldout: 'We’ve sold out of something! Have a look in Business and order some more in.',
   reload:
     'Did you just refresh the actual page? Partner, that’s a visitor. That counts. I’m counting it.',
-  auction:
-    'There’s only room to run a few of them at once. Any we shut, everybody who was on it comes straight here, and they never leave. I can’t decide which I like more!',
+  battle:
+    'There’s only room to run a few of them at once, so shut some, or take them over to somebody else’s website and play for one of theirs. Every kind beats another kind. It’s written on the bottom of them.',
+  lost: 'They’ve got one of ours! Don’t worry, partner, they always come back for another go, and I’ve written down where they live. We’ll have it back.',
+  nan: 'She wouldn’t take anything off us. She said keep it, love, and come back when you’ve had something to eat. Let’s go again. I think I know what she’s going to do.',
   perk: 'Somebody’s ready to learn something! Have a look in Friends and pick which. They learn one new thing for every level, so I’d think about it, but not in front of them.',
   solo: 'They don’t need either of us now! They’ll do the whole job by themselves and you won’t have to look at any of it. If you miss it, you can always ask for it back.',
   unrest:
@@ -323,22 +330,86 @@ export const HINTS = {
 
 /** It belongs to a tortoise called Nan, and she's never once thought of it as a website. */
 export const TABLE = {
-  name: 'The Kitchen Table',
-  hello: 'Morning, all. Kettle’s on. Come in and sit down, there’s always a chair.',
-  /** What she says, in order. She never works out what's happening. */
-  kind: [
-    'There’s soup, if anybody’s hungry. I always make too much.',
-    'Happy birthday, Colin! I’ve done you the lemon one.',
-    'Has anybody seen the twins? They’re usually here by now. I’ll keep theirs warm.',
-    'If you’ve popped out for something, there’s no rush. The door’s on the latch.',
-    'It’s nice to have a quiet one for a change. I’ve got a bit of knitting to do.',
-    'I’ve left the big light on, so you can find your way back.',
-    'Sit anywhere you like, love. There’s plenty of room.',
-    'I’ll just do the one cup, then.',
-  ],
-  empty: 'Well. I’ll wash up, shall I? Mind how you go, everybody.',
-  half: 'Did you see that? They’re bringing their own chairs over. I didn’t even ask them to bring the chairs.',
   won: 'We’re number one! Everybody in the world, partner, in my website, at the same time. She sent me a card. It says “well done, love”, and there’s a recipe in it for soup. I’ve had it tested.',
+}
+
+/** The ones worth beating. What they say to start with, when they win a round, and when they lose one. */
+export const BOSSES: Record<
+  string,
+  { name: string; best: string; hello: string; up: string; down: string; end: string; won: string }
+> = {
+  pictures: {
+    name: 'The Moon, Nightly',
+    best: 'Best at Pictures',
+    hello: 'I’ve got until it comes up, and then I’ll have to go.',
+    up: 'It’s very bright tonight. That helps.',
+    down: 'Oh. I think a cloud went over.',
+    end: 'Eleven years, and I never missed one. You’ll remember to look up, won’t you?',
+    won: 'He asked if I’d remember to look at it. I said partner, I’ll do better than that, I’ll put my name on it.',
+  },
+  news: {
+    name: 'The Vostrania Evening Post',
+    best: 'Best at News',
+    hello: 'We’ve a page to fill by six. Let’s make it this.',
+    up: 'That’ll go on the front.',
+    down: 'We’ll put that one on page nine.',
+    end: 'Stop the press. No, really, you can stop it now. It’s yours.',
+    won: 'They wrote a lovely piece about losing to us, and I’ve only had to change who it’s about.',
+  },
+  town: {
+    name: 'The Town Hall',
+    best: 'Best at Town',
+    hello: 'Take a ticket, and somebody will lose to you shortly.',
+    up: 'That’s been approved.',
+    down: 'You’ll need to fill in a form about that.',
+    end: 'Well, that’s gone through. The keys are in the second drawer.',
+    won: 'I’ve got the keys to the Town Hall! There’s a big chair in there with nobody in it. I only sat in it for a bit.',
+  },
+  shops: {
+    name: 'Half Price Sofas',
+    best: 'Best at Shops',
+    hello: 'You’re in luck. It has to end on Monday.',
+    up: 'Everything must go, mate. Starting with yours.',
+    down: 'That one was only half price anyway.',
+    end: 'It’s ended. The sale’s actually ended. I don’t know what to do with my hands.',
+    won: 'He’s let me have the lot for nothing, which he says is his best offer ever, and that he’ll have to go home and lie down.',
+  },
+  nan: {
+    name: 'The Kitchen Table',
+    best: 'The biggest website in the world',
+    hello: 'Morning, love. Kettle’s on. I’ve never played this, so you’ll have to show me.',
+    up: 'Oh, was that a good one? I just liked the picture.',
+    down: 'Well played! Everybody clap. Has somebody popped out? There’s a chair going.',
+    end: 'Well. I’ll wash up, shall I? Mind how you go, everybody.',
+    won: '',
+  },
+  weddings: {
+    name: 'Everybody’s Weddings',
+    best: 'Third biggest in the world',
+    hello: 'We’ll be gentle. It’s somebody’s big day. It always is.',
+    up: 'That one’s getting framed.',
+    down: 'Somebody get a tissue.',
+    end: 'You’ll look after them, won’t you? There’s eleven million, and every one of them’s smiling.',
+    won: 'Eleven million happiest days of people’s lives, and not one of them looked at the bill. I love weddings.',
+  },
+  today: {
+    name: 'What Happened Today',
+    best: 'Second biggest in the world',
+    hello: 'We’ve checked you out. Twice.',
+    up: 'As we said would happen.',
+    down: 'We’re going to need a second source on that.',
+    end: 'It’s true, then. We’ll say it once more, so it counts.',
+    won: 'From now on, what happened today is whatever I say when I get up. I don’t get up till about nine at night, so there’s time.',
+  },
+  everything: {
+    name: 'The Shop With Everything',
+    best: 'As big as they come',
+    hello: 'We knew you were coming. It’s on the van.',
+    up: 'People who lost to that also lost to this.',
+    down: 'We’ll be wanting that back in its original box.',
+    end: 'You’ve got everything, then. There’s no form for that.',
+    won: 'That’s all of them. There’s no website left that’s bigger than mine, and I went round the back to check.',
+  },
 }
 
 // ————————————————————————————————————————————————— the campaign
@@ -532,8 +603,7 @@ export const GOING: [at: number, text: string, mood?: Mood][] = [
   [0.635, 'I’m so sorry, what was your name? I feel as if I ought to know it.'],
   [0.7, 'You wouldn’t want to help me fix it up, would you?'],
   [0.752, 'Sorry, hi, I’m Rummage.'],
-  [0.79, 'Hello? Is somebody there?'],
-  [0.855, ''],
+  [0.86, 'Hello? Is somebody there?'],
 ]
 
 export const NERVES: Record<Nerve, string> = { 0: 'Honest', 1: 'Stretched', 2: 'A lie' }

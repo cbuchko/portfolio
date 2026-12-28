@@ -4,20 +4,24 @@ import { money, short } from '../game/numbers'
 import type { Card } from '../game/types'
 import {
   ALL,
-  BUYERS,
+  BEATS,
+  beatenBy,
   combined,
   comboOf,
   COMBOS,
   EVERY_KIND,
   KINDS,
+  kindsOf,
   rank,
   SOME,
+  weakTo,
   website,
   WEBSITES,
 } from '../game/websites'
 import { MiniSite } from './MiniSite'
 import { useGame, useRunner } from './runner'
-import { Box, Mark, nameOf, percent, rarity, Sign, SiteCard } from './SiteCard'
+import { Challengers } from './Battle'
+import { Box, KindTag, Mark, nameOf, Ours, percent, rarity, Sign } from './SiteCard'
 
 // ————————————————————————————————————————————————— what there is to buy
 
@@ -49,50 +53,7 @@ const BuyBox = () => {
   )
 }
 
-const Lot = () => {
-  const { act } = useRunner()
-  const lot = useGame(({ state }) => state.rivals.lot)
-  const busy = useGame(({ state }) => !!state.rivals.auction || !!state.rivals.showing)
-  const part = useGame(({ state }) =>
-    lot ? Math.min(1, Math.round((state.money / lot.worth) * 50) / 50) : 0
-  )
-  const has = useGame(({ state }) => !!lot && lot.site in state.rivals.seen)
-  if (!lot) return null
-  const { name, trait, about } = website(lot.site)
-  const can = part >= 1 && !busy
-  return (
-    <>
-      <div className="heading">
-        <h2>At auction</h2>
-      </div>
-      <button
-        className="buy for-sale"
-        data-can={can || undefined}
-        data-rank={rank(lot.site)}
-        aria-disabled={!can}
-        onClick={() => can && act((game) => rivals.enter(game))}
-      >
-        <MiniSite site={lot.site} />
-        <span className="what">
-          <b>{name}</b>
-          <span>{trait ? trait.does : about}</span>
-          <small>
-            <Mark rank={rank(lot.site)} /> {rarity(rank(lot.site))}
-            {!has && <mark>New</mark>}
-          </small>
-        </span>
-        <span className="price-tag" data-purse="cash" style={{ '--part': part } as CSSProperties}>
-          {money(lot.worth)}
-          <small>or so</small>
-        </span>
-      </button>
-    </>
-  )
-}
-
 // ————————————————————————————————————————————————— what there is already
-
-const useTimes = () => useGame((game) => rivals.helped(game))
 
 const Pile = ({
   cards,
@@ -105,7 +66,6 @@ const Pile = ({
   pick: (id: number) => void
   empty?: number
 }) => {
-  const times = useTimes()
   return (
     <ul className="pile">
       {cards.map((card) => (
@@ -115,7 +75,7 @@ const Pile = ({
             aria-label={nameOf(card)}
             onClick={() => pick(card.id)}
           >
-            <SiteCard card={card} small times={times} />
+            <Ours card={card} small />
           </button>
         </li>
       ))}
@@ -184,22 +144,71 @@ const Mine = () => {
   )
 }
 
+/** Everything there is to know about one of them, in words, and what can be done with it. */
 const One = ({ card, done }: { card: Card; done: () => void }) => {
   const { act } = useRunner()
   const full = useGame((game) => rivals.live(game).length >= rivals.room(game))
   const runs = useGame((game) => percent(rivals.running(game, card)))
   const shuts = useGame((game) => percent(rivals.shutting(game, card)))
   const crowd = useGame((game) => short(rivals.crowd(game, card)))
+  const cares = useGame((game) => rivals.canCare(game, card))
+  const cost = useGame((game) => rivals.careCost(game, card))
+  const rich = useGame(({ state }) => state.money >= cost)
+  const next = useGame((game) => percent(rivals.running(game, { ...card, level: card.level + 1 })))
+  const busy = useGame(({ state }) => !!state.rivals.match)
   const does = rivals.traitsOf(card)
+  if (busy) return null
   return (
     <div className="holding">
+      <button className="holding-shut" aria-label="Close" onClick={done}>
+        ×
+      </button>
       <p>
         <b>{nameOf(card)}</b>
-        <span>
-          {does.length ? does.map((one) => one.does).join(' and ') : website(card.site).about}
-        </span>
+        {card.with === undefined && <span>{website(card.site).about}</span>}
       </p>
+      <dl className="facts">
+        <dt>Kind</dt>
+        <dd>
+          {kindsOf(card).map((kind) => (
+            <KindTag key={kind} kind={kind} />
+          ))}
+        </dd>
+        <dt>Rarity</dt>
+        <dd>
+          <Mark rank={rivals.grade(card)} /> {rarity(rivals.grade(card))}, level {card.level}
+        </dd>
+        <dt>Running</dt>
+        <dd>
+          <em>{runs} visits</em>
+          {does.map((one, at) => (
+            <em key={at}>{one.does}</em>
+          ))}
+        </dd>
+        <dt>Beats</dt>
+        <dd>
+          {beatenBy(card).map((kind) => (
+            <KindTag key={kind} kind={kind} />
+          ))}
+        </dd>
+        <dt>Loses to</dt>
+        <dd>
+          <KindTag kind={weakTo(card)} />
+        </dd>
+      </dl>
       <div className="holding-do">
+        {cares && (
+          <button
+            data-care
+            aria-disabled={!rich}
+            onClick={() => act((game) => rivals.care(game, card.id))}
+          >
+            <b>Level up, {money(cost)}</b>
+            <span>
+              {runs} becomes {next}
+            </span>
+          </button>
+        )}
         <button
           onClick={() => {
             act((game) => (card.live ? rivals.rest(game, card.id) : rivals.run(game, card.id)))
@@ -235,13 +244,21 @@ const Two = ({ a, b, go }: { a: Card; b: Card; go: () => void }) => {
   const id = comboOf(website(a.site).kind, website(b.site).kind)
   const known = useGame((game) => rivals.known(game, id))
   if (!can)
-    return <p className="about">One of those is two websites already. There’s only so much tape.</p>
+    return (
+      <p className="holding">One of those is two websites already. There’s only so much tape.</p>
+    )
   return (
     <div className="holding">
       <p>
         <b>{combined(a.site, b.site)}</b>
         <span>
           {from} turns into <em>{to}</em>, and it only takes up one space
+        </span>
+        <span className="two-beats">
+          In battle it beats
+          {beatenBy({ site: a.site, with: b.site }).map((kind) => (
+            <KindTag key={kind} kind={kind} />
+          ))}
         </span>
         <span>
           {known ? COMBOS[id].does : 'And something else, but you haven’t tried this one yet'}
@@ -258,6 +275,7 @@ const Two = ({ a, b, go }: { a: Card; b: Card; go: () => void }) => {
 
 const Album = () => {
   const seen = useGame(({ state }) => state.rivals.seen)
+  const [about, setAbout] = useState(-1)
   const many = Object.keys(seen).length
   return (
     <>
@@ -291,16 +309,26 @@ const Album = () => {
               </p>
               <ol>
                 {all.map((at) => (
-                  <li
-                    key={at}
-                    data-rank={rank(at)}
-                    data-found={at in seen || undefined}
-                    title={at in seen ? website(at).name : `${rarity(rank(at))}, not found yet`}
-                  >
-                    {at in seen ? <MiniSite site={at} /> : <Mark rank={rank(at)} />}
+                  <li key={at} data-rank={rank(at)} data-found={at in seen || undefined}>
+                    <button
+                      aria-pressed={about === at}
+                      aria-label={at in seen ? website(at).name : 'Not found yet'}
+                      onClick={() => setAbout(about === at ? -1 : at)}
+                    >
+                      {at in seen ? <MiniSite site={at} /> : <Mark rank={rank(at)} />}
+                    </button>
                   </li>
                 ))}
               </ol>
+              {all.includes(about) && (
+                <p className="album-about">
+                  <b>{about in seen ? website(about).name : 'Not found yet'}</b>
+                  <span>
+                    {rarity(rank(about))}.{' '}
+                    {about in seen && (website(about).trait?.does ?? website(about).about)}
+                  </span>
+                </p>
+              )}
             </li>
           )
         })}
@@ -337,182 +365,46 @@ const Book = () => {
   )
 }
 
+/** What beats what, which is a circle, so it can be read from anywhere. */
+const Circle = () => {
+  const round = [EVERY_KIND[0]]
+  while (round.length < EVERY_KIND.length) round.push(BEATS[round[round.length - 1]])
+  return (
+    <p className="circle">
+      <span>What beats what</span>
+      {[...round, round[0]].map((kind, at) => (
+        <span key={at}>
+          {at > 0 && <i aria-label="beats">→</i>}
+          <KindTag kind={kind} />
+        </span>
+      ))}
+    </p>
+  )
+}
+
 /** `children` is whatever else there is to buy that goes with them. */
 export const RivalsTab = ({ children }: { children: ReactNode }) => {
   const shut = useGame(({ state }) => state.rivals.shut.length)
   const adds = useGame((game) => Math.round(rivals.lift(game) * 100))
+  const boxes = useGame(({ state }) => state.rivals.boxes)
   return (
     <>
       <div className="heading">
         <h2>Other websites</h2>
-        {adds > 0 && <span className="makes">visits +{adds}%</span>}
+        {adds > 0 && <span className="makes">visits +{short(adds)}%</span>}
       </div>
       <BuyBox />
-      <Mine />
-      <Lot />
+      {boxes > 0 && (
+        <>
+          <Challengers />
+          <Circle />
+        </>
+      )}
       {children}
+      <Mine />
       <Album />
       <Book />
       {shut > 0 && <p className="tally">You’ve shut {shut} so far.</p>}
     </>
   )
 }
-
-// ————————————————————————————————————————————————— the bidding
-
-const CALLS = ['', 'Going once…', 'Going twice…', 'Gone!']
-const WAIT = [3, 2, 1, 0]
-
-export const Bidding = () => {
-  const { act } = useRunner()
-  const auction = useGame(({ state }) => state.rivals.auction)
-  const learning = useGame(({ state }) => !state.rivals.bought && !state.rivals.lost)
-  const whispers = useGame((game) => game.has('whispers'))
-  const small = useGame((game) => rivals.canBid(game))
-  const big = useGame((game) => rivals.canBid(game, true))
-  if (!auction) return null
-  const { site, stage, leader, price, buyers, since } = auction
-  const over = stage === 'won' || stage === 'lost'
-  const ours = leader === 'us'
-  const called = Math.min(3, Math.floor(since / rivals.GOING))
-  const calls = stage === 'live' ? CALLS[called] : ''
-  const short = !ours && !small && !over
-  const them = typeof leader === 'number' ? BUYERS[leader].name : 'Nobody'
-  // Whichever it is, it's in the same place, it's a different colour, and it says what to do.
-  const how =
-    stage === 'won' || (stage === 'live' && ours) ? 'up' : stage === 'ready' ? 'open' : 'down'
-  const [says, then] =
-    stage === 'ready'
-      ? ['Nobody’s bid yet', 'It starts when you do']
-      : stage === 'won'
-        ? ['Sold to you!', '']
-        : stage === 'lost'
-          ? [`${them} got it`, 'There’ll be another one along']
-          : ours
-            ? ['You’re winning', 'Nothing to do but wait']
-            : [
-                `${them} is beating you`,
-                short ? 'You can’t afford the next bid' : 'Bid again or lose it',
-              ]
-  const paddles = [
-    {
-      name: 'You',
-      number: 1,
-      out: false,
-      leads: ours,
-      says: ours ? 'You have the last bid' : 'Your turn',
-    },
-    ...buyers.map(({ out, limit }, at) => ({
-      name: BUYERS[at].name,
-      number: at + 2,
-      out,
-      leads: leader === at,
-      says: out
-        ? BUYERS[at].out
-        : whispers && limit < price * 1.35
-          ? 'Nearly out of money'
-          : leader === at
-            ? 'Has the last bid'
-            : 'Still in',
-    })),
-  ]
-  return (
-    <div
-      className="room"
-      role="dialog"
-      aria-label="An auction"
-      data-how={how}
-      data-over={over ? stage : undefined}
-    >
-      {learning && !over && (
-        <p className="room-lesson">
-          Your first auction! Whoever bid last when the hammer comes down gets the website.
-        </p>
-      )}
-      <div className="room-how" key={`${how}${stage}`}>
-        <p>
-          <b>{says}</b>
-          <span>{then}</span>
-        </p>
-        {stage === 'live' && (
-          <p className="room-count" key={called}>
-            <span>{ours ? 'Yours in' : 'Gone in'}</span>
-            <b>{WAIT[called]}</b>
-          </p>
-        )}
-      </div>
-      <div className="room-stage">
-        <div className="lot">
-          <SiteCard card={{ id: 0, site, level: 1, live: false, at: 0 }} small />
-        </div>
-        <div className="room-price">
-          <span>
-            {stage === 'ready'
-              ? 'Starts at'
-              : over
-                ? 'Went for'
-                : ours
-                  ? 'Your bid'
-                  : `${them}’s bid`}
-          </span>
-          <b key={price}>{money(price)}</b>
-          <em>{calls}</em>
-        </div>
-        <Gavel
-          key={calls || stage}
-          part={stage === 'live' ? Math.min(1, since / rivals.GONE) : +over}
-          falls={calls !== '' || over}
-        />
-      </div>
-      <ul className="paddles">
-        {paddles.map((one) => (
-          <li
-            key={one.number}
-            data-out={one.out || undefined}
-            data-leads={one.leads || undefined}
-            data-you={one.number === 1 || undefined}
-          >
-            <i>{one.number}</i>
-            <span>
-              <b>{one.name}</b>
-              <small>{one.says}</small>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {!over && (
-        <div className="room-do">
-          <button aria-disabled={!small} onClick={() => act((game) => rivals.bid(game))}>
-            {ours ? 'Your bid’s in' : `Bid ${money(rivals.nextBid(auction))}`}
-          </button>
-          <button aria-disabled={!big} onClick={() => act((game) => rivals.bid(game, true))}>
-            {ours ? 'Bid big' : `Bid big, ${money(rivals.nextBid(auction, true))}`}{' '}
-            <small>might scare them off</small>
-          </button>
-          <button aria-disabled={ours} onClick={() => act((game) => rivals.walkAway(game))}>
-            Let it go
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** It comes down three times, and it's on its way for as long as nobody bids. */
-const Gavel = ({ part, falls }: { part: number; falls: boolean }) => (
-  <svg className="gavel" viewBox="0 0 120 92" data-falls={falls || undefined} aria-hidden>
-    <ellipse cx="42" cy="82" rx="34" ry="8" className="gavel-block" />
-    <path d="M8 76 V82 A34 8 0 0 0 76 82 V76" className="gavel-block" />
-    <ellipse cx="42" cy="76" rx="34" ry="8" className="gavel-top" />
-    <g className="gavel-swing">
-      <path d="M52 56 L112 34 L114.500 40.500 L54.500 62.500z" className="gavel-top" />
-      <path d="M28 38 L50 30 L62 64 L40 72z" className="gavel-block" />
-      <path
-        d="M26.500 34 L49 26 L51 32 L28.500 40z M38.500 68 L61 60 L63 66 L40.500 74z"
-        className="gavel-gold"
-      />
-    </g>
-    <rect x="0" y="0" width="120" height="5" rx="2.500" className="gavel-rail" />
-    <rect x="0" y="0" width={120 * part} height="5" rx="2.500" className="gavel-gold" />
-  </svg>
-)

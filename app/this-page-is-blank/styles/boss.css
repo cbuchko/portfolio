@@ -8,6 +8,47 @@
 .view:has(.boss-big) .land {
   filter: grayscale(1) contrast(1.1) brightness(0.8);
 }
+/* Something goes off behind him each time there's more of him. It's 3.8 seconds, the same as TURNS. */
+.strike {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 60% at 50% 30%, #dfe8ff, rgb(120 150 230 / 0.5) 45%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: strike 3.8s linear both;
+}
+@keyframes strike {
+  0%,
+  19.5% {
+    opacity: 0;
+  }
+  20.5% {
+    opacity: 0.55;
+  }
+  29%,
+  41.5% {
+    opacity: 0;
+  }
+  42.5% {
+    opacity: 0.7;
+  }
+  52%,
+  61.5% {
+    opacity: 0;
+  }
+  62.5% {
+    opacity: 0.9;
+  }
+  76%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strike {
+    display: none;
+  }
+}
 .boss-window {
   position: absolute;
   width: 168px;
@@ -520,7 +561,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Before any of it. There's nothing else in the room but the one word. */
+/* Before any of it. There's nothing else in the room but the one line. */
 .before {
   position: absolute;
   inset: 0;
@@ -624,7 +665,7 @@
 @media (max-width: 860px) {
   .pc:has(.rewind[data-last]) .panel {
     margin-right: 0;
-    margin-bottom: -46dvh;
+    margin-bottom: -50dvh;
   }
   /* It'd be on top of what it's about. */
   .rewind[data-last],

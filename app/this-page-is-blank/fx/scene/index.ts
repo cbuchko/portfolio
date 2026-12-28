@@ -15,7 +15,7 @@ import {
   type Vec,
 } from './camera'
 import { at, groundMesh, land, POND, rand, ringAt, smooth, EDGE } from './land'
-import { moving, smoking, standing, type Look, type Puff, type Thing } from './town'
+import { clearOf, moving, smoking, standing, type Look, type Puff, type Thing } from './town'
 import type { Model } from './models'
 import { CELL, drawPrints } from './prints'
 import { picture, place } from './giant'
@@ -400,7 +400,11 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     // ————— everything that's moved
     const put = things.begin()
     chased.found = false
-    moving(look, now + sight.drift, thinned(chased.model ? chasing(put) : put, people))
+    moving(
+      look,
+      now + sight.drift,
+      thinned(clearOf(chased.model ? chasing(put) : put, eye, camera.far), people)
+    )
     put('legs', 0, base, 0, 0, width / 11, 1)
     put('frame', 0, MIDDLE, 0, 0, width / 10, 1)
     if (sight.page > 0) put('page', 0, MIDDLE, 0.02, 0, width / 10, 1, 0, CELL.site)

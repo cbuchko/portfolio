@@ -339,3 +339,17 @@ export const useGameEvent = (listener: (event: GameEvent) => void) => {
   const heard = useEffectEvent(listener)
   useEffect(() => runner.game.on((event) => heard(event)), [runner])
 }
+
+const PHONE = '(max-width: 860px)'
+const turned = (listen: () => void) => {
+  const phone = matchMedia(PHONE)
+  phone.addEventListener('change', listen)
+  return () => phone.removeEventListener('change', listen)
+}
+/** Whether the list's underneath the page, and there's a thumb to think about. */
+export const usePhone = () =>
+  useSyncExternalStore(
+    turned,
+    () => matchMedia(PHONE).matches,
+    () => false
+  )

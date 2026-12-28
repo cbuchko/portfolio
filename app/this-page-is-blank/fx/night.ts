@@ -181,11 +181,22 @@ const BACK = round(
     [16, 27],
     [7, 46],
     [1, 70],
-    [-1, 96],
-    [6, 121],
-    [50, 121],
+    [-3, 98],
+    [-4, 124],
+    [-1, 148],
+    [6, 168],
+    [9, 186],
+    [4, 199],
+    [8, 206],
+    [22, 207],
+    [31, 200],
+    [33, 184],
+    [40, 174],
+    [50, 172],
   ])
 )
+/** There's a lot of him that's usually behind something, and it's all there for when it isn't. */
+export const NIGHT_BODY = { x: 14, y: 6, wide: 128, tall: 224 }
 export const drawNightBody = (pen: Pen, tie: boolean) => {
   coat(pen, BACK, {
     seed: 11,
@@ -194,9 +205,11 @@ export const drawNightBody = (pen: Pen, tie: boolean) => {
     // His shoulder blades, and a few ribs.
     pale: (x, y) =>
       0.2 * near(Math.abs(x - 50) - 27, y - 32, 11, 22) +
-      (y > 56 ? 0.09 * Math.max(0, Math.sin(y * 0.75 + Math.abs(x - 50) * 0.16)) : 0) +
+      // And his haunches, which are what's doing the climbing.
+      0.13 * near(Math.abs(x - 50) - 36, y - 146, 15, 30) +
+      (y > 56 && y < 122 ? 0.09 * Math.max(0, Math.sin(y * 0.75 + Math.abs(x - 50) * 0.16)) : 0) +
       0.05,
-    hairs: 5200,
+    hairs: 8200,
   })
   if (!tie) return
   // It's not been taken off for a long time.

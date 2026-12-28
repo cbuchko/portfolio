@@ -466,8 +466,9 @@ const DRIVES = Array.from({ length: MOST_CARS }, (_, one) => {
   const way = one % 2 ? 1 : -1
   return { ring, way, speed: ((1.8 + rand(one) * 1.3) / ring) * way, from: rand(one * 3) * 6.28 }
 })
-const BALLOONS = [-64, 52, -118, 116, 8, -28, 84, -150, 150]
-const BALLOONS_FAR = [20, 25, 25, 27, 38, 47, 34, 36, 40]
+// None of them straight in front, because that's where everybody's looking from.
+const BALLOONS = [-64, 52, -118, 116, 74, -84, 98, -150, 150]
+const BALLOONS_FAR = [20, 25, 25, 27, 38, 40, 34, 36, 40]
 const TURN = Math.PI / 180
 const [PONDX, PONDZ] = at(POND.angle, POND.far)
 
@@ -483,6 +484,16 @@ export type Move = (
   roll?: number,
   cell?: number
 ) => void
+
+const FLIES = new Set<Model>(['balloon', 'cloud', 'drone', 'satellite', 'spacead', 'beam'])
+/** Anything in the air gets smaller as it gets close, until it's gone, so it's never in anybody's face. */
+export const clearOf = (put: Move, [x, y, z]: readonly number[], far: number): Move => {
+  return (model, a, b, c, yaw, size = 1, tall = size, roll, cell) => {
+    if (!FLIES.has(model)) return put(model, a, b, c, yaw, size, tall, roll, cell)
+    const near = smooth(0.45, 0.8, Math.hypot(a - x, b - y, c - z) / far)
+    if (near > 0.04) put(model, a, b, c, yaw, size * near, tall * near, roll, cell)
+  }
+}
 
 /** Everything that's going somewhere. `t` is in seconds. */
 export const moving = (look: Look, t: number, put: Move) => {

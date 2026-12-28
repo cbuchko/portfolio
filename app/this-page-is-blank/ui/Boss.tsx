@@ -173,8 +173,13 @@ export const BossView = () => {
   const frozen = useGame(({ state }) => state.planet.frozen > 0)
   const over = useGame(({ state }) => state.planet.phase === 'beaten')
   const shouting = useGame(({ state }) => state.planet.attack?.sort === 'rant')
+  const turning = useGame(({ state }) => {
+    const at = boss.turned(state.planet)
+    return at > 0 && at < 1
+  })
   return (
     <div className="boss">
+      {turning && <span className="strike" aria-hidden />}
       {!over && <Cursors />}
       {!over && <Pressed />}
       {shouting && (

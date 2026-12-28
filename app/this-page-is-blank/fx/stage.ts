@@ -16,7 +16,7 @@ type Mote = {
 }
 const MOST_MOTES = 420
 /** Everything that's nearer than the page is. */
-const IN_FRONT = '.dock, .card, .slip, .popup, .cards-left > *, .table, .desk, .desk-ready'
+const IN_FRONT = '.dock, .card, .slip, .popup, .cards-left > *, .battle, .desk, .desk-ready'
 const MOST_WORDS = 36
 /** How long some words last, in seconds, and how many places they're put in on the way. */
 const LASTS = 0.95
