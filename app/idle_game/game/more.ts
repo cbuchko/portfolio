@@ -53,26 +53,6 @@ export const arcade = (index: number) => {
   }
 }
 
-// ————————————————————————————————————————————————— records
-
-const WHOSE = ['Lid', 'Puddle', 'Kettle', 'Gate', 'Moon', 'Skip', 'Biscuit', 'Lamppost', 'Tin']
-const SORT = ['Waltz', 'Boogie', 'Lullaby', 'Shuffle', 'Tango', 'March', 'Blues', 'Polka'] as const
-export type Dance = (typeof SORT)[number]
-const WHEN = ['at Midnight', 'for Two', '(Slow)', 'in the Rain', '(Live)', 'on a Tuesday', 'Again']
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]
-/** A record, and the bit of it you end up humming. */
-export const record = (index: number) => {
-  const [whose, sort, when] = choose(index, WHOSE.length, SORT.length, WHEN.length)
-  return {
-    title: `${WHOSE[whose]} ${SORT[sort]} ${WHEN[when]}`,
-    sort: SORT[sort],
-    /** Some of them are lower than others, so two waltzes aren't the same waltz. */
-    key: ((index * 5) % 9) - 4,
-    hue: (index * 67 + 12) % 360,
-    riff: Array.from({ length: 8 }, (_, at) => SCALE[(index * 5 + at * (3 + (index % 3))) % 8]),
-  }
-}
-
 // ————————————————————————————————————————————————— things people type in
 
 /** They're all the same few answers, once you've been asked enough questions. */

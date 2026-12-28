@@ -1,6 +1,6 @@
 'use client'
 
-import { CSSProperties, useEffect, useRef, useState } from 'react'
+import { CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import styles from './clickerPanel.module.css'
 import { Panel } from './Panel'
 
@@ -20,6 +20,20 @@ const CLICK_MS = 380
 const IDLE_CLICK_MS = 800
 const PER_SECOND = 30
 const CAP = 1000
+
+/** The game leaves this behind once somebody's got to the end of it. */
+const ENDED = 'portfolio-clicker-finished'
+const hasEnded = () => {
+  try {
+    return localStorage.getItem(ENDED) !== null
+  } catch {
+    return false
+  }
+}
+const onStorage = (changed: () => void) => {
+  window.addEventListener('storage', changed)
+  return () => window.removeEventListener('storage', changed)
+}
 
 type Play = { clicks: number; score: number; bought: number }
 
@@ -47,6 +61,7 @@ export const ClickerPanel = () => {
   const [playing, setPlaying] = useState(false)
   const { clicks, score, bought } = play
   const upgrade = UPGRADES[bought]
+  const ended = useSyncExternalStore(onStorage, hasEnded, () => false)
 
   // It waits, unbuilt, until it reaches the middle of the screen, however small that is.
   useEffect(() => {
@@ -94,7 +109,15 @@ export const ClickerPanel = () => {
     <Panel
       look="clicker"
       stage={bought}
-      title="This Page Is Blank"
+      title={
+        ended ? (
+          <>
+            This Page Is <span className={styles.sticker}>Intentionally</span> Blank
+          </>
+        ) : (
+          'This Page Is Blank'
+        )
+      }
       line="An idle game where every upgrade builds the page you’re on."
       href="/idle_game"
       button={

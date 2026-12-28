@@ -269,7 +269,7 @@
 .count b {
   font-variant-numeric: tabular-nums;
 }
-.pc :is(.site, .pinned) .refresh {
+.pc :is(.site, .pinned, .before) .refresh {
   position: relative;
   padding: 2px 8px;
   border: 2px outset #ddd;

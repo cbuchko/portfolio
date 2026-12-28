@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { drawNightPortrait } from '../fx/night'
 import {
   drawPortrait,
   friendKept,
@@ -132,6 +133,8 @@ export const Portrait = ({
         ? 'tie'
         : 'scarf'
   )
+  /** Out there he's stopped pretending. That's over once there's nothing left of it to pretend about. */
+  const night = useGame((game) => !still && game.night)
   // Only his eyes at first, then his head as well. In the smallest photos there's nothing to turn.
   const follows = still || dots < 100 ? 0 : [0.3, 0.6, 1][level - SMOOTH]
   const wake = useSeenFrame((dt, now) => {
@@ -152,7 +155,7 @@ export const Portrait = ({
     } as const
     const turn = Math.round(at.turn * 24) / 24
     const tilt = Math.round(at.tilt * 24) / 24
-    const looks = [dots, level, sly, turn, tilt, bare, ...Object.values(pose)].join()
+    const looks = [dots, level, sly, turn, tilt, bare, night, ...Object.values(pose)].join()
     // Once he's looking where he's going to look, there's nothing to do until he blinks.
     const settled =
       !at.press &&
@@ -171,6 +174,10 @@ export const Portrait = ({
     const scale = pen.canvas.width / 100
     pen.setTransform(scale, 0, 0, scale, 0, 0)
     pen.clearRect(0, 0, 100, 125)
+    if (night) {
+      drawNightPortrait(pen, { ...pose, turn, tilt })
+      return rest
+    }
     // With nothing behind him there's nothing to cut his tail off, so he's drawn a bit smaller.
     if (bare) pen.transform(0.86, 0, 0, 0.86, 4, 17.5)
     drawPortrait(pen, pose, { level, sly, turn, tilt }, bare)
@@ -196,7 +203,7 @@ export const Portrait = ({
     me.current.y = reach(y - box.top - box.height * 0.45)
     wake()
   }, follows > 0)
-  useEffect(wake, [wake, dots, level, sly, mood, wears, bare])
+  useEffect(wake, [wake, dots, level, sly, mood, wears, bare, night])
   return (
     <canvas
       ref={canvas}

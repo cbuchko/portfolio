@@ -1,6 +1,5 @@
 import { arcade } from '../game/more'
-import type { Who } from '../game/types'
-import { drawHead, friendSprite } from './photos'
+import { drawHead } from './photos'
 
 /**
  * The bits of the site that move by themselves: the duck pond, the arcade, and whatever the cameras
@@ -304,74 +303,6 @@ const hat = (pen: Pen, kind: number, at: number) => {
     area(pen, '#fff', [-0.98, -0.95, -0.67, -2.2, 0.67, -2.2, 0.98, -0.95])
   }
   pen.restore()
-}
-
-// ————————————————————————————————————————————————— the dance floor
-
-/** It's 200 wide and 64 tall. Everybody he's hired is on it, and they all know the same dance. */
-export const drawDance = (pen: Pen, now: number, friends: Who[]) => {
-  const t = now / 1000
-  const beat = Math.floor(t * 2.3)
-  pen.fillStyle = '#120d1c'
-  pen.fillRect(0, 0, 200, 64)
-  // The floor lights up in squares, further away the further up.
-  for (let row = 0; row < 4; row++) {
-    const [y, next] = [
-      34 + row * row * 1.7 + row * 2.6,
-      34 + (row + 1) ** 2 * 1.7 + (row + 1) * 2.6,
-    ]
-    const [w, wide] = [9 + row * 2.6, 9 + (row + 1) * 2.6]
-    for (let at = -10; at < 10; at++) {
-      const on = rough(at * 7 + row * 31 + beat * 3)
-      area(pen, `hsl(${(on * 900 + beat * 40) % 360} 78% ${on > 0.45 ? 58 : 18}%)`, [
-        100 + at * w + 0.3,
-        y,
-        100 + (at + 1) * w - 0.3,
-        y,
-        100 + (at + 1) * wide - 0.4,
-        next - 0.4,
-        100 + at * wide + 0.4,
-        next - 0.4,
-      ])
-    }
-  }
-  pen.save()
-  pen.globalCompositeOperation = 'screen'
-  for (let beam = 0; beam < 6; beam++) {
-    const lean = Math.sin(t * 0.9 + beam * 1.9) * 60
-    area(pen, `hsl(${(beam * 60 + t * 30) % 360} 90% 60% / .2)`, [
-      100, 5, 100 + lean + (beam - 2.5) * 26 - 9, 64, 100 + lean + (beam - 2.5) * 26 + 9, 64,
-    ]) // prettier-ignore
-  }
-  pen.restore()
-  const everybody = [...friends.slice(0, 8)]
-  everybody.forEach((who, at) => {
-    const side = at % 2 ? 1 : -1
-    const x = 100 + side * (26 + Math.floor(at / 2) * 21)
-    const hop = Math.abs(Math.sin(t * 7.2 + at * 0.2)) * 3
-    pen.save()
-    pen.translate(x, 58 - (at % 3) * 4 - hop)
-    pen.rotate(Math.sin(t * 3.6) * 0.16 * side)
-    pen.scale(beat % 4 < 2 ? 1 : -1, 1)
-    pen.drawImage(friendSprite(who, 120), -11, -27.5, 22, 27.5)
-    pen.restore()
-  })
-  pen.save()
-  pen.translate(100, 33 - Math.abs(Math.sin(t * 7.2)) * 3)
-  pen.rotate(Math.sin(t * 3.6) * 0.2)
-  pen.scale(0.34, 0.34)
-  pen.translate(-50, -50)
-  drawHead(pen, { mood: 'glad' }, { level: 3, sly: 0 })
-  pen.restore()
-  // The ball, with a light in every one of its little mirrors now and then.
-  oval(pen, '#8b8798', 100, 6, 5, 5)
-  for (let spot = 0; spot < 26; spot++) {
-    const turn = rough(spot) * 6.28 + t
-    if (Math.cos(turn) < 0) continue
-    const up = (rough(spot * 3) - 0.5) * 8.6
-    pen.fillStyle = rough(spot * 5 + beat) > 0.6 ? '#fff' : '#c9c4da'
-    pen.fillRect(100 + Math.sin(turn) * Math.sqrt(25 - up * up) - 0.5, 6 + up - 0.5, 1, 1)
-  }
 }
 
 // ————————————————————————————————————————————————— the arcade

@@ -450,12 +450,10 @@ export type Pose = {
   arms?: 'down' | 'up' | 'left'
   /** Half of him, for when his head has to be able to go off and do things. */
   only?: 'head' | 'body'
-  /** With nothing in the holes, because the eyes get put in afterwards. */
-  blank?: boolean
 }
 
 /** The head on its own, which is what goes on the mugs. It's in the middle, from 8 down to 80. */
-export const drawFace = (pen: Pen, { mood = 'smile', blink, blank }: Pose = {}) => {
+export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
   const { sly, level } = art
   const low = mood === 'rest' || mood === 'asleep'
   /** Things that stick out go further when the head turns. That's all there is to it. */
@@ -498,8 +496,7 @@ export const drawFace = (pen: Pen, { mood = 'smile', blink, blank }: Pose = {}) 
   for (const side of [-1, 1]) {
     const x = 50 + side * 17
     out(2.4, () => {
-      if (blank) oval(pen, x, 54.5, 8, 8.4, LID)
-      else if (mood === 'glad') line(pen, `M${x - 5} 56.5 Q${x} 48 ${x + 5} 56.5`, PALE, 3)
+      if (mood === 'glad') line(pen, `M${x - 5} 56.5 Q${x} 48 ${x + 5} 56.5`, PALE, 3)
       else if (mood === 'asleep') line(pen, `M${x - 5} 54 Q${x} 59.5 ${x + 5} 54`, PALE, 2.6)
       else if (blink) line(pen, `M${x - 5} 55 H${x + 5}`, PALE, 2.6)
       else {
@@ -702,6 +699,8 @@ for (const colour of [
   '#f4f5f8',
   '#8f6d4f',
   '#ecd9b8',
+  '#cda683',
+  '#f6e9d6',
 ])
   FURRY.add(colour)
 
@@ -893,6 +892,41 @@ const FRIENDS: Record<Who, { place: Place; draw: (pen: Pen) => void }> = {
       pen.arc(49, 70, 6.6, 0, Math.PI * 2)
       pen.stroke()
       oval(pen, 49, 78, 2.8, 2.8, '#8fe3ff')
+    },
+  },
+  rabbit: {
+    place: 'park',
+    draw: (pen) => {
+      // One of them's always been like that.
+      shape(pen, 'M40 40 C28 26 26 2 34 0 C44 -1 47 22 47 38 Z', '#cda683')
+      shape(pen, 'M40 34 C34 24 32 8 36 6 C41 7 43 22 44 34 Z', '#e8a79c')
+      shape(
+        pen,
+        'M55 38 C57 18 62 4 70 6 C80 10 90 24 87 33 C83 40 78 28 70 24 C66 26 63 32 62 40 Z',
+        '#cda683'
+      )
+      shape(pen, 'M70 24 C76 22 84 28 85 32 C81 34 77 27 70 24 Z', '#e8a79c')
+      oval(pen, 74, 100, 8, 8, '#f6e9d6')
+      oval(pen, 34, 112, 14, 6, '#cda683')
+      oval(pen, 66, 112, 14, 6, '#cda683')
+      oval(pen, 50, 90, 25, 23, '#cda683')
+      shape(pen, 'M31 84 H69 L73 104 C66 114 34 114 27 104 Z', '#3f6fb0')
+      line(pen, 'M35 86 L32 72 M65 86 L68 72', '#3f6fb0', 5)
+      box(pen, 41, 88, 18, 13, '#345d95', 3)
+      oval(pen, 50, 53, 27, 23, '#cda683')
+      oval(pen, 50, 62, 17, 12.5, '#f6e9d6')
+      eyes(pen, 50, 50, 13, 1.08, '#cda683', 1.1)
+      box(pen, 46, 67, 3.7, 7.5, '#ffffff', 1)
+      box(pen, 50.3, 67, 3.7, 7.5, '#ffffff', 1)
+      line(pen, 'M42 66 Q46 69 50 65 Q54 69 58 66', INK, 2.1)
+      shape(pen, 'M45 57 H55 L50 63 Z', '#d4695f')
+      line(pen, 'M31 61 L20 58 M31 65 L20 67 M69 61 L80 58 M69 65 L80 67', '#a07a58', 1.2)
+      // Hers. She hasn't touched it.
+      shape(pen, 'M70 88 C66 74 76 70 82 72 C92 74 92 86 82 91 L78 99 Z', '#f5eef4')
+      shape(pen, 'M69 82 C68 72 78 69 84 72 C90 75 90 80 88 83 Z', '#a8559a')
+      line(pen, 'M79 71 L76 58 M80 71 L82 56 M81 72 L88 60', '#4f9d3a', 4)
+      oval(pen, 70, 92, 7, 6, '#cda683')
+      oval(pen, 31, 92, 6.5, 8, '#cda683')
     },
   },
   owl: {

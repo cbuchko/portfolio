@@ -5,6 +5,7 @@ import { money, short } from '../game/numbers'
 import * as ads from '../game/jobs/ads'
 import * as boss from '../game/jobs/boss'
 import * as bugs from '../game/jobs/bugs'
+import * as farm from '../game/jobs/farm'
 import * as friends from '../game/jobs/friends'
 import * as shopping from '../game/jobs/shop'
 import * as rivals from '../game/jobs/rivals'
@@ -18,7 +19,7 @@ import { LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
 import { Icon } from './icons'
 import { Friendly, Goods, Live } from './parts'
-import { end } from './late'
+import { end, pages } from './late'
 import { useGame, useGameEvent, useRunner } from './runner'
 
 /**
@@ -661,6 +662,23 @@ const ShopTab = () => {
   )
 }
 
+// ————————————————————————————————————————————————— the farm
+
+const FarmTab = pages.part((all) => all.FarmTab)
+const Growing = () => {
+  const { once } = useOpen('farm')
+  return (
+    <FarmTab>
+      {once.length > 0 && (
+        <div className="heading">
+          <h2>Better farming</h2>
+        </div>
+      )}
+      <Once ids={once} />
+    </FarmTab>
+  )
+}
+
 // ————————————————————————————————————————————————— friends
 
 const PLACES: Record<string, string> = {
@@ -671,6 +689,7 @@ const PLACES: Record<string, string> = {
   shop: 'the shop',
   sponsors: 'the sponsors',
   films: 'the films',
+  farm: 'the farm',
   family: 'the other websites',
 }
 const IDLE: Record<Who, string> = {
@@ -678,6 +697,7 @@ const IDLE: Record<Who, string> = {
   mole: 'Nothing’s broken. Listening for it',
   frog: 'Waiting for a pop-up',
   goose: 'Guarding the shelves',
+  rabbit: 'Listening to the carrots',
   parrot: 'Waiting for the phone',
   cat: 'Waiting for the light',
   dog: 'Looking for the button',
@@ -694,6 +714,8 @@ export const doing = (who: Who, target?: string) => {
       return `Mending ${PLACES[target.slice(5)] ?? 'something'}`
     case 'frog':
       return 'Eating a pop-up'
+    case 'rabbit':
+      return 'Seeing to the crops'
     case 'goose':
       return 'Stocking the shelves'
     case 'parrot':
@@ -1049,6 +1071,7 @@ const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
 const NAMES: Record<Tab, string> = {
   site: 'Site',
   shop: 'Business',
+  farm: 'Farm',
   friends: 'Friends',
   rivals: 'Rivals',
   world: 'World',
@@ -1066,6 +1089,7 @@ const trouble = (game: Game, tab: Tab) => {
       : Object.values(state.shop.products).filter(
           ({ stock }) => stock < shopping.holds(game) * shopping.LOW
         ).length
+  if (tab === 'farm') return farm.calls(game)
   if (tab === 'friends') return Object.values(state.friends).filter(({ asleep }) => asleep).length
   if (tab === 'world') return +!!state.world.protest
   return 0
@@ -1150,9 +1174,9 @@ export const Panel = () => {
   const [fresh, setFresh] = useState<Tab | null>(null)
   useGameEvent((event) => {
     if (event.type !== 'bought' || !event.first) return
-    const opens = ({ ads: 'shop', help: 'friends', rivals: 'rivals', screen: 'world' } as const)[
-      event.id as 'ads'
-    ]
+    const opens = (
+      { ads: 'shop', farm: 'farm', help: 'friends', rivals: 'rivals', screen: 'world' } as const
+    )[event.id as 'ads']
     if (opens) setFresh(opens)
   })
   useEffect(() => {
@@ -1211,6 +1235,7 @@ export const Panel = () => {
       <div className="list" key={tab}>
         {tab === 'site' && <SiteTab go={setTab} />}
         {tab === 'shop' && <ShopTab />}
+        {tab === 'farm' && <Growing />}
         {tab === 'friends' && <FriendsTab />}
         {tab === 'rivals' && <Others />}
         {tab === 'world' && <WorldTab go={setTab} />}

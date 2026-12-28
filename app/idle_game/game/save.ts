@@ -11,9 +11,14 @@ const KEY = 'portfolio-clicker'
 const WAS = {
   link: 'sticker',
   recipe: 'duck',
-  review: 'song',
-  quiz: 'song',
-  episode: 'song',
+  review: 'plot',
+  quiz: 'plot',
+  episode: 'plot',
+  song: 'plot',
+  sleeves: 'trays',
+  speakers: 'glasshouse',
+  scratch: 'bees',
+  discolights: 'maze',
   course: 'camera',
   stream: 'camera',
 }
@@ -72,7 +77,10 @@ export const load = (): GameState | null => {
     // Anything added since the save was made starts out fresh.
     const state = { ...freshState(), ...saved }
     // The things that used to be lists turned into other things.
-    for (const kept of [state.done, state.owned] as Record<string, number>[])
+    for (const kept of [state.done, state.owned, state.first, state.asked] as Record<
+      string,
+      number
+    >[])
       for (const [before, now] of Object.entries(WAS))
         if (before in kept) {
           kept[now] ??= kept[before]

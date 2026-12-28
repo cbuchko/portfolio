@@ -82,6 +82,27 @@ export const PERKS: Record<string, Perk> = {
   hiss: { who: 'goose', tier: 3, title: 'Word of beak', does: 'Customers ×2' },
   egg: { who: 'goose', tier: 3, title: 'Golden egg', does: 'Shop cash ×2', pays: { shop: 2 } },
 
+  puddles: { who: 'rabbit', tier: 0, title: 'Good soak', does: 'Crops stay wet ×1.5 longer' },
+  digger: { who: 'rabbit', tier: 0, title: 'Quick feet', does: 'Works twice as fast', fast: 2 },
+  chats: { who: 'rabbit', tier: 1, title: 'Talks to them', does: 'Crops grow 25% faster' },
+  seeds: { who: 'rabbit', tier: 1, title: 'Seed pockets', does: 'Replants what she picks' },
+  foot: { who: 'rabbit', tier: 2, title: 'Lucky foot', does: '1 in 10 more grow enormous' },
+  fresh: {
+    who: 'rabbit',
+    tier: 2,
+    title: 'Fresh this morning',
+    does: 'Crops sell for ×1.3',
+    pays: { farm: 1.3 },
+  },
+  spoon: { who: 'rabbit', tier: 3, title: 'Second helping', does: 'Machines make two at a time' },
+  rosette: {
+    who: 'rabbit',
+    tier: 3,
+    title: 'Best in show',
+    does: 'Crops sell for ×1.5',
+    pays: { farm: 1.5 },
+  },
+
   typing: { who: 'pigeon', tier: 0, title: 'Both feet', does: 'Writes twice as fast', fast: 2 },
   trusted: {
     who: 'pigeon',
@@ -236,6 +257,11 @@ export const SOLO: Record<Who, { does: string; doing: string; more: string }> = 
     does: 'The shelves never run out again',
     doing: 'Running the shelves herself',
     more: 'Shop cash +10%',
+  },
+  rabbit: {
+    does: 'Runs the whole farm, and sells it all',
+    doing: 'Running the whole farm herself',
+    more: 'Farm cash +10%',
   },
   pigeon: {
     does: 'Picks every headline without asking',

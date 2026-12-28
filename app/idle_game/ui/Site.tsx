@@ -19,7 +19,7 @@ const Cameras = pages.part((all) => all.Cameras)
 const Globe = pages.part((all) => all.Globe)
 const Lenses = pages.part((all) => all.Lenses)
 const Pond = pages.part((all) => all.Pond)
-const Records = pages.part((all) => all.Records)
+const Farm = pages.part((all) => all.Farm)
 const Search = pages.part((all) => all.Search)
 const Stickers = pages.part((all) => all.Stickers)
 
@@ -250,21 +250,15 @@ export const Pinned = ({ small }: { small: boolean }) => {
   )
 }
 
-/** How many are left to count down once everything else has gone. */
-export const LAST_FEW = 10
-
 /** Everybody who's ever been, and never fewer. */
 const Counter = () => {
   const { game } = useRunner()
   const number = useRef<HTMLElement>(null)
   // Its place is kept for it, so the button's not pushed down by the first of them.
-  const nobody = useGame(({ state }) => state.lifetime < 1)
+  const nobody = useGame(({ state, visitors }) => state.lifetime < 1 || !visitors)
   usePageFrame(() => {
-    // On the way back the last few are saved for the very end.
-    const count = Math.max(
-      game.visiting > 0 ? LAST_FEW : 0,
-      Math.floor(game.then(game.state.lifetime))
-    )
+    const { visitors } = game
+    const count = visitors < 0 ? Math.floor(game.then(game.state.lifetime)) : visitors
     write(number.current, count < 1e15 ? full(count) : long(count))
     return game.visiting < 0 ? 0.1 : 0
   }, number)
@@ -313,7 +307,7 @@ const LINKS: [part: string, needs: string, name: string][] = [
   ['shop', 'giftshop', 'Shop'],
   ['pond', 'duck', 'Ducks'],
   ['games', 'game', 'Arcade'],
-  ['records', 'song', 'Records'],
+  ['farm', 'plot', 'Farm'],
   ['answers', 'answer', 'Ask me'],
 ]
 export const goTo = (part: string) =>
@@ -810,7 +804,7 @@ const UNDER = [
   Shop,
   Pond,
   Arcade,
-  Records,
+  Farm,
   Answers,
   Globe,
   Cameras,

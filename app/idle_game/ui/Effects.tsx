@@ -1,3 +1,4 @@
+import * as farm from '../game/jobs/farm'
 import * as friends from '../game/jobs/friends'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
@@ -249,7 +250,9 @@ export const Effects = ({
         if (purse === 'cash') {
           const spot = from.startsWith('lot-')
             ? pointer
-            : at(from === 'call' ? '.phone' : `[data-ad="${from.slice(3)}"]`)
+            : from === 'farm'
+              ? pointer
+              : at(from === 'call' ? '.phone' : `[data-ad="${from.slice(3)}"]`)
           sound.coin()
           if (spot) {
             made.say(spot.x, spot.y, `+${money(amount)}`, '#1fa34a', 24)
@@ -287,6 +290,39 @@ export const Effects = ({
         else if (handled()) sound.again()
         if (event.id === 'photo' && !event.first && at('.walker[data-who="cat"]') && !handled())
           flash(at('.walker[data-who="cat"]')!)
+        break
+      }
+      case 'farm': {
+        const { what, byHand, big, crop } = event
+        if (!byHand) {
+          if (what === 'made' && made.middle('.kitchen')) sound.made()
+          break
+        }
+        const { x, y } = pointer
+        if (what === 'pick') {
+          sound.pluck(game.state.farm.picked, big)
+          made.say(
+            x,
+            y - 24,
+            big
+              ? `Enormous ${farm.nameOf(crop!).toLowerCase()}! +5`
+              : `+1 ${farm.nameOf(crop!).toLowerCase()}`,
+            big ? '#f08a24' : '#2f8f3a',
+            big ? 28 : 17
+          )
+          made.burst(x, y, big ? 40 : 9, ['#8b5d38', '#6d4629', '#7cc04c'], {
+            speed: big ? 380 : 190,
+            size: 6,
+            life: 0.6,
+          })
+        } else if (what === 'water') {
+          sound.pour()
+          made.burst(x, y - 12, 10, ['#6ec1ff', '#bfe4ff', '#2f8fe0'], {
+            speed: 130,
+            size: 5,
+            life: 0.5,
+          })
+        } else sound.dig()
         break
       }
       case 'milestone': {

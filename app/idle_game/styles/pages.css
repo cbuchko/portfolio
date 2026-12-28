@@ -1,5 +1,5 @@
 /*
- * The bits of the site that do something by themselves: stickers, the duck pond, the arcade, records,
+ * The bits of the site that do something by themselves: stickers, the duck pond, the arcade, the farm,
  * the globe, the search box and the cameras.
  */
 .page {
@@ -26,6 +26,11 @@
 .arcade {
   aspect-ratio: 2;
   cursor: ew-resize;
+}
+.farm-toy {
+  max-width: 900px;
+  margin-inline: auto;
+  aspect-ratio: 1.667;
 }
 .globe {
   max-width: 760px;
@@ -151,108 +156,6 @@
     transform: rotate(var(--lean)) scale(1.7);
   }
 }
-/* ———————————————————————————————————————————————— records */
-.deck {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 22px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-.turntable {
-  width: min(330px, 74%);
-}
-.deck-wood {
-  fill: #7d5433;
-}
-.turntable {
-  cursor: pointer;
-}
-.needle {
-  transform: rotate(-13deg);
-  transform-origin: 172px 30px;
-  transition: transform 0.5s;
-}
-.turntable[data-playing] .needle {
-  transform: none;
-}
-.turntable[data-scratch] {
-  cursor: grab;
-  touch-action: none;
-}
-.turntable[data-scratch]:active {
-  cursor: grabbing;
-}
-.sleeve {
-  width: clamp(92px, 24cqw, 236px);
-  aspect-ratio: 1;
-  align-self: center;
-  box-shadow: 0 5px 14px rgb(0 0 0 / 0.35);
-  rotate: -3deg;
-}
-.dancing {
-  order: -1;
-  flex-basis: 100%;
-  width: 100%;
-  aspect-ratio: 200 / 64;
-}
-.records[data-care='1'] .deck-wood {
-  fill: #cfc8bc;
-}
-.speaker {
-  width: clamp(54px, 15cqw, 150px);
-}
-.speaker .cone {
-  transform: scale(calc(1 + var(--thump, 0) * 0.05));
-  transform-origin: 35px 98px;
-}
-.deck-says {
-  flex-basis: 100%;
-  text-align: center;
-}
-.deck-says small {
-  display: block;
-  color: var(--soft);
-}
-.deck-says b {
-  font-size: 18px;
-}
-.records[data-care='1'] .deck-says b {
-  font: italic 400 clamp(24px, 3.4cqw, 46px) / 1.15 var(--display);
-}
-.crate {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  height: 92px;
-  max-width: 760px;
-  margin: 16px auto 0;
-  padding: 0 10px;
-  border-bottom: 7px solid #6d4628;
-}
-.crate button {
-  flex: 0 1 15px;
-  min-width: 2px;
-  height: calc(var(--tall) * 80px);
-  padding: 0;
-  border: 0;
-  border-right: 1px solid rgb(0 0 0 / 0.35);
-  background: linear-gradient(
-    hsl(var(--hue) 58% calc(var(--light) * 1%)) 72%,
-    #f4eee0 72% 82%,
-    hsl(var(--hue) 58% calc(var(--light) * 1%)) 82%
-  );
-  cursor: pointer;
-  transition: transform 0.16s;
-}
-.crate button:hover {
-  transform: translateY(-9px);
-}
-.crate button[aria-pressed='true'] {
-  transform: translateY(-16px);
-}
-
 /* ———————————————————————————————————————————————— the search box */
 .search {
   max-width: 640px;

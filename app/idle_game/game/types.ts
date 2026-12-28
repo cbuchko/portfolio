@@ -21,17 +21,27 @@ export type Part =
   | 'motion'
   | 'stickers'
   | 'pond'
-  | 'records'
+  | 'farm'
   | 'games'
   | 'cameras'
 export type Care = Record<Part, number>
 
-export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop' | 'votes'
+export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop' | 'farm' | 'votes'
 /** `mine` is the player's own, once they've stopped working for him. */
 export type Purse = 'visits' | 'cash' | 'votes' | 'mine'
-export type Tab = 'site' | 'shop' | 'friends' | 'rivals' | 'world' | 'mine'
+export type Tab = 'site' | 'shop' | 'farm' | 'friends' | 'rivals' | 'world' | 'mine'
 
-export type Who = 'pigeon' | 'mole' | 'frog' | 'goose' | 'parrot' | 'cat' | 'dog' | 'magpie' | 'owl'
+export type Who =
+  | 'pigeon'
+  | 'mole'
+  | 'frog'
+  | 'goose'
+  | 'rabbit'
+  | 'parrot'
+  | 'cat'
+  | 'dog'
+  | 'magpie'
+  | 'owl'
 export type Mood = 'smile' | 'glad' | 'rest' | 'asleep' | 'cross' | 'grin'
 /** `beat` is for the ones that tell the story, which nobody should be able to miss. */
 export type Line = { id: number; text: string; mood?: Mood; beat?: boolean }
@@ -70,6 +80,20 @@ export type Call = {
 }
 
 export type Product = { level: number; stock: number; sold: number }
+
+/** Somewhere with something growing in it. */
+export type Bed = {
+  id: number
+  crop: string
+  /** From being planted, at 0, to being ready, at 1. */
+  grown: number
+  /** How much there is left of its last watering, from 1 down to 0. */
+  wet: number
+  /** How long it's been thirsty, and how long it's been waiting to be picked. */
+  dry: number
+  over: number
+  dead: boolean
+}
 
 export type Friend = {
   level: number
@@ -279,6 +303,19 @@ export type GameState = {
   ads: { list: PopUp[]; next: number; closed: number; missed: number }
   sponsors: { call: Call | null; next: number; signed: number[]; retainer: number; lost: number }
   shop: { products: Record<number, Product>; sold: number }
+  farm: {
+    beds: (Bed | null)[]
+    /** What goes in the next empty one. */
+    seed: string
+    barn: Record<string, number>
+    /** Which of the machines are switched on, and how far through each of them is. */
+    on: Record<string, boolean>
+    making: Record<string, number>
+    /** What a second's worth of cash was, the most it's ever been. */
+    rate: number
+    picked: number
+    sold: number
+  }
   rivals: {
     cards: Card[]
     shut: Shut[]
@@ -357,6 +394,14 @@ export type GameEvent =
   | { type: 'hungup' }
   | { type: 'sold'; product: number; amount: number }
   | { type: 'soldout'; product: number }
+  | {
+      type: 'farm'
+      what: 'plant' | 'water' | 'pick' | 'clear' | 'ripe' | 'withered' | 'made'
+      bed: number
+      byHand: boolean
+      crop?: string
+      big?: boolean
+    }
   | { type: 'bid'; ours: boolean }
   | { type: 'dropped' }
   | { type: 'going' }

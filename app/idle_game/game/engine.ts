@@ -19,6 +19,7 @@ import * as queue from './jobs/queue'
 import * as boss from './jobs/boss'
 import * as bugs from './jobs/bugs'
 import { UNDOING } from './fight'
+import * as farm from './jobs/farm'
 import * as friends from './jobs/friends'
 import * as rivals from './jobs/rivals'
 import * as shop from './jobs/shop'
@@ -125,6 +126,16 @@ export const freshState = (): GameState => ({
   ads: { list: [], next: 1.5, closed: 0, missed: 0 },
   sponsors: { call: null, next: 2, signed: [], retainer: 0, lost: 0 },
   shop: { products: {}, sold: 0 },
+  farm: {
+    beds: Array(12).fill(null),
+    seed: 'radish',
+    barn: {},
+    on: {},
+    making: {},
+    rate: 0,
+    picked: 0,
+    sold: 0,
+  },
   rivals: {
     cards: [],
     shut: [],
@@ -167,7 +178,7 @@ export const freshState = (): GameState => ({
 const FAR = 0.22
 
 /** Seconds of what's coming in that anything can cost, once it's past the first half hour or so. */
-const ASKS = { cash: 420, votes: 155, again: 50, winners: 35 }
+const ASKS = { cash: 420, farm: [260, 620], votes: 155, again: 50, winners: 35 }
 /** For visits it's from the start, more or less, and there's a least as well as a most. */
 const VISITS = { early: [60, 300], late: [260, 420], again: [4, 80] } as const
 const LATE = 40
@@ -204,8 +215,9 @@ const ZOOMS = UPGRADES.filter(({ zoom }) => zoom)
 const BETTERS = new Map(UPGRADES.map((one) => [one, Object.keys({ ...one.boosts, ...one.per })]))
 /** The ones with a price that's settled as it comes up. */
 const SETTLED = UPGRADES.filter(
-  ({ at, purse, votes }) =>
-    purse !== 'mine' && at >= (purse === 'visits' && !votes ? SETTLES.visits : SETTLES.others)
+  ({ at, purse, votes, tab }) =>
+    tab === 'farm' ||
+    (purse !== 'mine' && at >= (purse === 'visits' && !votes ? SETTLES.visits : SETTLES.others))
 )
 
 const GREEDY = [
@@ -246,6 +258,8 @@ export class Game {
   rates: Rates = { perSecond: 0, perClick: 1 }
   /** An earlier moment being looked at again, while it's all being undone. -1 is not at all. */
   visiting = -1
+  /** How many people have still been, once they've started leaving again. -1 is all of them. */
+  visitors = -1
   private listeners = new Set<(event: GameEvent) => void>()
 
   constructor(state: GameState = freshState()) {
@@ -258,6 +272,7 @@ export class Game {
       state.rivals.cards,
       state.rivals.shut,
       [state.line, ...state.queue],
+      state.farm.beds.filter((one) => one !== null),
       [state.sponsors.call, state.world.speech, state.world.protest, state.planet.attack].filter(
         (one) => one !== null
       ),
@@ -710,7 +725,9 @@ export class Game {
           ? ASKS.again
           : one.purse === 'votes'
             ? ASKS.votes
-            : ASKS.cash
+            : one.tab === 'farm'
+              ? ASKS.farm[+(one.at >= LATE)]
+              : ASKS.cash
       const saved = this.purse(one) * (one.grows ? SAVED.again : SAVED.once)
       asked[one.id] = Math.min(baseCost(one), Math.max(rate * seconds, saved))
       return false
@@ -903,6 +920,7 @@ export class Game {
   tabs(): Tab[] {
     const tabs: Tab[] = ['site']
     if (this.has('ads')) tabs.push('shop')
+    if (this.has('farm')) tabs.push('farm')
     if (this.has('help')) tabs.push('friends')
     if (this.has('rivals')) tabs.push('rivals')
     if (this.has('screen')) tabs.push('world')
@@ -1000,6 +1018,18 @@ export class Game {
 
   // ————————————————————————————————————————————————— the note at the bottom
 
+  /** Whether he's the sort of raccoon that nobody wants to find outside. */
+  get night() {
+    const { stage, planet } = this.state
+    if (stage === 'ending') return this.shows('crown') && this.undoneSoFar() < UNDOING.length
+    if (stage !== 'planet') return false
+    return planet.phase === 'on' || (planet.phase === 'rising' && planet.time > 5.3)
+  }
+
+  private undoneSoFar() {
+    return UNDOING.filter((id) => this.shows(id)).length
+  }
+
   undone(done = this.state.done) {
     let sum = 0
     for (const id of UNDOING) if (id in done) sum += 1
@@ -1029,6 +1059,11 @@ export class Game {
   /** Looks at how it all was at an earlier moment. Nothing's changed by looking. */
   lookBack(at: number) {
     this.visiting = at
+  }
+
+  /** People leaving again, until there are only this many who've ever been. */
+  goHome(left: number) {
+    this.visitors = left
   }
 
   /** Something he says while it's all going. There's no queue for it any more. */
@@ -1116,7 +1151,7 @@ export class Game {
       motion: 0,
       stickers: 0,
       pond: 0,
-      records: 0,
+      farm: 0,
       games: 0,
       cameras: 0,
     }
@@ -1186,7 +1221,11 @@ export class Game {
 
   tick(dt: number) {
     const s = this.state
-    if (s.stage === 'ending') return void (s.lineAge += dt)
+    if (s.stage === 'ending') {
+      s.lineAge += dt
+      s.heat = Math.max(0, s.heat - dt * 0.2)
+      return
+    }
     s.playedFor += dt
     if (this.has('warm')) s.heat = Math.max(friends.warmth(this), s.heat - COOLS * dt)
     if (s.frenzy > 0) s.frenzy = Math.max(0, s.frenzy - dt)
@@ -1201,6 +1240,7 @@ export class Game {
     bugs.tick(this, dt)
     sponsors.tick(this, dt)
     shop.tick(this, dt)
+    farm.tick(this, dt)
     rivals.tick(this, dt)
     table.tick(this, dt)
     friends.tick(this, dt)

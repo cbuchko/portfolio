@@ -115,7 +115,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture(name, small))
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     gl.generateMipmap(gl.TEXTURE_2D)
-    if (cards.size > 18) {
+    if (cards.size > 20) {
       const old = [...cards.keys()].find((key) => key.startsWith('head'))!
       gl.deleteTexture(cards.get(old)!)
       cards.delete(old)

@@ -3,8 +3,6 @@
  * the site plays it on whatever it would have had.
  */
 
-import type { Dance } from '../game/more'
-
 /** The ways it knows how to play the tune, from plainest to worst. */
 export type Tune = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
@@ -48,141 +46,12 @@ const CHORDS = [
 ]
 /** The same note in a worse mood. */
 const dark = (step: number) => step - ([4, 9, 11].includes(((step % 12) + 12) % 12) ? 1 : 0)
-/**
- * How each sort of record goes. Everything's counted in steps: how long one lasts, how many there are
- * to a bar, and which of them has the tune, the low notes, the chords and the drums on it.
- */
-type Groove = {
-  pace: number
-  /** How much longer the first of each pair is than the second. */
-  swing?: number
-  bar: number
-  tune: number[]
-  low: Record<number, number>
-  chord: number[]
-  thud: number[]
-  tick: number[]
-  lead: Shape
-  long: number
-  /** The root of the chord in each bar, and whether it's a sad one. */
-  goes: [root: number, sad?: boolean][]
-}
-const GROOVES: Record<Dance, Groove> = {
-  Waltz: {
-    pace: 0.19,
-    bar: 6,
-    tune: [0, 2, 3, 4],
-    low: { 0: 0 },
-    chord: [2, 4],
-    thud: [0],
-    tick: [2, 4],
-    lead: 'triangle',
-    long: 0.42,
-    goes: [[0], [0], [-5], [-5], [5], [0], [-5], [0]],
-  },
-  Boogie: {
-    pace: 0.155,
-    swing: 0.045,
-    bar: 8,
-    tune: [0, 1, 3, 4, 6],
-    low: { 0: 0, 1: 0, 2: 4, 3: 4, 4: 7, 5: 7, 6: 9, 7: 7 },
-    chord: [2, 6],
-    thud: [0, 4],
-    tick: [2, 6],
-    lead: 'square',
-    long: 0.16,
-    goes: [[0], [0], [5], [0], [7], [5], [0], [7]],
-  },
-  Lullaby: {
-    pace: 0.31,
-    bar: 6,
-    tune: [0, 2, 3, 5],
-    low: { 0: 0, 3: 7 },
-    chord: [1, 2, 4, 5],
-    thud: [],
-    tick: [],
-    lead: 'sine',
-    long: 0.9,
-    goes: [[0], [-3, true], [5], [-5], [0], [-3, true], [-5], [0]],
-  },
-  Shuffle: {
-    pace: 0.16,
-    swing: 0.05,
-    bar: 8,
-    tune: [0, 2, 3, 5, 6],
-    low: { 0: 0, 3: 0, 4: 7, 7: 7 },
-    chord: [1, 3, 5, 7],
-    thud: [0, 4],
-    tick: [2, 6],
-    lead: 'triangle',
-    long: 0.2,
-    goes: [[0], [-3, true], [2, true], [-5], [0], [-3, true], [-5], [0]],
-  },
-  Tango: {
-    pace: 0.18,
-    bar: 8,
-    tune: [0, 3, 4, 6, 7],
-    low: { 0: 0, 3: 7, 4: 0, 6: 7 },
-    chord: [0, 3, 4, 6],
-    thud: [0, 4],
-    tick: [3, 6],
-    lead: 'sawtooth',
-    long: 0.24,
-    goes: [[-3, true], [-3, true], [2, true], [-3, true], [2, true], [-3, true], [4], [-3, true]],
-  },
-  March: {
-    pace: 0.15,
-    bar: 8,
-    tune: [0, 2, 3, 4, 6],
-    low: { 0: 0, 4: 7 },
-    chord: [2, 6],
-    thud: [0, 4],
-    tick: [2, 5, 6, 7],
-    lead: 'square',
-    long: 0.18,
-    goes: [[0], [0], [-5], [0], [5], [0], [-5], [0]],
-  },
-  Blues: {
-    pace: 0.24,
-    swing: 0.08,
-    bar: 8,
-    tune: [0, 1, 4, 5, 7],
-    low: { 0: 0, 2: 4, 4: 7, 6: 10 },
-    chord: [2, 6],
-    thud: [0, 4],
-    tick: [2, 6],
-    lead: 'triangle',
-    long: 0.5,
-    goes: [[0], [5], [0], [0], [5], [5], [0], [7]],
-  },
-  Polka: {
-    pace: 0.115,
-    bar: 8,
-    tune: [0, 1, 2, 4, 5, 6],
-    low: { 0: 0, 4: 7 },
-    chord: [2, 6],
-    thud: [0, 4],
-    tick: [2, 6],
-    lead: 'square',
-    long: 0.12,
-    goes: [[0], [0], [-5], [-5], [-5], [-5], [0], [0]],
-  },
-}
-export type Song = { sort: Dance; key: number; riff: number[] }
-
 const CLIMB = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
 
 class Sound {
   private audio: AudioContext | null = null
   private effects: GainNode | null = null
   private music: GainNode | null = null
-  private deck: GainNode | null = null
-  private squash: DynamicsCompressorNode | null = null
-  /** The record that's on, if there is one, and how far through it the needle is. */
-  private song: Song | null = null
-  private groove = 0
-  private spins = 0
-  private down = 0
   private hiss: AudioBuffer | null = null
   private timer = 0
   private step = 0
@@ -226,13 +95,11 @@ class Sound {
 
   setEffects(on: boolean) {
     this.effectsOn = on
-    if (this.muted) this.putOn(null)
     this.keep()
   }
 
   setMusic(on: boolean) {
     this.musicOn = on
-    if (this.muted) this.putOn(null)
     this.keep()
     this.level()
   }
@@ -245,7 +112,6 @@ class Sound {
       this.audio = new Audio()
       const squash = this.audio.createDynamicsCompressor()
       squash.connect(this.audio.destination)
-      this.squash = squash
       this.effects = this.audio.createGain()
       this.effects.gain.value = LOUD
       // They get a limiter to themselves. Sharing one meant a run of loud ones hid whatever came next.
@@ -259,9 +125,6 @@ class Sound {
       this.music = this.audio.createGain()
       this.music.gain.value = 0
       this.music.connect(squash)
-      this.deck = this.audio.createGain()
-      this.deck.gain.value = 0.42
-      this.deck.connect(squash)
       const { sampleRate } = this.audio
       this.hiss = this.audio.createBuffer(1, sampleRate, sampleRate)
       const data = this.hiss.getChannelData(0)
@@ -278,7 +141,7 @@ class Sound {
     if (this.rests) return
     const look = () => {
       this.rests = 0
-      if (this.audio?.state !== 'running' || this.timer || this.song) return
+      if (this.audio?.state !== 'running' || this.timer) return
       const left = this.until + RESTS - this.audio.currentTime
       if (left > 0) this.rests = window.setTimeout(look, left * 1000 + 100)
       else void this.audio.suspend()
@@ -312,8 +175,7 @@ class Sound {
 
   private level() {
     if (!this.audio || !this.music) return
-    // Nobody can listen to two things at once.
-    const on = this.playing && this.musicOn && !this.song
+    const on = this.playing && this.musicOn
     this.music.gain.setTargetAtTime(on ? 0.16 : 0, this.audio.currentTime, 0.4)
     if (on && !this.timer) {
       this.next = this.audio.currentTime + 0.1
@@ -331,8 +193,6 @@ class Sound {
     this.rests = 0
     clearInterval(this.timer)
     this.timer = 0
-    clearInterval(this.spins)
-    this.song = null
     void this.audio?.close()
     this.audio = null
   }
@@ -589,83 +449,36 @@ class Sound {
     return !this.effectsOn && !this.musicOn
   }
 
-  /** Puts a record on, and it goes round until it's taken off again. The site's own tune waits. */
-  putOn(song: Song | null) {
-    clearInterval(this.spins)
-    this.song = this.muted ? null : song
-    this.level()
-    if (!this.audio || !this.deck) return
-    this.stir()
-    const { currentTime: now } = this.audio
-    // Whatever was left of the last one goes with it.
-    this.deck.disconnect()
-    this.deck = this.audio.createGain()
-    this.deck.gain.value = 0.42
-    this.deck.connect(this.squash!)
-    if (!this.song) return
-    this.noise(0.9, 4200, 0.12, { to: this.deck })
-    this.noise(0.05, 700, 0.5, { to: this.deck })
-    this.groove = 0
-    this.down = now + 0.35
-    this.spins = window.setInterval(this.goRound, TOPS_UP)
-  }
-
-  /** A hand on it stops it, for as long as it's there. */
-  holdOn(held: boolean) {
-    if (!this.audio || !this.deck) return
-    this.deck.gain.setTargetAtTime(held ? 0 : 0.42, this.audio.currentTime, 0.03)
-  }
-
-  private goRound = () => {
-    if (!this.audio || !this.song || this.audio.state !== 'running') return
-    const { currentTime } = this.audio
-    if (this.down < currentTime) this.down = currentTime + 0.05
-    const { sort, key, riff } = this.song
-    const { pace, swing = 0, bar, tune, low, chord, thud, tick, lead, long, goes } = GROOVES[sort]
-    const to = this.deck!
-    while (this.down < currentTime + AHEAD) {
-      const at = this.down
-      const beat = this.groove % bar
-      const round = Math.floor(this.groove / bar)
-      const [root, sad] = goes[round % goes.length]
-      const from = semitones(C4, key + root)
-      const notes = [0, sad ? 3 : 4, 7]
-      const turn = tune.indexOf(beat)
-      if (turn >= 0) {
-        // It's asked one bar and answered the next, and every fourth one comes home.
-        const place = round % 2 ? riff.length - 1 - turn : turn
-        const last = round % 4 === 3 && turn === tune.length - 1
-        const wants = last ? 12 : riff[(place + (round >> 1)) % riff.length]
-        // Whatever it lands on has to go with the chord underneath it.
-        const near = [0, 12].flatMap((up) => notes.map((one) => one + root + up))
-        const step =
-          turn % 2 && !last
-            ? wants
-            : near.reduce((best, one) =>
-                Math.abs(one - wants) < Math.abs(best - wants) ? one : best
-              )
-        const loud = lead === 'triangle' || lead === 'sine' ? 0.42 : 0.12
-        this.note(semitones(C4, key + step), long, lead, loud, { at, to, soft: 0.012 })
-      }
-      if (beat in low)
-        this.note(semitones(from, low[beat] - 24), pace * 1.7, 'triangle', 0.6, { at, to })
-      if (chord.includes(beat))
-        for (const one of notes)
-          this.note(semitones(from, one - 12), pace * 1.2, 'triangle', 0.12, { at, to })
-      if (thud.includes(beat)) this.note(96, 0.14, 'sine', 0.6, { at, to, slide: 44 })
-      if (tick.includes(beat)) this.noise(0.04, 5200, 0.14, { at, to })
-      // It's been out in the rain, so there's always a bit of a crackle.
-      if (Math.random() < 0.3) this.noise(0.012, 3400, 0.16, { at: at + Math.random() * pace, to })
-      this.groove += 1
-      this.down += beat % 2 ? pace - swing : pace + swing
-    }
-  }
-
-  /** Somebody's got their hand on the record. */
-  scratch(by: number) {
+  /** A radish, coming up all at once. */
+  pluck(count: number, big = false) {
     if (!this.ready()) return
-    const pitch = Math.min(2600, 500 + Math.abs(by) * 90)
-    this.noise(0.09, pitch, 0.4, { slide: by > 0 ? pitch * 2.4 : pitch * 0.4 })
+    const from = semitones(C4, [0, 2, 4, 7, 9][count % 5] + (big ? 0 : 7))
+    this.noise(0.06, 900, 0.3, { slide: 300 })
+    this.note(from * 0.6, 0.12, 'sine', 0.4, { slide: from * 1.5 })
+    if (big) this.run([12, 16, 19, 24, 28], 0.06, 0.4, 'triangle', 0.24)
+  }
+
+  /** Something going in, and being patted down. */
+  dig() {
+    if (!this.ready()) return
+    this.noise(0.09, 420, 0.5, { slide: 180 })
+    this.note(120, 0.1, 'sine', 0.35, { slide: 70 })
+  }
+
+  /** A drink, out of a can with a hole in it. */
+  pour() {
+    if (!this.ready()) return
+    this.noise(0.34, 3200, 0.16, { slide: 1700 })
+    for (const at of [0, 0.07, 0.15])
+      this.note(700 + Math.random() * 500, 0.05, 'sine', 0.09, {
+        at: this.audio!.currentTime + LEAD + at,
+        slide: 1500,
+      })
+  }
+
+  /** One of the machines, finishing. */
+  made() {
+    if (this.ready()) this.run([16, 21], 0.08, 0.2, 'sine', 0.14)
   }
 
   /** Off it goes. */
@@ -863,6 +676,16 @@ class Sound {
       })
     for (const step of [-24, -12, 0, 4, 7, 12, 16])
       this.note(semitones(C4, step), 6, 'sine', 0.16, { at: now + long, soft: 0.05 })
+  }
+
+  /** One thing fewer. It's lower every time, all the way back down to where it started. */
+  unbuy(gone: number) {
+    if (!this.ready()) return
+    const scale = [0, 2, 4, 7, 9]
+    const step = Math.round((1 - gone) * 14)
+    const pitch = semitones(C4, scale[step % 5] + 12 * Math.floor(step / 5) - 10)
+    // The loud bit's at the end, because that's where the beginning is.
+    this.note(pitch, 0.17, 'triangle', 0.1, { soft: 0.13 })
   }
 
   /** Time stops, and then it goes the other way. */

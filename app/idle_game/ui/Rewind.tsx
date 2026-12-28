@@ -1,44 +1,90 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { sound } from '../fx/sound'
-import { clock, full } from '../game/numbers'
+import { makeTimewarp, type Timewarp } from '../fx/timewarp'
+import { clock, short } from '../game/numbers'
 import { finish } from '../game/save'
 import { GOING } from '../game/story'
 import { UPGRADE, UPGRADES } from '../game/upgrades'
 import { useFrame, useGame, useRunner } from './runner'
-import { LAST_FEW, Sign } from './Site'
+import { Sign } from './Site'
 
-/** Seconds, from the last moment of it back to the first. */
+/** Seconds, from the last moment of it back to before anything was bought. */
 const TAKES = 32
 const LOOK_EVERY = 0.1
-/** How long before it gets there the counter leaves the page, so it's in the middle well before ten. */
-const LEAVES = 4.6
-/** He's off a moment before it goes, because on a phone he's standing in front of it. */
-const HUSH = 0.8
-/** Seconds the counter takes to get to the middle. */
-const GLIDES = 2.8
 
 /** Slow to start with, quick through the middle, and slow again for the bits he remembers. */
 const partOf = (gone: number) => {
   const half = (one: number) => 1.6 * one ** 2 + 0.2 * one
   return gone < 0.5 ? half(gone) : 1 - half(1 - gone)
 }
+/** How quickly that's going, where 1 is as quick as it gets. */
+const speedOf = (gone: number) => Math.max(0, 1 - Math.abs(gone - 0.46) * 1.75)
+
+/** The last visitors go one at a time. This is how many, and how long everybody before them takes. */
+const LAST_FEW = 10
+const THINS_OUT = 1.9
+/** Seconds between the first two of them, and between the last two. */
+const FIRST = 0.36
+const LAST = 1.4
+/** When each of them goes, after that. */
+const LEAVE_AT = Array.from({ length: LAST_FEW }).reduce<number[]>(
+  (all, _, at) => [
+    ...all,
+    (all.at(-1) ?? THINS_OUT) + 0.1 + (FIRST + (LAST - FIRST) * (at / (LAST_FEW - 1)) ** 2),
+  ],
+  []
+)
+const quickly = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Its hands go round the wrong way, and that's all it does. */
+const Dial = ({ words, hands }: { words: RefObject<HTMLSpanElement | null>; hands: string }) => (
+  <>
+    <svg viewBox="0 0 24 24" width="24" height="24" data-hands={hands}>
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M12 12V7.500" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" />
+      <path d="M12 12V4.500" stroke="currentColor" strokeWidth="1.500" strokeLinecap="round" />
+    </svg>
+    <svg viewBox="0 0 30 20" width="26" height="17">
+      <path d="M14 1v18L1 10zM29 1v18L16 10z" fill="currentColor" />
+    </svg>
+    <span ref={words}>{clock(0)}</span>
+  </>
+)
+
+/** The glass it all happens on. */
+const useWarp = () => {
+  const glass = useRef<HTMLCanvasElement>(null)
+  const warp = useRef<Timewarp>(null)
+  useEffect(() => {
+    if (!glass.current || quickly()) return
+    const made = makeTimewarp(glass.current)
+    warp.current = made
+    window.addEventListener('resize', made.fit)
+    return () => window.removeEventListener('resize', made.fit)
+  }, [])
+  return { glass, warp }
+}
 
 /**
  * The end of it. Time goes the other way, and nobody has to do anything: the camera goes back in,
- * everything that was ever bought gets un-bought, and it stops where it started.
+ * everything that was ever bought gets un-bought, everybody who ever came leaves, and it doesn't
+ * stop where it started.
  */
 export const Rewind = () => {
   const { game, draw } = useRunner()
-  const [hushed, setHushed] = useState(false)
-  const [leaving, setLeaving] = useState(false)
-  const dial = useRef<HTMLSpanElement>(null)
-  const time = useRef({ at: 0, look: 0, line: 0, over: false })
+  const [last, setLast] = useState(false)
+  const [nobody, setNobody] = useState(false)
+  const words = useRef<HTMLSpanElement>(null)
+  const { glass, warp } = useWarp()
+  const time = useRef({ at: 0, look: 0, line: 0, step: 0, place: '', left: LAST_FEW, from: 0 })
   // Every moment something changed, last first. They all get the same go, however far apart they were.
   const [moments] = useState(() => {
     const { done, first, finishedIn } = game.state
     const all = new Set([...Object.values(done), ...Object.values(first)])
-    return [finishedIn, ...[...all].filter((at) => at < finishedIn).sort((a, b) => b - a), 0]
+    const back = [...all].filter((at) => at < finishedIn).sort((a, b) => b - a)
+    // And then just before the first of them, when there was hardly anybody here.
+    return [finishedIn, ...back, Math.max(0.5, (back.at(-1) ?? 1) - 0.5)]
   })
   useEffect(() => {
     finish()
@@ -47,210 +93,280 @@ export const Rewind = () => {
 
   useFrame((dt) => {
     const { current: t } = time
-    if (t.over) return
-    t.at += dt
+    if (!t.left) return Infinity
+    t.at += Math.min(dt, 0.1)
     t.look -= dt
     const gone = Math.min(1, t.at / TAKES)
-    const place = partOf(gone) * (moments.length - 1)
-    const step = Math.min(moments.length - 2, Math.floor(place))
-    const now = moments[step] + (moments[step + 1] - moments[step]) * (place - step)
-    if (dial.current) dial.current.textContent = clock(now)
-
-    const line = GOING[t.line]
-    if (line && gone >= line[0]) {
-      t.line += 1
-      game.cryOut(line[1], line[2])
-      t.look = 0
+    if (gone < 1) {
+      const place = partOf(gone) * (moments.length - 1)
+      const step = Math.min(moments.length - 2, Math.floor(place))
+      const now = moments[step] + (moments[step + 1] - moments[step]) * (place - step)
+      if (words.current) words.current.textContent = clock(now)
+      const line = GOING[t.line]
+      if (line && gone >= line[0]) {
+        t.line += 1
+        game.cryOut(line[1], line[2])
+        t.look = 0
+      }
+      if (t.look <= 0) {
+        t.look = LOOK_EVERY
+        game.lookBack(now)
+        draw()
+        if (step !== t.step) {
+          const visits = game.then(game.state.lifetime) * 0.04
+          if (visits > 1) warp.current?.undo(`−${short(visits)}`)
+          sound.unbuy(gone)
+          t.step = step
+        }
+        // Somewhere else, or some other website. It takes a moment to come through properly.
+        const { page, hero } = game.care()
+        const where = [Math.round(game.zoom() * 8), page, hero].join()
+        if (t.place && where !== t.place) {
+          warp.current?.jump()
+          if (!quickly())
+            document.querySelector('.pc .view')?.animate(
+              ['0 0', '-14px 0', '9px 0', '-5px 0', '0 0'].map((translate) => ({
+                translate,
+                easing: 'steps(1)',
+              })),
+              230
+            )
+        }
+        t.place = where
+      }
+      const button = document.querySelector('.pc .site .refresh')?.getBoundingClientRect()
+      const box = glass.current?.getBoundingClientRect()
+      const at =
+        button?.width && box?.width && game.zoom() < 0.02
+          ? [
+              (button.x + button.width / 2 - box.x) / box.width,
+              (button.y + button.height / 2 - box.y) / box.height,
+            ]
+          : [0.5, 0.45]
+      warp.current?.draw(dt, speedOf(gone), at[0], at[1], false)
+      return
     }
-    if (t.look <= 0) {
-      t.look = LOOK_EVERY
-      game.lookBack(now)
-      draw()
-    }
 
-    if (t.at > TAKES - LEAVES - HUSH && !hushed) setHushed(true)
-    if (t.at > TAKES - LEAVES && !leaving) setLeaving(true)
-    if (gone < 1) return
-    t.over = true
+    // There's nothing on the page now but who's been. They all go too, and it's them that count it down.
+    const rest = t.at - TAKES
+    if (!last) {
+      setLast(true)
+      t.from = Math.max(LAST_FEW, Math.floor(game.then(game.state.lifetime)))
+    }
+    warp.current?.draw(dt, 0, 0.5, 0.5, true)
+    if (rest < THINS_OUT) {
+      const part = rest / THINS_OUT
+      game.goHome(Math.round(LAST_FEW * (t.from / LAST_FEW) ** ((1 - part) ** 1.5)))
+    } else {
+      game.goHome(t.left)
+      if (rest >= LEAVE_AT[LAST_FEW - t.left]) {
+        t.left -= 1
+        game.goHome(t.left)
+        if (t.left) sound.tick(t.left)
+        else sound.nobody()
+        if (t.left && !quickly())
+          document
+            .querySelector('.pc .site .count b')
+            ?.animate([{ scale: 1.5 + (LAST_FEW - t.left) * 0.09 }, { scale: 1 }], {
+              duration: 460,
+              easing: 'cubic-bezier(.1, .7, .2, 1)',
+            })
+      }
+    }
+    if (words.current) words.current.textContent = clock(Math.min(moments.at(-1)!, game.visitors))
+    if (t.left) return
     game.lookBack(0)
     draw()
+    setNobody(true)
   })
 
   return (
     <>
-      <p className="rewind" data-gone={hushed || undefined} aria-hidden>
-        <svg viewBox="0 0 30 20" width="30" height="20">
-          <path d="M14 1v18L1 10zM29 1v18L16 10z" fill="currentColor" />
-        </svg>
-        <span ref={dial} />
+      <canvas className="timewarp" ref={glass} aria-hidden />
+      <p className="rewind" data-last={last || undefined} aria-hidden>
+        <Dial words={words} hands={last ? 'slow' : 'quick'} />
       </p>
       {/* It goes over the list as well. By the end there isn't one. */}
-      {leaving && createPortal(<Finale />, document.querySelector('.pc')!)}
+      {nobody && createPortal(<Before />, document.querySelector('.pc')!)}
     </>
   )
 }
 
-/** Where one bit of text has to go, and how small, to be sitting exactly on top of another. */
-const onto = (one: HTMLElement, other: Element) => {
-  const from = one.getBoundingClientRect()
-  // It goes by the words, because whatever they're in might be a lot wider.
-  const words = document.createRange()
-  words.selectNodeContents(other)
-  const to = words.getBoundingClientRect()
-  const size = (element: Element) => parseFloat(getComputedStyle(element).fontSize)
-  const scale = size(other) / size(one)
-  // They might not have the same room between the lines, so it goes by the middles.
-  const down = to.top + to.height / 2 - from.top - (from.height * scale) / 2
-  return `translate(${to.left - from.left}px, ${down}px) scale(${scale})`
-}
-const quickly = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+// ————————————————————————————————————————————————— before any of it
 
-type Step = 'count' | 'sign' | 'clear' | 'again' | 'settle'
-/** Seconds: getting down to ten, then between the first two of them, then between the last two. */
-const ARRIVES = LEAVES + 0.75
-const FIRST = 0.34
-const LAST = 1.45
-/** Seconds spent cleaning the last word, and how often the cloth turns round. */
-const CLEARS = 12
-const RUBS_EVERY = 0.37
-/** When each of the last visitors goes. */
-const LEAVE_AT = Array.from({ length: LAST_FEW }).reduce<number[]>(
-  (all, _, at) => [
-    ...all,
-    (all.at(-1) ?? ARRIVES) + (at ? FIRST + (LAST - FIRST) * (at / (LAST_FEW - 1)) ** 2 : 0),
-  ],
-  []
-)
-const ZERO = LEAVE_AT[LAST_FEW - 1]
-const STEPS: [at: number, step: Step][] = [
-  // Where the nought would've been, there's what somebody painted there instead.
-  [ZERO, 'sign'],
-  [ZERO + 3.6, 'clear'],
-  [ZERO + 3.6 + CLEARS + 2, 'again'],
+/** Seconds it takes to come off, the same as in `boss.css`, and how often it goes back and forth. */
+const CLEARS = 9
+const RUBS_EVERY = 0.34
+/** How long ago somebody did it, in seconds. That was a good while before anybody turned up. */
+const LONG_AGO = 11.4 * 365 * 86400
+
+type Shot = { at: number; lasts: number; to: 'page' | 'word' | 'all' }
+/** Where the camera goes: right into the word, back until there's all of it, and then home. */
+const shotsFor = (cleans: boolean): Shot[] => {
+  const cleaned = 1 + 2.6 + (cleans ? CLEARS + 1.7 : 0.6)
+  return [
+    { at: 1, lasts: 2.6, to: 'word' },
+    { at: cleaned, lasts: 2.4, to: 'all' },
+    { at: cleaned + 2.4 + 2.8, lasts: 2.3, to: 'page' },
+  ]
+}
+const smooth = (part: number) => part * part * part * (part * (part * 6 - 15) + 10)
+
+const LONGER: [seconds: number, name: string][] = [
+  [365 * 86400, 'year'],
+  [30.4 * 86400, 'month'],
+  [86400, 'day'],
 ]
-
-/** Everybody who's left on the way down to the last few, a bit slower the nearer it gets. */
-const passing = (from: number, at: number) => {
-  const part = Math.min(1, at / LEAVES)
-  return Math.round(LAST_FEW * (from / LAST_FEW) ** ((1 - part) ** 1.5))
+/** How long before the beginning something was. */
+const before = (seconds: number) => {
+  for (const [long, name] of LONGER)
+    if (seconds >= long) {
+      const many = Math.floor(seconds / long)
+      return `−${many} ${name}${many > 1 ? 's' : ''}`
+    }
+  return `−${clock(seconds)}`
 }
+
+type Box = { x: number; y: number; wide: number; tall: number }
+type Page = { sign: Box; word: Box; button: Box; size: string; near: number; all: number }
 
 /**
- * The end. The counter comes off the page while it's still going down, and everything else fades out
- * from behind it. The last visitors go one at a time, and then the page says what it said to begin
- * with, only this time there's all of it. Then it goes back to its place, and that's the start.
+ * There's one thing left on the page that somebody did, and they did it before we got here, so it
+ * keeps going until that's not been done either. It's the same page the whole time, with a camera on
+ * it, and it's drawn as big as it's ever going to be so that it's sharp when it gets there.
  */
-const Finale = () => {
-  const { game, startOver } = useRunner()
-  const [step, setStep] = useState<Step>('count')
-  const count = useRef<HTMLParagraphElement>(null)
-  const number = useRef<HTMLElement>(null)
-  const sign = useRef<HTMLDivElement>(null)
-  const time = useRef({
-    at: 0,
-    left: LAST_FEW,
-    step: 0,
-    rubs: 0,
-    from: LAST_FEW,
-    shown: -1,
-    was: 0,
-    wide: 0,
-  })
+const Before = () => {
+  const { startOver, finished } = useRunner()
+  const [page, setPage] = useState<Page | null>(null)
+  const [clearing, setClearing] = useState(false)
+  const [calm, setCalm] = useState(finished)
+  const root = useRef<HTMLDivElement>(null)
+  const paper = useRef<HTMLDivElement>(null)
+  const words = useRef<HTMLSpanElement>(null)
+  const { glass, warp } = useWarp()
+  const [shots] = useState(() => shotsFor(!finished))
+  const time = useRef({ at: 0, rubs: 0, over: false })
 
-  useLayoutEffect(() => {
-    const there = document.querySelector('.pc .site .count')
-    const { current: line } = count
-    const { current: t } = time
-    t.from = Math.max(LAST_FEW, Math.floor(game.then(game.state.lifetime)))
-    if (!line || !number.current) return
-    // It starts out saying exactly what the one on the page says, in exactly the same place.
-    number.current.textContent = full(t.from)
-    t.shown = t.from
-    t.was = t.wide = line.offsetWidth
-    if (!there) return
-    const glide = line.animate([{ transform: onto(line, there) }, { transform: 'none' }], {
-      duration: quickly() ? 1 : GLIDES * 1000,
-      easing: 'cubic-bezier(.62, 0, .2, 1)',
+  /** Where everything is on the real one, once it's settled down. */
+  const measure = () => {
+    const over = root.current?.getBoundingClientRect()
+    const sign = document.querySelector('.pc .site .sign')
+    const button = document.querySelector('.pc .site .refresh')
+    if (!over || !sign || !button) return startOver()
+    const boxOf = ({ left, top, width, height }: DOMRect): Box => ({
+      x: left - over.left,
+      y: top - over.top,
+      wide: width,
+      tall: height,
     })
-    // If this gets set up twice, the second one mustn't measure it halfway through the first.
-    return () => glide.cancel()
-  }, [game])
+    const text = document.createRange()
+    text.selectNodeContents(sign)
+    const whole = boxOf(text.getBoundingClientRect())
+    const worn = sign.querySelector('.worn')
+    const word = worn ? boxOf(worn.getBoundingClientRect()) : whole
+    const fits = (box: Box, part: number) => (over.width * part) / box.wide
+    setPage({
+      sign: { ...boxOf(sign.getBoundingClientRect()), wide: whole.wide + 4 },
+      word,
+      button: boxOf(button.getBoundingClientRect()),
+      size: getComputedStyle(sign).fontSize,
+      near: Math.min(7, Math.max(1.2, fits(word, worn ? 0.74 : 0.86))),
+      all: Math.min(4.5, Math.max(1, fits(whole, 0.86))),
+    })
+  }
 
   useFrame((dt) => {
     const { current: t } = time
-    t.at += Math.min(dt, 0.1)
-    if (t.left && t.at >= LEAVE_AT[LAST_FEW - t.left]) {
-      t.left -= 1
-      if (t.left) sound.tick(t.left)
-      else sound.nobody()
-      const big = 1.18 + (LAST_FEW - t.left) * 0.025
-      if (t.left && !quickly())
-        number.current?.animate([{ transform: `scale(${big})` }, { transform: 'none' }], {
-          duration: 420,
-          easing: 'cubic-bezier(.1, .7, .2, 1)',
-        })
+    if (t.over) return Infinity
+    if (!page) return measure()
+    if (!root.current || !paper.current) return
+    t.at += Math.min(dt, 0.05)
+    const { sign, word, near, all } = page
+    const [wide, tall] = [root.current.offsetWidth, root.current.offsetHeight]
+    const middle = { x: word.x + word.wide / 2, y: word.y + word.tall / 2 }
+    /** How big it is from there, and where the middle of the word is on the screen. */
+    const from = {
+      page: { big: 1, ...middle },
+      word: { big: near, x: wide / 2, y: tall * 0.46 },
+      all: {
+        big: all,
+        x: wide / 2 - (sign.x + sign.wide / 2 - middle.x) * all,
+        y: tall * 0.46,
+      },
     }
-    const { current: line } = count
-    const now = t.at < LEAVES ? passing(t.from, t.at) : Math.max(1, t.left)
-    if (line && number.current) {
-      if (now !== t.shown) {
-        const digits = full(now)
-        const shorter = digits.length !== full(t.shown).length
-        t.shown = now
-        number.current.textContent = digits
-        if (shorter) t.wide = line.offsetWidth
+    let now = from.page
+    for (const { at, lasts, to } of shots) {
+      if (t.at < at) break
+      const part = quickly() ? 1 : smooth(Math.min(1, (t.at - at) / lasts))
+      const there = from[to]
+      now = {
+        big: now.big * (there.big / now.big) ** part,
+        x: now.x + (there.x - now.x) * part,
+        y: now.y + (there.y - now.y) * part,
       }
-      // It's kept in the middle, and losing a digit would knock it sideways, so it leans over instead.
-      t.was += (t.wide - t.was) * (1 - Math.exp(-dt * 7))
-      line.style.setProperty('--lean', `${((t.wide - t.was) / 2).toFixed(2)}px`)
     }
-    const rubbing = t.at - STEPS[1][0]
-    if (rubbing > 0 && rubbing < 11.4 && Math.floor(rubbing / RUBS_EVERY) >= t.rubs) {
-      t.rubs = Math.floor(rubbing / RUBS_EVERY) + 1
-      // There's a moment between one go and the next.
-      if (rubbing < 5.4 || rubbing > 5.9) sound.rub(t.rubs)
+    const [x, y] = [now.x - middle.x * now.big, now.y - middle.y * now.big]
+    paper.current.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(now.big / near).toFixed(5)})`
+
+    const starts = shots[0].at + shots[0].lasts - 0.4
+    const since = t.at - starts
+    if (!finished && since > 0) {
+      if (!clearing) {
+        setClearing(true)
+        sound.theEnd(CLEARS)
+      }
+      const part = Math.min(1, since / CLEARS)
+      if (words.current) words.current.textContent = before(LONG_AGO ** (part ** 0.8))
+      if (part < 0.94 && since / RUBS_EVERY >= t.rubs) {
+        t.rubs += 1
+        sound.rub(t.rubs)
+      }
+      // It gets quicker the further back it is, and then it's just quiet.
+      const speed = Math.sin(Math.min(1, part) * Math.PI) * 0.9
+      warp.current?.draw(dt, part < 1 ? speed : 0, now.x / wide, now.y / tall, true)
+      if (part === 1 && !calm) setCalm(true)
     }
-    const next = STEPS[t.step]
-    if (!next || t.at < next[0]) return
-    t.step += 1
-    setStep(next[1])
-    if (next[1] === 'clear') sound.theEnd(CLEARS)
+    const { at, lasts } = shots[2]
+    if (t.at < at + lasts + 0.15) return
+    t.over = true
+    startOver()
   })
 
-  const again = () => {
-    const there = document.querySelector('.pc .site .sign')
-    const line = sign.current?.querySelector('p')
-    if (step !== 'again') return
-    setStep('settle')
-    if (!line || !there) return startOver()
-    line
-      .animate([{ transform: 'none' }, { transform: onto(line, there) }], {
-        duration: quickly() ? 1 : 1700,
-        easing: 'cubic-bezier(.65, 0, .15, 1)',
-        fill: 'forwards',
-      })
-      .finished.then(startOver, startOver)
-  }
-
-  const signed = step !== 'count'
   return (
-    <div className="finale" data-step={step} role="status">
-      <p className="finale-count" ref={count} data-gone={signed || undefined}>
-        You are visitor number <b ref={number} />
+    <div
+      className="before"
+      ref={root}
+      data-here={page ? '' : undefined}
+      data-clearing={clearing || undefined}
+      role="status"
+    >
+      <div className="before-page" ref={paper}>
+        {page && (
+          <>
+            <Printed box={page.sign} near={page.near}>
+              <div style={{ fontSize: page.size }}>
+                <Sign cleans={!finished} />
+              </div>
+            </Printed>
+            <Printed box={page.button} near={page.near}>
+              <span className="refresh">Refresh</span>
+            </Printed>
+          </>
+        )}
+      </div>
+      <canvas className="timewarp" ref={glass} aria-hidden />
+      <p className="rewind" data-gone={calm || undefined} aria-hidden>
+        <Dial words={words} hands={clearing ? 'quick' : 'slow'} />
       </p>
-      {signed && (
-        <div className="finale-sign" ref={sign}>
-          <Sign cleans />
-        </div>
-      )}
-      {(step === 'again' || step === 'settle') && (
-        <button autoFocus onClick={again}>
-          Play again
-        </button>
-      )}
     </div>
   )
 }
+/** Something off the page, in its own place, as big as it is from nearest to. */
+const Printed = ({ box, near, children }: { box: Box; near: number; children: ReactNode }) => (
+  <div className="before-printed" style={{ left: box.x * near, top: box.y * near }}>
+    <div style={{ zoom: near, width: box.wide }}>{children}</div>
+  </div>
+)
 
 const SHOWN = 14
 

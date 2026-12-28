@@ -26,6 +26,8 @@
   line-height: 24px;
 }
 .boss-window .photo {
+  display: block;
+  width: 100%;
   height: 128px;
   object-fit: cover;
   object-position: 50% 30%;
@@ -457,13 +459,17 @@
 }
 
 /* Things go from above what's being looked at, and the browser would jump about to make up for it. */
+.pc:has(.rewind) {
+  /* It's what's behind it when it jumps. */
+  background: #0b0b1a;
+}
 .pc:has(.rewind) .site {
   overflow-anchor: none;
 }
 .lower {
   transition: opacity 0.6s;
 }
-.pc:has(.rewind[data-gone]) .lower {
+.pc:has(.rewind[data-last]) .lower {
   opacity: 0;
 }
 
@@ -514,72 +520,40 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The last few visitors, and then the word that was missing. There's nothing else in the room. */
-.finale {
+/* Before any of it. There's nothing else in the room but the one word. */
+.before {
   position: absolute;
   inset: 0;
   z-index: 60;
+  overflow: hidden;
   color: #000;
 }
-.finale::before {
-  content: '';
-  position: absolute;
-  inset: 0;
+/* Not until it's got what was there to put in its place. */
+.before[data-here] {
   background: #fff;
-  animation: finale 2.2s 0.15s cubic-bezier(0.4, 0, 0.4, 1) both;
 }
-.finale[data-step='settle']::before {
-  opacity: 0;
-  animation: none;
-  transition: opacity 1s 1s;
-}
-@keyframes finale {
-  from {
-    opacity: 0;
-  }
-}
-.pc .finale p {
+.before-page {
   position: absolute;
-  top: 46%;
-  left: 50%;
-  font:
-    clamp(22px, 5vw, 80px) / 1.4 'Times New Roman',
-    Times,
-    serif;
-  white-space: nowrap;
+  top: 0;
+  left: 0;
   transform-origin: 0 0;
-  translate: calc(-50% + var(--lean, 0px)) -50%;
+  will-change: transform;
 }
-.finale b {
-  display: inline-block;
-  font-variant-numeric: tabular-nums;
-}
-.pc .finale .sign {
-  font:
-    700 clamp(14px, 4.4vw, 72px) / 1.4 var(--clicker-stencil),
-    'Stardos Stencil',
-    serif;
-}
-/* The last one leaves, and it takes the whole line with it. */
-.finale-count[data-gone] {
-  opacity: 0;
-  scale: 1.14;
-  filter: blur(6px);
-  transition: 0.22s ease-in;
-  transition-property: opacity, scale, filter;
-}
-.finale-sign {
+.before-printed {
   position: absolute;
-  inset: 0;
-  animation: warned 0.7s 0.3s cubic-bezier(0.1, 0.9, 0.2, 1) both;
+  white-space: nowrap;
 }
-@keyframes warned {
-  from {
-    opacity: 0;
-    scale: 1.06;
-  }
+.pc .before .sign {
+  margin: 0;
+  font-size: inherit;
 }
-/* Somebody's got a cloth out. The first go loosens it, and the second gets it off. */
+.pc .before .refresh {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  text-align: center;
+}
+/* It comes off the way it went on, last bit first. */
 .rubs path {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
@@ -593,48 +567,74 @@
 .smudge .rest {
   opacity: 0;
 }
-.finale:not([data-step='count'], [data-step='sign']) {
+.before[data-clearing] {
   & .rest {
     opacity: 1;
-    transition: opacity 1.6s 10.6s;
+    transition: opacity 1.2s 7.8s;
   }
   & .rubs path {
     stroke-dashoffset: 0;
-    transition: stroke-dashoffset 5.4s linear;
+    transition: stroke-dashoffset 3.9s linear;
   }
   & .rubs path + path {
-    transition: stroke-dashoffset 5.6s 5.9s linear;
+    transition: stroke-dashoffset 4.4s 4.1s linear;
   }
   /* What's left round the edges. */
   & .paint {
     opacity: 0;
-    transition: opacity 1.6s 10.6s;
+    transition: opacity 1.2s 7.8s;
   }
 }
-.pc .finale button {
-  position: absolute;
-  top: calc(46% + clamp(50px, 8vw, 120px));
-  left: 50%;
-  padding: 7px 20px;
-  border: 2px outset #ddd;
-  background: #efefef;
-  color: #000;
-  font:
-    18px/1.3 Arial,
-    sans-serif;
-  translate: -50% 0;
-  animation: finale 1.6s both;
-}
-.pc .finale button:active {
-  border-style: inset;
-}
-.finale[data-step='settle'] button {
-  visibility: hidden;
-}
-.pc:has(.finale) .site :is(.sign, .count) {
-  visibility: hidden;
-}
-/* There's no list on the first page, so there's none behind the last one. */
-.pc:has(.finale:not([data-step='count'])) .panel {
+.pc:has(.before) .panel {
   display: none;
+}
+/* There's no list on the first page, so there's none on the last one. */
+.pc:has(.rewind[data-last]) .panel {
+  margin-right: calc(-1 * var(--wide));
+  transition: margin 1.4s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+/* Everything that's going past while it's all going back. */
+.timewarp {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rewind [data-hands] path {
+  transform-origin: 12px 12px;
+  animation: unwind 0.5s linear infinite;
+}
+.rewind [data-hands] path:first-of-type {
+  animation-duration: 3s;
+}
+.rewind [data-hands='slow'] path {
+  animation-duration: 6s;
+}
+.rewind [data-hands='slow'] path:first-of-type {
+  animation-duration: 36s;
+}
+@keyframes unwind {
+  to {
+    transform: rotate(-1turn);
+  }
+}
+@media (max-width: 860px) {
+  .pc:has(.rewind[data-last]) .panel {
+    margin-right: 0;
+    margin-bottom: -46dvh;
+  }
+  /* It'd be on top of what it's about. */
+  .rewind[data-last],
+  .before .rewind {
+    top: auto;
+    bottom: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rewind [data-hands] path {
+    animation: none;
+  }
 }

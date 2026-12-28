@@ -6,6 +6,7 @@ import type { Friend, Job, Purse, Who } from '../types'
 import * as ads from './ads'
 import * as blog from './blog'
 import * as bugs from './bugs'
+import * as farm from './farm'
 import * as shop from './shop'
 import * as sponsors from './sponsors'
 
@@ -14,6 +15,7 @@ export const EVERYBODY: Who[] = [
   'dog',
   'frog',
   'goose',
+  'rabbit',
   'mole',
   'cat',
   'parrot',
@@ -31,6 +33,7 @@ const TAKES: Partial<Record<Who, number>> = {
   mole: 5,
   frog: 1.4,
   goose: 3.5,
+  rabbit: 4,
   parrot: 5,
   cat: 3,
   magpie: 4,
@@ -86,7 +89,7 @@ export const solo = ({ state }: Game, who: Who) => {
   return !!friend && friend.level >= TOP && !friend.shared
 }
 /** The ones whose job we could be doing ourselves. */
-export const HANDED: Who[] = ['frog', 'parrot', 'pigeon', 'mole', 'magpie', 'goose']
+export const HANDED: Who[] = ['frog', 'parrot', 'pigeon', 'mole', 'magpie', 'goose', 'rabbit']
 export const share = (game: Game, who: Who) => {
   const friend = game.state.friends[who]
   if (!friend || friend.level < TOP) return
@@ -102,6 +105,7 @@ export const quietly = (game: Game, who: Who, amount: number, purse: Purse) => {
 const PAYS: Partial<Record<Who, Job>> = {
   frog: 'ads',
   goose: 'shop',
+  rabbit: 'farm',
   pigeon: 'blog',
   mole: 'bugs',
   parrot: 'sponsors',
@@ -171,6 +175,8 @@ export const able = (game: Game, friend: Friend, who: Who, level: number) => {
       return `Eats a pop-up in ${each}`
     case 'goose':
       return `Fills a shelf in ${each}`
+    case 'rabbit':
+      return `Sees to a bed in ${each}`
     case 'mole':
       return `Fixes things in ${each}`
     case 'parrot':
@@ -278,6 +284,10 @@ const jobFor = (game: Game, who: Who, friend: Friend): { target: string; id: num
       const id = shop.lowest(game)
       return id < 0 ? null : { target: 'part-shop', id }
     }
+    case 'rabbit': {
+      const id = farm.nextFor(game)
+      return id < 0 ? null : { target: 'part-farm', id }
+    }
     case 'parrot': {
       const { call } = state.sponsors
       if (!call) return null
@@ -320,6 +330,8 @@ const finish = (game: Game, who: Who, id: number, friend: Friend, load = 1) => {
       return ads.close(game, id)
     case 'goose':
       return void shop.restock(game, id)
+    case 'rabbit':
+      return void farm.tend(game, id, undefined, false)
     case 'parrot':
       if (state.sponsors.call)
         state.sponsors.call = {

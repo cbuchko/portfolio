@@ -4,7 +4,7 @@ import styles from './panel.module.css'
 
 type PanelProps = {
   look: 'replay' | 'factor' | 'clicker' | 'blog'
-  title: string
+  title: ReactNode
   line: ReactNode
   /** Where the whole panel goes. A post's own heading goes nowhere. */
   href?: string

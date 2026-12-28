@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNod
 import { sound } from '../fx/sound'
 import * as boss from '../game/jobs/boss'
 import type { Sort } from '../game/types'
-import { Photo } from './parts'
+import { Portrait } from './parts'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
 
 /**
@@ -45,7 +45,8 @@ const Cursors = () => {
   )
 }
 
-/** His windows. There's no way of shutting them until there is. */
+const MOODS = ['cross', 'grin', 'smile'] as const
+/** His windows. They're all looking at whoever's playing, and there's no way of shutting them until there is. */
 const Windows = () => {
   const { act } = useRunner()
   const windows = useGame(({ state }) => state.planet.attack?.windows)
@@ -60,7 +61,7 @@ const Windows = () => {
           </button>
         )}
       </p>
-      <Photo name={`shot/${picture}`} />
+      <Portrait mood={MOODS[picture % 3]} sharp={128} />
       <button className="boss-ok" onClick={() => act((game) => boss.fooled(game))}>
         {['OK', 'Yes', 'Thank you', 'More'][picture % 4]}
       </button>

@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useEffectEvent,
   useRef,
@@ -9,93 +8,27 @@ import {
 } from 'react'
 import { sound } from '../fx/sound'
 import { drawHead, drawPhoto, friendSprite, whenever } from '../fx/photos'
-import {
-  drawArcade,
-  drawDance,
-  drawFeed,
-  drawPond,
-  FEEDS,
-  newGo,
-  newPond,
-  playGo,
-} from '../fx/toys'
+import { drawArcade, drawFeed, drawPond, FEEDS, newGo, newPond, playGo } from '../fx/toys'
 import { drawGlobe, whereIs } from '../fx/globe'
 import { answer } from '../game/captions'
-import { ASKERS, record, REPLIES } from '../game/more'
+import { ASKERS, REPLIES } from '../game/more'
 import { short } from '../game/numbers'
 import { place } from '../game/words'
 import { Part } from './parts'
-import { EVERYBODY } from '../game/jobs/friends'
-import type { Who } from '../game/types'
-import { useFrame, useGame, usePageFrame, usePointer, useRunner, write } from './runner'
+import { useDrawing, useHas, useMany } from './drawing'
+import { useGame, usePageFrame, usePointer, useRunner, write } from './runner'
+
+export { Farm, FarmTab } from './Farm'
 
 /**
  * The things there can always be another one of, that aren't pictures of him. None of them is a list.
- * Another duck is another duck on the pond, and another record is another one to put on.
+ * Another duck is another duck on the pond, and another plot is somewhere else for something to grow.
  */
 
 const roughly = (seed: number) => {
   const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453
   return value - Math.floor(value)
 }
-
-/**
- * A canvas that's drawn while it can be seen. `wide` is how many units across it is. To begin with it's
- * drawn as badly as everything else on the page.
- */
-const useDrawing = (
-  wide: number,
-  draw: (pen: CanvasRenderingContext2D, dt: number, now: number, tall: number) => void
-) => {
-  const drawn = useRef<HTMLCanvasElement>(null)
-  const seen = useRef(false)
-  /** How big it is on the page. It's told, so that nobody has to go and measure it. */
-  const size = useRef({ wide: 0, tall: 0 })
-  const rough = useGame((game) => game.care().me < 3)
-  const runner = useRunner()
-  const wake = useFrame((dt, now) => {
-    const element = drawn.current
-    const { wide: clientWidth, tall: clientHeight } = size.current
-    if (!element || !seen.current || !clientWidth || runner.rest === Infinity) return Infinity
-    const dots = rough ? 200 : Math.min(1200, clientWidth * Math.min(2, devicePixelRatio || 1))
-    const scale = Math.round(dots) / wide
-    const high = Math.round((dots * clientHeight) / clientWidth)
-    if (element.width !== Math.round(dots) || element.height !== high) {
-      element.width = Math.round(dots)
-      element.height = high
-    }
-    const pen = element.getContext('2d')!
-    pen.setTransform(scale, 0, 0, scale, 0, 0)
-    draw(pen, Math.min(0.1, dt), now, high / scale)
-    // Thirty a second's plenty for a pond, and it leaves the rest of the computer for somebody else.
-    return Math.max(0.033, runner.rest)
-  })
-  const canvas = useCallback(
-    (element: HTMLCanvasElement | null) => {
-      drawn.current = element
-      if (!element) return
-      const watch = new IntersectionObserver((all) => {
-        seen.current = all.at(-1)!.isIntersecting
-        wake()
-      })
-      const measure = new ResizeObserver(() => {
-        size.current = { wide: element.clientWidth, tall: element.clientHeight }
-        wake()
-      })
-      watch.observe(element)
-      measure.observe(element)
-      return () => {
-        watch.disconnect()
-        measure.disconnect()
-      }
-    },
-    [wake]
-  )
-  return { canvas, rough: rough || undefined }
-}
-
-const useMany = (id: string) => useGame((game) => game.many(id))
-const useHas = (id: string) => useGame((game) => game.shows(id))
 
 // ————————————————————————————————————————————————— stickers
 
@@ -428,244 +361,6 @@ export const Pond = () => {
     </Part>
   )
 }
-
-// ————————————————————————————————————————————————— records
-
-const SHELVED = 90
-export const Records = () => {
-  const count = useMany('song')
-  const care = useGame((game) => game.care().records)
-  const sleeves = useHas('sleeves')
-  const scratches = useHas('scratch')
-  const dancing = useHas('discolights')
-  const held = useRef<{ turn: number; heard: number } | null>(null)
-  /** Whether it's been pushed about since it was touched, so letting go isn't a click. */
-  const moved = useRef(false)
-  /** Which one's on, and whether it's going round. */
-  const [picked, setPicked] = useState<number | null>(null)
-  const [playing, setPlaying] = useState(false)
-  const over = useGame(({ state }) => state.stage === 'planet' || state.stage === 'ending')
-  const disc = useRef<SVGGElement>(null)
-  const cones = useRef<HTMLDivElement>(null)
-  const spin = useRef({ at: 0, speed: 0 })
-  useEffect(() => {
-    if (!over) return
-    sound.putOn(null)
-  }, [over])
-  useEffect(() => () => sound.putOn(null), [])
-  const round = playing && !over
-  const wake = useFrame((dt, now) => {
-    const { current } = spin
-    // Not while there's a hand on it.
-    if (!held.current) {
-      current.speed += (+round - current.speed) * Math.min(1, dt * 2)
-      current.at = (current.at + dt * 200 * current.speed) % 360
-    }
-    if (disc.current) disc.current.style.transform = `rotate(${current.at}deg)`
-    if (cones.current)
-      cones.current.style.setProperty(
-        '--thump',
-        (round ? Math.max(0, Math.sin(now / 130)) ** 6 : 0).toFixed(3)
-      )
-    return held.current || round || current.speed > 0.002 ? 0 : Infinity
-  })
-  useEffect(wake, [round, wake])
-  if (!count) return null
-  const on = Math.min(picked ?? count - 1, count - 1)
-  const { title, hue } = record(on)
-  const letGo = () => {
-    held.current = null
-    sound.holdOn(false)
-  }
-  /** Which way round the record somebody's hand is, in degrees. */
-  const turned = ({ clientX, clientY, currentTarget }: PointerEvent<SVGSVGElement>) => {
-    const { left, top, width } = currentTarget.getBoundingClientRect()
-    const scale = width / 200
-    return (Math.atan2(clientY - top - 75 * scale, clientX - left - 82 * scale) * 180) / Math.PI
-  }
-  const put = (index: number) => {
-    // Pressing the one that's on takes it off again.
-    const off = playing && index === on
-    setPicked(index)
-    setPlaying(!off)
-    sound.wake()
-    sound.putOn(off ? null : record(index))
-  }
-  return (
-    <Part id="records" care={care}>
-      <h2>{care ? 'Rummage FM' : 'My records'}</h2>
-      <div className="deck" ref={cones}>
-        {care > 0 && <Speaker />}
-        {sleeves && <Sleeve index={on} />}
-        <svg
-          viewBox="0 0 200 150"
-          className="turntable"
-          data-bit
-          data-scratch={scratches || undefined}
-          data-playing={round || undefined}
-          aria-hidden
-          onClick={() => {
-            if (!moved.current) put(on)
-          }}
-          onPointerDown={(event) => {
-            moved.current = false
-            if (!scratches) return
-            event.currentTarget.setPointerCapture(event.pointerId)
-            held.current = { turn: turned(event), heard: 0 }
-            wake()
-          }}
-          onPointerMove={(event) => {
-            if (!held.current) return
-            const turn = turned(event)
-            const by = ((turn - held.current.turn + 540) % 360) - 180
-            if (!moved.current) {
-              if (Math.abs(by) < 2) return
-              moved.current = true
-              sound.holdOn(true)
-            }
-            held.current.turn = turn
-            spin.current.at += by
-            spin.current.speed = 0
-            const now = performance.now()
-            if (Math.abs(by) < 1.5 || now - held.current.heard < 55) return
-            held.current.heard = now
-            sound.scratch(by)
-          }}
-          onPointerUp={letGo}
-          onPointerCancel={letGo}
-        >
-          <rect x="4" y="6" width="192" height="138" rx="7" className="deck-wood" />
-          <circle cx="82" cy="75" r="62" fill="#1b191d" />
-          <g ref={disc} style={{ transformOrigin: '82px 75px' }}>
-            <circle cx="82" cy="75" r="58" fill="#0c0b0d" />
-            {[53, 48, 43, 38, 33, 28].map((r) => (
-              <circle key={r} cx="82" cy="75" r={r} fill="none" stroke="#2b282e" strokeWidth=".8" />
-            ))}
-            <path
-              d="M82 75 L126 38 A58 58 0 0 1 136 54z M82 75 L38 112 A58 58 0 0 1 28 96z"
-              fill="#fff"
-              opacity=".09"
-            />
-            <circle cx="82" cy="75" r="21" fill={`hsl(${hue} 72% 56%)`} />
-            <path d="M66 68 h32 M69 73 h26" stroke="#fff" strokeWidth="2.4" opacity=".85" />
-            <circle cx="82" cy="75" r="2.4" fill="#eee" />
-          </g>
-          <circle cx="172" cy="30" r="12" fill="#c9c4bb" />
-          <g className="needle">
-            <path
-              d="M172 30 V84 L128 104"
-              fill="none"
-              stroke="#e9e5dc"
-              strokeWidth="5"
-              strokeLinejoin="round"
-            />
-            <rect
-              x="116"
-              y="98"
-              width="17"
-              height="10"
-              rx="2"
-              fill="#4a4550"
-              transform="rotate(-24 124 103)"
-            />
-          </g>
-          <circle cx="172" cy="122" r="8" fill="#4a4550" />
-        </svg>
-        {care > 0 && <Speaker />}
-        {dancing && <Dancing />}
-        <p className="deck-says" aria-live="polite">
-          <small>
-            {round
-              ? scratches
-                ? 'Now playing. Drag the record to scratch it'
-                : 'Now playing. Click the record to stop'
-              : 'Click a record to play it'}
-          </small>
-          <b>{title}</b>
-          {round && sound.muted && <small>The sound’s turned off, at the bottom of the list</small>}
-        </p>
-      </div>
-      <div className="crate" data-bit>
-        {Array.from({ length: Math.min(count, SHELVED) }, (_, at) => count - 1 - at).map(
-          (index) => {
-            const one = record(index)
-            return (
-              <button
-                key={index}
-                title={one.title}
-                aria-label={`Play ${one.title}`}
-                aria-pressed={round && index === on}
-                style={
-                  {
-                    '--hue': one.hue,
-                    '--tall': 0.92 + roughly(index) * 0.08,
-                    '--light': 38 + roughly(index * 3) * 30,
-                  } as CSSProperties
-                }
-                onClick={() => put(index)}
-              />
-            )
-          }
-        )}
-      </div>
-    </Part>
-  )
-}
-
-/** What it came in. He's on most of them. */
-const Sleeve = ({ index }: { index: number }) => {
-  const { title, hue } = record(index)
-  const { canvas } = useDrawing(100, (pen, _, now) => {
-    pen.fillStyle = `hsl(${hue} 62% 46%)`
-    pen.fillRect(0, 0, 100, 100)
-    for (let ring = 9; ring > 0; ring--) {
-      pen.fillStyle = `hsl(${(hue + (ring % 2 ? 42 : 0)) % 360} 74% ${ring % 2 ? 66 : 48}%)`
-      pen.beginPath()
-      if (index % 3 === 0) pen.arc(50, 58, ring * 8, 0, 7)
-      else if (index % 3 === 1) pen.rect(0, ring * 11, 100, 5.5)
-      else {
-        const turn = (ring / 9) * Math.PI * 2 + now / 9000
-        pen.moveTo(50, 58)
-        pen.arc(50, 58, 90, turn, turn + 0.34)
-      }
-      pen.fill()
-    }
-    pen.save()
-    pen.translate(50, 60)
-    pen.rotate((roughly(index) - 0.5) * 0.4)
-    pen.scale(0.74, 0.74)
-    pen.translate(-50, -46)
-    drawHead(pen, { mood: index % 2 ? 'glad' : 'smile' }, { level: 3, sly: 0 })
-    pen.restore()
-    pen.fillStyle = '#fffaf0'
-    pen.font = '800 10px Archivo, sans-serif'
-    pen.textAlign = 'center'
-    pen.fillText(title, 50, 15, 92)
-  })
-  return <canvas ref={canvas} className="sleeve" data-bit aria-hidden />
-}
-
-/** Everybody who works for him, having a nice time. */
-const Dancing = () => {
-  const who = useGame(({ state }) => EVERYBODY.filter((one) => state.friends[one]).join(' '))
-  const { canvas } = useDrawing(200, (pen, _, now) =>
-    drawDance(pen, now, who.split(' ').filter(Boolean) as Who[])
-  )
-  return <canvas ref={canvas} className="dancing" data-bit aria-hidden />
-}
-
-const Speaker = () => (
-  <svg viewBox="0 0 70 150" className="speaker" aria-hidden>
-    <rect x="2" y="6" width="66" height="138" rx="5" fill="#1d1a20" />
-    <circle cx="35" cy="42" r="17" fill="#3a353f" />
-    <circle cx="35" cy="42" r="8" fill="#15131a" />
-    <g className="cone">
-      <circle cx="35" cy="98" r="28" fill="#3a353f" />
-      <circle cx="35" cy="98" r="19" fill="#26222b" />
-      <circle cx="35" cy="98" r="9" fill="#4d4755" />
-    </g>
-  </svg>
-)
 
 // ————————————————————————————————————————————————— the arcade
 

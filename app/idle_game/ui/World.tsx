@@ -285,7 +285,8 @@ export const World = ({ children }: { children: ReactNode }) => {
     one.low = towards(one.low, to.sits ? -0.05 : LOW, 1 - Math.exp(-dt * 0.8))
     if (was) {
       to.size = towards(was.size, to.size, part)
-      to.sits = towards(was.sits, to.sits, 1 - Math.exp(-dt * 1.3))
+      // He takes his time sitting down, but on the way back he has to be up before he's any bigger.
+      to.sits = towards(was.sits, to.sits, 1 - Math.exp(-dt * (back ? 9 : 1.3)))
       to.grip = towards(was.grip, to.grip, part)
       to.shake = towards(was.shake, to.shake, part)
       // His arm goes back the way it came.

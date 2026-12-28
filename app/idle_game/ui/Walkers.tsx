@@ -21,6 +21,7 @@ const PACE: Record<Who, number> = {
   mole: 210,
   frog: 230,
   goose: 150,
+  rabbit: 240,
   cat: 170,
   dog: 250,
   magpie: 300,
@@ -39,6 +40,10 @@ const gait = (
     case 'frog': {
       const hop = Math.abs(Math.sin(t * 5.4))
       return [hop * 34, 0.9 + hop * 0.2, 0]
+    }
+    case 'rabbit': {
+      const hop = Math.abs(Math.sin(t * 6.6))
+      return [hop * 24, 0.92 + hop * 0.14, hop * 5]
     }
     case 'goose':
       return [beat * 3, 1, Math.sin(t * 9) * 7]
@@ -62,6 +67,7 @@ type Going = 'stands' | 'walks' | 'works' | 'sleeps'
 const ROUND: Partial<Record<Who, number>> = {
   frog: Math.PI / 5.4,
   goose: (Math.PI * 2) / 9,
+  rabbit: Math.PI / 6.6,
   pigeon: (Math.PI * 2) / 13,
   parrot: (Math.PI * 2) / 13,
   magpie: (Math.PI * 2) / 13,
@@ -381,7 +387,9 @@ const whereIs = (
   if (!box) return null
   // Up against the thing itself, and never all in the same spot.
   const across =
-    { pigeon: 0.86, goose: 0.7, cat: 0.08, mole: 0.42, magpie: 0.6, owl: 0.8 }[who as 'mole'] ?? 0.5
+    { pigeon: 0.86, goose: 0.7, rabbit: 0.5, cat: 0.08, mole: 0.42, magpie: 0.6, owl: 0.8 }[
+      who as 'mole'
+    ] ?? 0.5
   const y = (FLIES[who] ? box.top + 20 : box.top + Math.min(box.height / 2, 260)) - layer.top
   // Out of sight, or behind his box. They'll wait up here until it isn't.
   if (y < 10 || y > ground - size * 0.3) return null

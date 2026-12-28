@@ -140,6 +140,7 @@ export const FRIEND_NAMES: Record<Who, string> = {
   mole: 'Doris',
   frog: 'Kevin',
   goose: 'Brenda',
+  rabbit: 'Turnip',
   parrot: 'Sal',
   cat: 'Pim',
   dog: 'Biscuit',
@@ -202,6 +203,19 @@ export const FRIEND_LINES: Record<Who, { hello: string; site: string[]; world: s
     world: [
       'I’ve had a letter saying I’ve been replaced by a town.',
       'They’re children, in that warehouse. I saw the photos before he took them down.',
+    ],
+  },
+  rabbit: {
+    hello:
+      'Turnip. I know what you’re thinking, and I had my breakfast before I came. I’ve signed something.',
+    site: [
+      'That’s forty carrots I’ve picked and I’ve not had one. Ask me how I’m getting on. Don’t, actually.',
+      'You can hear them growing, if you put your ear down. You can hear me as well. I’m asking them to hurry up.',
+      'He’s dressed the scarecrow up as him, and I’ve told it things I’ve never told anybody.',
+    ],
+    world: [
+      'There used to be a hedge here. I was born in that hedge.',
+      'The soil’s gone quiet. It never used to be quiet.',
     ],
   },
   parrot: {
@@ -285,6 +299,11 @@ export const HINTS = {
     'Somebody’s nodded off down there. Give them a click to wake them up, or a treat if you’re feeling generous.',
   broke:
     'Something’s come loose! It’s the bit with the tape round it. Everything earns less until somebody puts it right.',
+  thirsty:
+    'Something on the farm’s gone droopy! It stops growing when it’s thirsty, and if nobody gives it a drink for a minute or so, that’s that.',
+  ripe: 'There’s one ready! Pull it up before it goes over, and it’ll be in the barn until you want to sell it.',
+  withered:
+    'We’ve lost one. It’s only a seed’s worth, partner, but I’ve said a few words over it. Clear it out and have another go.',
   soldout: 'We’ve sold out of something! Have a look in Business and order some more in.',
   reload:
     'Did you just refresh the actual page? Partner, that’s a visitor. That counts. I’m counting it.',
