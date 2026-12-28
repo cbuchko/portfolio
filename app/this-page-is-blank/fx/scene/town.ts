@@ -1,3 +1,14 @@
+import {
+  areaAt,
+  AREAS,
+  GATHERS,
+  HALF_AREA,
+  LEFT_AT,
+  PLACED,
+  STAGE,
+  type Find,
+} from '../../game/streets'
+import type { Who } from '../../game/types'
 import { apart, at, CITIES, dry, high, land, POND, rand, RINGS, smooth, SPOKES } from './land'
 import type { Model } from './models'
 import { CELL, LETTERS } from './prints'
@@ -14,6 +25,17 @@ export type Look = {
   crowd: number
   /** How many bits of the town have been sold. */
   sold: number
+  /** How far each neighbourhood's come round to him, from 0 to 3, and who's looking after it. */
+  areas: number[]
+  minders: (Who | null)[]
+  /** Which of its places each thing went in. */
+  placed: Record<string, number>
+  /** What the people with the signs are cross about, and whether he's making a speech. */
+  cross: string
+  speaking: boolean
+  found: { sort: Find; spot: number } | null
+  /** How far gone he is, for how everybody's drawn. */
+  sly: number
 }
 
 export type Thing = {
@@ -26,6 +48,8 @@ export type Thing = {
   tall?: number
   roll?: number
   cell?: number
+  /** Which colour its walls have been painted, if they have. */
+  paint?: number
 }
 type Put = (key: string, thing: Thing) => void
 
@@ -70,7 +94,32 @@ const STATUES = [
   [84, 26.5, 0.9],
 ] as const
 
-type Lot = { angle: number; far: number; seed: number; band: number; site: string }
+/** Just off the road at the near end of each neighbourhood, turned to whoever's coming. */
+const NAMED = AREAS.map(({ angle }) => {
+  const way = angle ? angle - Math.sign(angle) * 14 : 21
+  return { ...spot(way, 16.3), yaw: (-way / 180) * 0.35 }
+})
+/** Whose name that is. */
+export const areaOf = ({ x, z }: { x: number; z: number }) =>
+  NAMED.findIndex((one) => Math.hypot(one.x - x, one.z - z) < 1)
+/** What the first of each of these is, when it's been put somewhere on purpose. */
+const LANDMARKS: Record<string, { model: Model; size: number; room: number }> = {
+  statue: { model: 'statue', size: 1.7, room: 3.4 },
+  mast: { model: 'mast', size: 1.45, room: 2.6 },
+  park: { model: 'park', size: 0.95, room: 7 },
+  well: { model: 'derrick', size: 0.9, room: 3.2 },
+}
+
+type Lot = {
+  angle: number
+  far: number
+  x: number
+  z: number
+  seed: number
+  band: number
+  site: string
+  area: number
+}
 /** Every bit of ground with room for a building on it. The ones he wants have got people in as well. */
 const LOTS: Lot[] = (() => {
   const lots: Lot[] = []
@@ -103,7 +152,17 @@ const LOTS: Lot[] = (() => {
         const { angle: a, far: f, room } = SITES[id]
         return near(a, f, room)
       })
-      lots.push({ angle, far, seed: one * 13 + Math.round(far * 7), band, site: site ?? '' })
+      if (NAMED.some((name) => Math.hypot(x - name.x, z - name.z) < 2.6)) continue
+      lots.push({
+        angle,
+        far,
+        x,
+        z,
+        seed: one * 13 + Math.round(far * 7),
+        band,
+        site: site ?? '',
+        area: areaAt(angle),
+      })
     }
   }
   return lots
@@ -125,10 +184,9 @@ const TREES = (() => {
       POND.wide + 0.6
     )
       continue
-    const crowded = LOTS.some((lot) => {
-      const [a, b] = at(lot.angle, lot.far)
-      return Math.hypot(a - x, b - z) < 1.6
-    })
+    const crowded =
+      LOTS.some((lot) => Math.hypot(lot.x - x, lot.z - z) < 1.6) ||
+      NAMED.some((name) => Math.hypot(name.x - x, name.z - z) < 1.8)
     if (!crowded) trees.push({ x, z, seed })
   }
   return trees
@@ -152,7 +210,7 @@ const buildingFor = ({ seed, band, angle }: Lot, growth: number): [Model, number
 
 /** Everything that stays where it's put. Each has a name, so it's known when it's new. */
 export const standing = (look: Look, put: Put) => {
-  const { owned, growth, takeover, sold } = look
+  const { owned, growth, takeover, sold, areas, placed } = look
   const has = (id: string) => owned[id] > 0
   const many = (id: string, most: number) => Math.min(most, owned[id] ?? 0)
 
@@ -168,8 +226,16 @@ export const standing = (look: Look, put: Put) => {
         id === 'techco' || id === 'overseas' ? CELL.face : id === 'papers' ? CELL.news : CELL.flag,
     })
   }
+  /** Room for whatever's been put somewhere. Anybody who lived there has moved. */
+  const taken = Object.keys(placed)
+    .filter(has)
+    .map((id) => {
+      const { angle, far } = PLACED[id].choices[placed[id]]
+      return [...at(angle, far), LANDMARKS[id].room]
+    })
   for (const lot of LOTS) {
     if (lot.site && has(lot.site)) continue
+    if (taken.some(([x, z, room]) => Math.hypot(lot.x - x, lot.z - z) < room)) continue
     const what = buildingFor(lot, growth)
     if (!what) continue
     const [model, size] = what
@@ -185,7 +251,63 @@ export const standing = (look: Look, put: Put) => {
           ? (rand(lot.seed * 9) - 0.5) * 0.7
           : ((lot.angle + (rand(lot.seed * 9) > 0.5 ? 180 : 0)) * Math.PI) / 180,
       cell: CELL.photos + (lot.seed % CELL.many),
+      paint: areas[lot.area] > 1 && rand(lot.seed * 21) < 0.78 ? 1 : 0,
     })
+  }
+  // Every neighbourhood's got its name up at the end of the road, and then whatever he's had put up.
+  AREAS.forEach(({ angle }, area) => {
+    if (!has('techco')) return
+    put(`name/${area}`, {
+      model: 'name',
+      ...NAMED[area],
+      size: 1.5,
+      yaw: NAMED[area].yaw,
+      cell: CELL.names + area,
+    })
+    if (areas[area] > 0)
+      for (let one = 0; one < 14; one++) {
+        const way = angle - HALF_AREA + 4 + ((one % 7) / 6) * (HALF_AREA * 2 - 8)
+        // Nobody needs one of these in front of the screen.
+        if (Math.abs(way) < 7) continue
+        const far = one < 7 ? 15.5 : 26.3
+        put(`pennant/${area}/${one}`, {
+          model: 'pennant',
+          ...spot(way, far),
+          size: 1,
+          yaw: (-way / 180) * 0.35,
+          cell: CELL.flag,
+        })
+      }
+    if (areas[area] > 2)
+      for (let one = 0; one < 5; one++) {
+        const way = angle - HALF_AREA + 9 + one * 13.5
+        put(`portrait/${area}/${one}`, {
+          model: 'portrait',
+          ...spot(way, one % 2 ? 23.6 : 30.8),
+          size: Math.abs(way) < 30 ? 0.8 : 1.1,
+          yaw: (-way / 180) * 0.5,
+          cell: CELL.face,
+        })
+      }
+  })
+  // The first of each of these went wherever they said, and there's no missing it.
+  for (const id in placed) {
+    if (!has(id)) continue
+    const { angle, far } = PLACED[id].choices[placed[id]]
+    const { model, size } = LANDMARKS[id]
+    const there = spot(angle, far)
+    put(`first/${id}`, {
+      model: id === 'statue' && has('goldplate') ? 'golden' : model,
+      ...there,
+      y: Math.max(-0.55, there.y),
+      size,
+      yaw: (-angle / 180) * 0.6,
+      cell: CELL.flag,
+    })
+  }
+  if (look.speaking) {
+    const { angle, far } = STAGE
+    put('stage', { model: 'stage', ...spot(angle, far), size: 1.1, cell: CELL.flag })
   }
   // The board goes up outside, and then it's got SOLD across it.
   if (has('selloff'))
@@ -485,6 +607,14 @@ export type Move = (
   cell?: number
 ) => void
 
+/** What it's about, whether they're still there, and when that was last any different. */
+const march = { about: '', now: '', since: -9 }
+/** How many turn up, and where each of them stands. */
+const MARCHERS = Array.from({ length: 34 }, (_, one) => {
+  const turn = one * 2.4
+  const out = 0.4 + Math.sqrt(one) * 0.6
+  return { x: Math.cos(turn) * out * 1.35, z: Math.sin(turn) * out, seed: one }
+})
 const FLIES = new Set<Model>(['balloon', 'cloud', 'drone', 'satellite', 'spacead', 'beam'])
 /** Anything in the air gets smaller as it gets close, until it's gone, so it's never in anybody's face. */
 export const clearOf = (put: Move, [x, y, z]: readonly number[], far: number): Move => {
@@ -511,6 +641,40 @@ export const moving = (look: Look, t: number, put: Move) => {
     if (y < -1) continue
     const model = CARS[his && one % 3 === 0 ? 3 : one % 4]
     put(model, Math.sin(turn) * far, y + 0.06, Math.cos(turn) * far, turn + (way * Math.PI) / 2)
+  }
+  // They turn up a few at a time, and they go the same way.
+  if (look.cross !== march.now) {
+    if (look.cross) march.about = look.cross
+    Object.assign(march, { now: look.cross, since: t })
+  }
+  const passed = t - march.since
+  if (march.about && (look.cross || passed < 1.8)) {
+    const { angle, far } = GATHERS[march.about]
+    const [x, z] = at(angle, far)
+    const y = high(angle, far)
+    for (const { x: a, z: b, seed } of MARCHERS) {
+      // They've all got a sign, and it goes up and down with whatever they're shouting.
+      const hop = Math.abs(Math.sin(t * 4.2 + (seed % 5) * 0.32)) * 0.17
+      const model = seed % 4 ? 'marcher' : 'red_coat'
+      const late = seed * 0.024
+      const here = look.cross
+        ? smooth(late, late + 0.5, passed)
+        : 1 - smooth(late, late + 0.6, passed)
+      if (here < 0.02) continue
+      const yaw = Math.sin(seed * 7) * 0.5 - angle * TURN * 0.35
+      put(model, x + a, y + 0.05 + hop, z + b, yaw, 2 * here)
+    }
+  }
+  if (look.found) {
+    const { sort, spot: which } = look.found
+    const { angle, far } = LEFT_AT[which]
+    const [x, z] = at(angle, far)
+    const y = high(angle, far)
+    // It gives a bit of a jump every now and then, for anybody who's looking the right way.
+    const beat = t % 2.6
+    const hop = beat < 0.7 ? Math.sin((beat / 0.7) * Math.PI) : 0
+    put(sort, x, y + hop * 0.5, z, -angle * TURN * 0.35 + Math.sin(beat * 18) * hop * 0.12, 1.5)
+    put('glint', x, y + 3.1 + Math.sin(t * 2) * 0.18, z, t * 1.8, 1)
   }
   if (!has('oil')) {
     const [x, z] = at(-44, 35)
@@ -542,6 +706,13 @@ export const moving = (look: Look, t: number, put: Move) => {
     const yaw = one ? 0 : (-angle / 180) * 0.35
     if (has('coaster')) put('coaster', x, y, z, yaw, size)
     put('wheel', x, y + 4.6 * size, z, yaw, size, size, t * 0.16 + one)
+  }
+  if (has('park') && look.placed.park !== undefined) {
+    const { angle, far } = PLACED.park.choices[look.placed.park]
+    const [x, z] = at(angle, far)
+    const { size } = LANDMARKS.park
+    if (has('coaster')) put('coaster', x, high(angle, far), z, 0, size)
+    put('wheel', x, high(angle, far) + 4.6 * size, z, 0, size, size, t * 0.16)
   }
   for (let one = 0; one < many('well', 16); one++) {
     const { x, y, z } = WELLS[one]
@@ -603,4 +774,45 @@ export const moving = (look: Look, t: number, put: Move) => {
     if (ads) put('spacead', x, y, z, yaw, 1.7, 1.7, 0, CELL.photos + (one % 14))
     if (beams && one % 2 === 0) put('beam', x, y, z, 0, 5, y, Math.sin(t * 0.5 + one) * 0.12)
   }
+}
+
+/** Everybody who's in town in person: who, where, which way they're going, and how far off the ground. */
+export type Body = {
+  who: Who | 'rummage'
+  x: number
+  y: number
+  z: number
+  tall: number
+  flip: boolean
+}
+const HOPS: Partial<Record<Who, [rate: number, high: number]>> = {
+  rabbit: [6.6, 0.5],
+  magpie: [9, 0.7],
+  owl: [5, 0.8],
+  goose: [8, 0.1],
+  mole: [9, 0.08],
+}
+/** `from` is which way the camera's looking, so that they face the way they're going on the screen. */
+export const bodies = (look: Look, t: number, from: number): Body[] => {
+  const list: Body[] = []
+  if (look.speaking) {
+    const { x, y, z } = spot(STAGE.angle, STAGE.far)
+    const bob = Math.abs(Math.sin(t * 5.2)) * 0.1
+    list.push({ who: 'rummage', x, y: y + 1.02 + bob, z: z - 0.1, tall: 3.4, flip: false })
+  }
+  look.minders.forEach((who, area) => {
+    if (!who || !look.areas[area]) return
+    // Up the road and back again, with a stop at each end to see who's about.
+    const part = (t / 26 + area * 0.29) % 1
+    const there = part < 0.5
+    const going = smooth(0.06, 0.94, there ? part * 2 : 2 - part * 2)
+    const walks = going > 0.002 && going < 0.998
+    const angle = AREAS[area].angle + (going - 0.5) * 42
+    const [rate, up] = HOPS[who] ?? [8, 0.2]
+    const y = high(angle, 14) + (walks ? Math.abs(Math.sin(t * rate)) * up : 0)
+    const turn = angle * TURN
+    const right = Math.cos(turn - from) > 0 === there
+    list.push({ who, x: Math.sin(turn) * 14, y, z: Math.cos(turn) * 14, tall: 2.9, flip: !right })
+  })
+  return list
 }

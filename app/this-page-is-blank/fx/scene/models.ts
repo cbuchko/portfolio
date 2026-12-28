@@ -290,6 +290,16 @@ export const MODELS = {
   blue_coat: person('#3f5877'),
   cross: person('#4a3f3a', '#e8d9b8'),
 
+  /** Somebody who's come about something. The sign's big enough to see from the other end of town. */
+  marcher(s) {
+    s.tube(0, 0, 0, 0.14, 0.09, 0.46, '#c2872e', MATTE, 6)
+    s.ball(0, 0.56, 0, 0.1, 0.11, 0.1, '#d9a888', MATTE, 6)
+    s.pole([0.13, 0.2, 0.08], [0.13, 1.1, 0.08], 0.025, WOOD, MATTE, 3)
+    s.box(0.13, 0.9, 0.08, 0.72, 0.5, 0.04, '#fffaf0')
+    s.box(0.13, 1.2, 0.105, 0.54, 0.08, 0.01, '#c2221c')
+    s.box(0.13, 1.04, 0.105, 0.38, 0.08, 0.01, '#c2221c')
+  },
+
   // ——————————————————————————————————————————————— the big screen
   /** The frame's put round the website, so this is only what's holding it up. */
   legs(s) {
@@ -307,6 +317,24 @@ export const MODELS = {
     for (const x of [-5 - edge / 2, 5 + edge / 2])
       s.box(x, -5, -0.4, edge, 10, deep, '#2b2730', METAL)
     s.box(0, -5, -0.62, 10, 10, 0.4, '#1d1a22')
+  },
+  /** What there is on the back of it, now that people go round there. */
+  badge(s) {
+    const flat = (x: number, y: number, w: number, h: number, out: number, colour: string) =>
+      s.ball(x, y, -0.86 - out, w, h, 0.12, colour, METAL, 22)
+    for (const y of [-3.4, 3.4]) s.box(0, y - 0.12, -0.92, 9.6, 0.24, 0.16, '#4a4350')
+    for (const x of [-4, 4]) s.box(x, -4.6, -0.92, 0.24, 9.2, 0.16, '#4a4350')
+    for (const side of [-1, 1]) {
+      flat(side * 1.72, 1.75, 0.82, 1.05, 0, DEEP_GOLD)
+      flat(side * 1.72, 1.65, 0.46, 0.66, 0.08, '#f0c766')
+    }
+    flat(0, 0, 2.7, 2.1, 0.05, GOLD)
+    for (const side of [-1, 1]) {
+      flat(side * 1.12, 0.12, 0.98, 0.66, 0.14, '#2b2730')
+      flat(side * 1.02, 0.2, 0.27, 0.32, 0.24, '#fff3c9')
+    }
+    flat(0, -0.78, 1.05, 0.72, 0.15, '#f0c766')
+    flat(0, -0.5, 0.36, 0.25, 0.27, '#2b2730')
   },
   page(s) {
     s.face(
@@ -688,6 +716,101 @@ export const MODELS = {
       s.put(0, 5.1, 0, { yaw: at * (Math.PI / 2) + 0.4, tilt: Math.PI / 2 - 0.2 }, () => {
         s.tube(0, 0.1, 0, 0.12, 0.62, 1.15, '#b9b3a6', METAL, 12)
         s.ball(0, 1.1, 0, 0.24, 0.12, 0.24, RUBBER, MATTE, 8)
+      })
+  },
+  /** What a neighbourhood's called, on two posts. */
+  name(s) {
+    for (const x of [-1.25, 1.25]) {
+      s.pole([x, -0.6, 0], [x, 1.95, 0], 0.07, '#26352d', MATTE, 6)
+      s.ball(x, 2, 0, 0.11, 0.11, 0.11, GOLD, METAL, 8)
+    }
+    s.box(0, 0.62, -0.06, 2.62, 1.3, 0.09, '#163a2b')
+    s.sign(0, 0.67, 0.01, 2.5, 1.2, PRINT, '#163a2b')
+  },
+  /** One of his flags on a pole, with a gold knob on the end. */
+  pennant(s) {
+    s.pole([0, -0.5, 0], [0, 3.9, 0], 0.05, '#e8dfcf', MATTE, 6)
+    s.ball(0, 3.95, 0, 0.12, 0.12, 0.12, GOLD, METAL, 8)
+    s.pole([0, 3.7, 0.03], [1.15, 3.7, 0.03], 0.035, GOLD, METAL, 4)
+    s.sign(0.6, 2.35, 0.05, 1.05, 1.3, PRINT, RED)
+  },
+  /** Him, in a gold frame, lit from below, as big as somebody's house. */
+  portrait(s) {
+    for (const x of [-0.95, 0.95]) s.pole([x, -0.8, -0.1], [x, 1.1, -0.1], 0.1, IRON)
+    s.box(0, 0.86, -0.12, 3.1, 3.34, 0.2, GOLD, METAL)
+    s.sign(0, 1.08, 0.02, 2.7, 2.9, SCREEN, GOLD)
+    for (const x of [-0.9, 0, 0.9]) s.tube(x, 0.6, 0.45, 0.1, 0.16, 0.16, GLOW, LAMP, 8)
+  },
+  /** Something to stand on, with a bit of cloth round the front of it. */
+  stage(s) {
+    s.box(0, -0.5, 0, 4.2, 1.36, 2.4, '#7a5533')
+    s.box(0, 0.86, 0, 4.4, 0.08, 2.6, '#a3774a')
+    s.box(0, -0.2, 1.22, 4.2, 1, 0.05, '#2456c4')
+    for (let at = 0; at < 9; at++) {
+      const x = -1.86 + at * 0.465
+      s.put(x, 0.8, 1.26, { roll: Math.PI }, () =>
+        s.tube(0, 0, 0, 0.2, 0, 0.36, at % 2 ? RED : PALE, MATTE, 4)
+      )
+    }
+    for (const side of [-1, 1]) {
+      s.pole([side * 2.05, 0.9, -1], [side * 2.05, 3.9, -1], 0.06, '#e8dfcf', MATTE, 6)
+      s.sign(side * 1.52, 2.6, -0.98, 1, 1.2, PRINT, RED)
+      s.box(side * 1.75, 0.94, 0.65, 0.56, 0.8, 0.5, '#1d1e24')
+      s.put(side * 1.75, 1.34, 0.9, { tilt: Math.PI / 2 }, () =>
+        s.tube(0, 0, 0, 0.18, 0.2, 0.04, STEEL, METAL, 10)
+      )
+    }
+  },
+  /** Full of somebody's money, and nobody's. */
+  envelope(s) {
+    s.put(0, 0.1, 0, { tilt: 1.05 }, () => {
+      s.box(0, -0.62, 0, 1.9, 1.24, 0.24, '#b98a52')
+      s.face(
+        [
+          [-0.93, 0.6, 0.13],
+          [0, -0.12, 0.17],
+          [0.93, 0.6, 0.13],
+        ],
+        '#94693a'
+      )
+      s.box(-0.1, 0.3, -0.02, 1.35, 0.55, 0.1, '#7fae72')
+      s.ball(0, -0.1, 0.16, 0.14, 0.14, 0.05, RED, MATTE, 10)
+    })
+  },
+  /** A van with somebody's old sofa hanging out of the back of it. */
+  tipper(s) {
+    s.box(-0.5, 0.22, 0, 1.5, 1.05, 0.95, '#e6e3da', MATTE)
+    s.box(-1.5, 0.22, 0, 0.55, 0.68, 0.92, '#e6e3da', MATTE)
+    s.box(-1.42, 0.62, 0, 0.42, 0.36, 0.86, '#26313d', METAL)
+    for (const x of [-1.35, -0.1])
+      for (const z of [-0.45, 0.45])
+        s.put(x, 0.24, z, { tilt: Math.PI / 2 }, () =>
+          s.tube(0, -0.06, 0, 0.24, 0.24, 0.12, RUBBER, MATTE, 12)
+        )
+    s.put(0.95, 0.16, 0.1, { roll: -0.34, yaw: 0.3 }, () => {
+      s.box(0, 0, 0, 1.3, 0.34, 0.62, '#a8483c')
+      s.box(0, 0.3, -0.24, 1.3, 0.42, 0.18, '#a8483c')
+      for (const x of [-0.6, 0.6]) s.box(x, 0.2, 0, 0.18, 0.34, 0.62, '#8f3a30')
+    })
+    s.box(0.7, 0, -0.65, 0.4, 0.42, 0.4, '#b98a52')
+    s.ball(1.5, 0.2, -0.5, 0.32, 0.3, 0.32, '#26282e', MATTE, 10)
+  },
+  /** With the lid not quite on. */
+  bin(s) {
+    s.tube(0, 0, 0, 0.42, 0.5, 1.15, STEEL, METAL, 16)
+    for (const y of [0.3, 0.62, 0.94]) s.tube(0, y, 0, 0.47, 0.48, 0.05, '#737885', METAL, 16)
+    s.put(0.1, 1.2, 0, { roll: -0.24 }, () => {
+      s.tube(0, 0, 0, 0.55, 0.5, 0.08, STEEL, METAL, 16)
+      s.ball(0, 0.12, 0, 0.12, 0.08, 0.12, IRON, METAL, 8)
+    })
+    s.ball(-0.3, 1.16, 0.2, 0.2, 0.12, 0.2, '#d59b3a', MATTE, 8)
+  },
+  /** What there is over the top of anything worth having. */
+  glint(s) {
+    for (const turn of [0, Math.PI / 2])
+      s.put(0, 0, 0, { yaw: turn }, () => {
+        s.tube(0, 0, 0, 0.17, 0, 0.62, '#ffd97a', LAMP, 4)
+        s.put(0, 0, 0, { roll: Math.PI }, () => s.tube(0, 0, 0, 0.17, 0, 0.62, '#ffd97a', LAMP, 4))
       })
   },
   /** Another one of him, for anybody who couldn't see the first. */

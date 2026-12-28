@@ -1,3 +1,4 @@
+import { AREAS } from '../../game/streets'
 import { drawPhoto } from '../photos'
 import { drawFace, drawRaccoon } from '../rummage'
 
@@ -20,6 +21,7 @@ export const CELL = {
   vote: 20,
   site: 21,
   letters: 24,
+  names: 40,
 }
 const WORD = 'RUMMAGETON'
 const EACH = [...new Set(WORD)]
@@ -147,6 +149,18 @@ export const drawPrints = (flag = 0) => {
     pen.fillStyle = '#7ea2ff'
     pen.fillRect(36, 88, 28, 8)
   })
+  AREAS.forEach(({ name }, index) =>
+    square(CELL.names + index, '#1f4d3a', () => {
+      pen.strokeStyle = '#f4efe2'
+      pen.lineWidth = 2.4
+      pen.strokeRect(4, 4, 92, 92)
+      const [first, second] = name.split(' ')
+      // It's three times as wide as it's tall on the sign, so it's written tall to make up for it.
+      pen.scale(1, 1.9)
+      words(pen, second ? first : name, second ? 23 : 31, 19, '#f4efe2')
+      if (second) words(pen, second, 43, 19, '#f4efe2')
+    })
+  )
   EACH.forEach((letter, index) =>
     square(CELL.letters + index, '#fdf6e4', () => words(pen, letter, 88, 108, '#a3231f'))
   )

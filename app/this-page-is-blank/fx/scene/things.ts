@@ -1,4 +1,4 @@
-import { HALF, type Camera } from './camera'
+import { HALF, type Camera, type Gaze, type Vec } from './camera'
 import { EDGE } from './land'
 import { cornersOf, DETAILS, meshOf, type Reach } from './meshes'
 import { MODELS, type Model } from './models'
@@ -18,6 +18,8 @@ const WORTH = [110, 36, 11]
 const SPECK = 0.35
 /** How much more than the screen is kept ready, so that not every little move means looking again. */
 const SPARE = 1.1
+
+const NEVER = -100
 
 /** A lot of numbers, with room for more. */
 type Pile = { data: Float32Array; many: number }
@@ -42,6 +44,8 @@ type Kind = {
   loose: Pile
   seen: number
   detail: number
+  /** Which of the loose ones have been prodded, and when. */
+  pokes?: Map<number, number>
   /** Where in the buffer the loose ones start, and how much room they've got. */
   from: number
   room: number
@@ -55,6 +59,20 @@ type Seen = (x: number, y: number, z: number, wide: number) => number
 
 /** Where the page is on the screen. Nothing behind it can be seen. */
 export type Hole = { left: number; right: number; low: number; high: number } | null
+
+/** Something somebody's put their finger on. `y` is the top of it. */
+export type Picked = {
+  model: Model
+  x: number
+  y: number
+  z: number
+  away: number
+  still: boolean
+  nth: number
+}
+/** Too far up to reach, or part of something else. */
+const NOBODY = new Set<Model>(['cloud', 'beam', 'satellite', 'spacead', 'legs', 'crown', 'pennant'])
+const CALLS = new Set<Model>(['envelope', 'tipper', 'bin', 'glint', 'name', 'marcher'])
 
 export const makeThings = (gl: WebGL2RenderingContext) => {
   const kinds = new Map<Model, Kind>()
@@ -196,8 +214,32 @@ export const makeThings = (gl: WebGL2RenderingContext) => {
     return detail
   }
 
+  /**
+   * Whether something's in the way of what they've come to see. `sees` is where that is, once it's
+   * been bent like everything else.
+   */
+  const blocks = (eye: Vec, sees: Vec, x: number, z: number, top: number, wide: number) => {
+    const [dx, dz] = [sees[0] - eye[0], sees[2] - eye[2]]
+    const long = Math.hypot(dx, dz)
+    const along = ((x - eye[0]) * dx + (z - eye[2]) * dz) / long
+    const off = Math.abs((x - eye[0]) * dz - (z - eye[2]) * dx) / long
+    if (along < 0 || along > long - 2.6 || off > wide + 3.4) return false
+    return top > eye[1] + ((sees[1] + 0.8 - eye[1]) * along) / long
+  }
   /** Puts everything that stays put into a list, sorted by what shape it is, and sends it over. */
-  const sort = (list: List, camera: Camera, seen: Seen) => {
+  const sort = (
+    list: List,
+    camera: Camera,
+    seen: Seen,
+    clear = 0,
+    sees: { x: number; z: number } | null = null
+  ) => {
+    const { eye } = camera
+    let toSee: Vec | null = null
+    if (sees) {
+      bend(camera, sees.x, 0, sees.z)
+      toSee = [spot.x, spot.y, spot.z]
+    }
     list.runs = []
     let many = 0
     for (const kind of kinds.values()) many += kind.still.many
@@ -220,6 +262,15 @@ export const makeThings = (gl: WebGL2RenderingContext) => {
         )
         // Things spring up a bit further than they're going to stay.
         const wide = Math.hypot(reach.wide * size, ((reach.high - reach.low) / 2) * tall) * 1.15
+        if (toSee && reach.high * tall > 2.2) {
+          const top = spot.y + ((reach.high - reach.low) / 2) * tall
+          if (blocks(eye, toSee, spot.x, spot.z, top, reach.wide * size * 0.7)) continue
+        }
+        // Nobody wants to look at the inside of somebody's wall.
+        if (clear && Math.hypot(spot.x - eye[0], spot.z - eye[2]) < clear + reach.wide * size) {
+          const top = spot.y + ((reach.high - reach.low) / 2) * tall
+          if (top > eye[1] - clear) continue
+        }
         const dots = seen(spot.x, spot.y, spot.z, wide)
         if (dots) groups[detailFor(dots)].push(at)
       }
@@ -245,7 +296,9 @@ export const makeThings = (gl: WebGL2RenderingContext) => {
     cell: number,
     roll: number,
     born: number,
-    died: number
+    died: number,
+    poked: number,
+    paint = 0
   ) => {
     data[at] = x
     data[at + 1] = y
@@ -254,11 +307,11 @@ export const makeThings = (gl: WebGL2RenderingContext) => {
     data[at + 4] = size
     data[at + 5] = tall
     data[at + 6] = cell
-    data[at + 7] = (Math.abs(x * 7 + z * 13) % 10) / 10
+    data[at + 7] = (Math.abs(x * 7 + z * 13) % 10) / 10 + paint * 1.01
     data[at + 8] = roll
     data[at + 9] = born
     data[at + 10] = died
-    data[at + 11] = 0
+    data[at + 11] = poked
   }
 
   return {
@@ -279,12 +332,19 @@ export const makeThings = (gl: WebGL2RenderingContext) => {
     stand: (thing: Thing, born: number, died: number) => {
       const { still } = kindOf(thing.model)
       grow(still, still.many + 1)
-      const { x, y, z, yaw = 0, size = 1, tall = size, roll = 0, cell = 0 } = thing
-      write(still.data, still.many++ * EACH, x, y, z, yaw, size, tall, cell, roll, born, died)
+      const { x, y, z, yaw = 0, size = 1, tall = size, roll = 0, cell = 0, paint } = thing
+      const at = still.many++ * EACH
+      write(still.data, at, x, y, z, yaw, size, tall, cell, roll, born, died, NEVER, paint)
     },
     /** Goes through everything that stays put, for what the camera can see. */
-    look: (camera: Camera, aspect: number, tall: number, hole: Hole) =>
-      sort(inView, camera, looker(camera, aspect, tall, SPARE, hole)),
+    look: (
+      camera: Camera,
+      aspect: number,
+      tall: number,
+      hole: Hole,
+      clear = 0,
+      sees: Gaze['sees'] = null
+    ) => sort(inView, camera, looker(camera, aspect, tall, SPARE, hole), clear, sees),
     /** And for what's in the light, which is a square `reach` each way with `dots` across it. */
     light: (camera: Camera, shade: Float32Array, reach: number, dots: number) =>
       sort(inLight, camera, (x, y, z, wide) => {
@@ -297,9 +357,11 @@ export const makeThings = (gl: WebGL2RenderingContext) => {
     begin: (): Move => {
       for (const kind of kinds.values()) kind.loose.many = 0
       return (model, x, y, z, yaw = 0, size = 1, tall = size, roll = 0, cell = 0) => {
-        const { loose } = kindOf(model)
+        const { loose, pokes } = kindOf(model)
         grow(loose, loose.many + 1)
-        write(loose.data, loose.many++ * EACH, x, y, z, yaw, size, tall, cell, roll, -100, 0)
+        const nth = loose.many++
+        const poked = pokes?.get(nth) ?? NEVER
+        write(loose.data, nth * EACH, x, y, z, yaw, size, tall, cell, roll, NEVER, 0, poked)
       }
     },
     /** Sends everything that moves, all in one go. */
@@ -364,6 +426,74 @@ export const makeThings = (gl: WebGL2RenderingContext) => {
         x: (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
         y: (v[1] * x + v[5] * y + v[9] * z + v[13]) / w,
         size: wide / HALF / w,
+      }
+    },
+    /** Where a spot in the world ends up, once it's been bent. */
+    stands: (camera: Camera, x: number, y: number, z: number): [number, number, number] => {
+      bend(camera, x, y, z)
+      return [spot.x, spot.y, spot.z]
+    },
+    /**
+     * What's under somebody's finger, from everything that's really been drawn. It's only ever asked
+     * when something's pressed. Nearer things win, and small things are easier to hit than they look.
+     */
+    pick: (camera: Camera, aspect: number, tall: number, x: number, y: number) => {
+      const { view: v } = camera
+      const dots = 2 / tall
+      let best: Picked | null = null
+      const look = (kind: Kind, data: Float32Array, at: number, nth: number, still: boolean) => {
+        if (NOBODY.has(kind.model) || data[at + 10]) return
+        const { reach } = kind
+        const [size, high] = [data[at + 4], data[at + 5]]
+        const middle = data[at + 1] + ((reach.low + reach.high) / 2) * high
+        bend(camera, data[at], middle, data[at + 2])
+        const { x: sx, y: sy, z: sz } = spot
+        const w = v[3] * sx + v[7] * sy + v[11] * sz + v[15]
+        // Anything that's there to be pressed wins, whatever's in front of it.
+        const away = CALLS.has(kind.model) ? w - 1000 : w
+        if (w < 0.5 || (best && away > best.away)) return
+        const px = ((v[0] * sx + v[4] * sy + v[8] * sz + v[12]) / w - x) * aspect
+        const py = (v[1] * sx + v[5] * sy + v[9] * sz + v[13]) / w - y
+        const [least, most] = CALLS.has(kind.model) ? [26, 30] : [11, 13]
+        const wide = Math.max(least * dots, (reach.wide * 0.72 * size) / HALF / w)
+        const up = Math.max(most * dots, (((reach.high - reach.low) / 2) * high) / HALF / w)
+        if (Math.abs(px) > wide || Math.abs(py) > up) return
+        best = {
+          model: kind.model,
+          x: data[at],
+          y: data[at + 1] + reach.high * high,
+          z: data[at + 2],
+          away,
+          still,
+          nth,
+        }
+      }
+      for (const { kind, from, many } of inView.runs)
+        for (let one = from; one < from + many; one++)
+          look(kind, inView.data, one * EACH, one, true)
+      for (const kind of kinds.values())
+        for (let one = 0; one < kind.loose.many; one++)
+          look(kind, kind.loose.data, one * EACH, one, false)
+      return best as Picked | null
+    },
+    /** Gives something a wobble. It's one number, so nothing else has to be sent again. */
+    poke: ({ model, x, z, still, nth }: Picked, now: number) => {
+      const kind = kindOf(model)
+      if (!still) return void (kind.pokes ??= new Map()).set(nth, now)
+      const { data, many } = kind.still
+      for (let at = 0; at < many * EACH; at += EACH)
+        if (data[at] === Math.fround(x) && data[at + 2] === Math.fround(z)) data[at + 11] = now
+      inView.data[nth * EACH + 11] = now
+      gl.bindVertexArray(null)
+      gl.bindBuffer(gl.ARRAY_BUFFER, inView.buffer)
+      gl.bufferSubData(gl.ARRAY_BUFFER, (nth * EACH + 11) * 4, new Float32Array([now]))
+    },
+    /** Some of everybody who's standing about jumps up and down. */
+    cheer: (models: readonly Model[], now: number, part: number) => {
+      for (const model of models) {
+        const { data, many } = kindOf(model).still
+        for (let one = 0; one < many; one++)
+          if ((one * 0.618) % 1 < part) data[one * EACH + 11] = now + ((one * 0.37) % 1) * 0.6
       }
     },
     drawStill: (which: 'view' | 'light') => {

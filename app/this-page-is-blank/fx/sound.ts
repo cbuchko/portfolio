@@ -435,6 +435,19 @@ class Sound {
     if (this.ready()) this.note(520, 0.09, 'triangle', 0.14, { slide: 780 })
   }
 
+  /** Somebody's in the way of a car. */
+  beep() {
+    if (!this.ready()) return
+    for (const pitch of [392, 494]) this.note(pitch, 0.13, 'triangle', 0.13)
+  }
+
+  /** A duck, minding its own business. */
+  quack() {
+    if (!this.ready()) return
+    this.note(430, 0.09, 'sawtooth', 0.06, { slide: 260 })
+    this.noise(0.05, 900, 0.12)
+  }
+
   /** Something came loose. */
   broke() {
     if (this.ready()) this.note(330, 0.16, 'triangle', 0.16, { slide: 120 })

@@ -10,17 +10,31 @@ import {
   times,
   unit,
   cameraAt,
+  AHEAD,
+  pickedOut,
   type Camera,
+  type Gaze,
   type Sight,
   type Vec,
 } from './camera'
 import { at, groundMesh, land, POND, rand, ringAt, smooth, EDGE } from './land'
-import { clearOf, moving, smoking, standing, type Look, type Puff, type Thing } from './town'
+import {
+  bodies,
+  clearOf,
+  moving,
+  smoking,
+  standing,
+  type Body,
+  type Look,
+  type Puff,
+  type Thing,
+} from './town'
 import type { Model } from './models'
 import { CELL, drawPrints } from './prints'
 import { picture, place } from './giant'
-import { CARD, GROUND, HOLE, NOTHING, PUFFS, SKY, THINGS } from './shaders'
-import { makeThings, type Hole } from './things'
+import { drawHim, friendSoon, whenever } from '../photos'
+import { BODY, CARD, GROUND, HOLE, NOTHING, PUFFS, SKY, THINGS } from './shaders'
+import { makeThings, type Hole, type Picked } from './things'
 
 /**
  * The world outside the website, in the round. There's one camera and one world, from the page filling
@@ -104,6 +118,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   const empty = gl.createVertexArray()
   const holing = compile(gl, HOLE, NOTHING)
   const card = compile(gl, CARD.vertex, CARD.fragment)
+  const person = compile(gl, BODY.vertex, BODY.fragment)
   const cards = new Map<string, WebGLTexture>()
   /** One of his pictures, on the graphics card. */
   const face = { x: 0, y: 0, size: 0 }
@@ -123,6 +138,56 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     cards.set(name, made)
     return made
   }
+
+  // ————————————————————————————— whoever's there in person
+  const people = new Map<string, WebGLTexture | null>()
+  const onto = (name: string, drawn: HTMLCanvasElement) => {
+    if (gl.isContextLost()) return
+    const made = texture(gl.CLAMP_TO_EDGE, true)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawn)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    people.set(name, made)
+  }
+  /** A drawing of somebody. They aren't there until there's been time to do it. */
+  const personOf = (who: Body['who'], up: boolean, sly: number) => {
+    const name = `${who}${up ? '/up' : ''}/${sly}`
+    const before = people.get(name)
+    if (before !== undefined) return before
+    people.set(name, null)
+    const how = { level: 5, sly }
+    if (who !== 'rummage') friendSoon(who, PERSON, how, (drawn) => onto(name, drawn))
+    else
+      whenever(() => {
+        const drawn = document.createElement('canvas')
+        drawn.width = PERSON * 1.2
+        drawn.height = PERSON * 1.5
+        const pen = drawn.getContext('2d')!
+        pen.scale(drawn.width / 100, drawn.width / 100)
+        drawHim(pen, { wears: 'tie', mood: 'smile', arms: up ? 'up' : 'down' }, how)
+        onto(name, drawn)
+      })
+    return null
+  }
+  /** Something for them to stand on, so that they don't look stuck on. */
+  const shadeOf = () => {
+    const before = people.get('shade')
+    if (before) return before
+    const drawn = document.createElement('canvas')
+    drawn.width = drawn.height = 64
+    const pen = drawn.getContext('2d')!
+    const soft = pen.createRadialGradient(32, 32, 0, 32, 32, 31)
+    soft.addColorStop(0, 'rgb(20 10 14 / 0.62)')
+    soft.addColorStop(0.55, 'rgb(20 10 14 / 0.34)')
+    soft.addColorStop(1, 'rgb(20 10 14 / 0)')
+    pen.fillStyle = soft
+    pen.fillRect(0, 0, 64, 64)
+    onto('shade', drawn)
+    return people.get('shade')!
+  }
+  /** Where each of them was last time, for anybody who wants to press one. */
+  let here: Body[] = []
 
   // ————————————————————————————— the ground
   const RINGS = small ? 110 : 160
@@ -240,12 +305,17 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   let waiting = Infinity
   /** Until then something's still springing up, or on its way back down. */
   let busy = 0
+  /** The same for anything that's only wobbling, which doesn't change what's in the shade. */
+  let lively = 0
+  /** Anybody who's gone indoors for a bit, and when they'll be back. */
+  const indoors = new Map<string, number>()
   /** Whether it's worth looking through everything that stays put again. */
   let changed = true
 
   /** Only when something's been bought, or taken away. */
   const settle = (next: Look, now: number) => {
-    const key = JSON.stringify(next) + (grade > 2)
+    for (const [name, back] of indoors) if (now > back) indoors.delete(name)
+    const key = JSON.stringify(next) + (grade > 2) + [...indoors.keys()].join()
     if (key === known && now < waiting) return []
     const first = !known
     known = key
@@ -257,6 +327,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     standing(next, (name, thing) => {
       // It's got enough to do without the small things.
       if (grade > 2 && SMALL.has(thing.model)) return
+      if (indoors.has(name)) return
       seen.add(name)
       const before = there.get(name)
       if (before && !before.died) before.thing = thing
@@ -321,6 +392,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     wide: 0,
     tall: 0,
     rings: 1,
+    gaze: { ...AHEAD },
   }
   let shadedAt = -1
   /**
@@ -385,9 +457,9 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       canvas.width = w
       canvas.height = h
     }
-    const { zoom, lean, low = 0, nudge = STILL } = sight
+    const { zoom, lean, low = 0, nudge = STILL, gaze = AHEAD } = sight
     const aspect = wide / tall
-    const camera = cameraAt(zoom, sight.scale, aspect, lean, low, nudge)
+    const camera = cameraAt(zoom, sight.scale, aspect, lean, low, nudge, gaze)
     const { eye, curl, spread, space } = camera
     const middle: Vec = [0, -1 / curl, 0]
     turns += 1
@@ -403,10 +475,18 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     moving(
       look,
       now + sight.drift,
-      thinned(clearOf(chased.model ? chasing(put) : put, eye, camera.far), people)
+      thinned(
+        clearOf(chased.model ? chasing(put) : put, eye, camera.far * (1 + pickedOut(gaze) * 0.9)),
+        people
+      )
     )
     put('legs', 0, base, 0, 0, width / 11, 1)
     put('frame', 0, MIDDLE, 0, 0, width / 10, 1)
+    // Nobody needs it drawn unless they're round the back.
+    if (eye[2] < 1) {
+      const across = Math.min(0.8, width / 12)
+      put('badge', 0, MIDDLE + 1.5, 0, 0, across)
+    }
     if (sight.page > 0) put('page', 0, MIDDLE, 0.02, 0, width / 10, 1, 0, CELL.site)
     if (look.owned.crown) put('crown', 0, MIDDLE + TALL / 2, -0.2, 0, width / 10)
     things.send(camera, aspect, h, hole)
@@ -422,16 +502,22 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       Math.abs(nudge[2] - last.turn) > 0.02 ||
       last.across !== across ||
       last.wide !== w ||
-      last.tall !== h
+      last.tall !== h ||
+      strayed(gaze, last.gaze, camera.far)
     ) {
+      // Where they're looking from makes no difference to what's in the shade.
+      const lit = changed || Math.abs(zoom - last.zoom) > 0.006 || last.across !== across
       changed = false
       const [x, y, turn] = nudge
       Object.assign(last, { zoom, lean, low, x, y, turn, across, wide: w, tall: h })
+      Object.assign(last.gaze, gaze)
       last.rings = ringsFor(camera)
       // By the time it's looked through again the page might have got a bit smaller.
-      things.look(camera, aspect, h, hole && shrunk(hole))
-      if (across) things.light(camera, shadeFor(zoom, reach), reach, across)
-      keeps = false
+      things.look(camera, aspect, h, hole && shrunk(hole), pickedOut(gaze) * 5, gaze.sees)
+      if (lit) {
+        if (across) things.light(camera, shadeFor(zoom, reach), reach, across)
+        keeps = false
+      }
     }
 
     gl.enable(gl.DEPTH_TEST)
@@ -512,6 +598,7 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       gl.uniform1f(uniform('shaded'), across ? reach : 0)
     }
     share(solid)
+    gl.uniform3fv(solid.uniform('coat'), COATS[sight.flag] ?? COATS[0])
     things.drawStill('view')
     things.drawLoose('view')
 
@@ -586,6 +673,55 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
     }
     standUp(false)
 
+    here = bodies(look, now, gaze.turn)
+    if (here.length) {
+      gl.useProgram(person.program)
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      gl.bindVertexArray(empty)
+      gl.uniformMatrix4fv(person.uniform('view'), false, camera.view)
+      gl.uniform1i(person.uniform('card'), 0)
+      // It's evening, and the worse the air is the browner everybody looks.
+      const { smog } = sight
+      gl.disable(gl.CULL_FACE)
+      for (const { who, x, y, z, tall: high, flip } of here) {
+        // He waves his arms about when he's telling people things.
+        const up = who === 'rummage' && now % 2.4 < 1.1
+        const drawn = personOf(who, up, look.sly)
+        if (!drawn) continue
+        const floor = who === 'rummage' ? y : land(x, z) + 0.08
+        const stand = (
+          what: WebGLTexture,
+          from: number,
+          wide: number,
+          tall: number,
+          above: Vec,
+          tint: number[]
+        ) => {
+          gl.bindTexture(gl.TEXTURE_2D, what)
+          gl.uniform3fv(person.uniform('foot'), things.stands(camera, x, from, z))
+          gl.uniform3fv(
+            person.uniform('across'),
+            camera.right.map((one) => one * wide)
+          )
+          gl.uniform3fv(
+            person.uniform('above'),
+            above.map((one) => one * tall)
+          )
+          gl.uniform1f(person.uniform('flip'), flip ? 1 : 0)
+          gl.uniform4fv(person.uniform('tint'), tint)
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        }
+        const away: Vec = [-Math.sin(gaze.turn), 0, -Math.cos(gaze.turn)]
+        if (who !== 'rummage') stand(shadeOf(), floor, high * 0.7, high * 0.36, away, [1, 1, 1, 1])
+        // There's a bit of nothing under their feet on the paper they're drawn on.
+        const tint = [1, 0.95 - smog * 0.12, 0.9 - smog * 0.26, 1]
+        stand(drawn, y - high * 0.05, high * 0.8, high, camera.up, tint)
+      }
+      gl.enable(gl.CULL_FACE)
+      gl.disable(gl.BLEND)
+    }
+
     if (puffs.many) {
       gl.useProgram(puffing.program)
       gl.enable(gl.BLEND)
@@ -632,7 +768,57 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
       return found ? { model: model as Model, x, y, z, size: 1.2 } : null
     },
     /** Whether anything's still springing up, or on its way back down. */
-    busy: (now: number) => now < busy,
+    busy: (now: number) => now < busy || now < lively,
+    /** Where a spot is on the screen, wherever that is, and how far away. It's behind us if that's below 0. */
+    at: (camera: Camera, x: number, y: number, z: number) => {
+      const [a, b, c] = things.stands(camera, x, y, z)
+      const { view: v } = camera
+      const w = v[3] * a + v[7] * b + v[11] * c + v[15]
+      const by = Math.max(0.01, Math.abs(w))
+      return {
+        x: (v[0] * a + v[4] * b + v[8] * c + v[12]) / by,
+        y: (v[1] * a + v[5] * b + v[9] * c + v[13]) / by,
+        w,
+      }
+    },
+    /** What somebody's just pressed, going from -1 to 1 each way. It gives a wobble if it's anything. */
+    prod: (
+      camera: Camera,
+      wide: number,
+      tall: number,
+      x: number,
+      y: number,
+      now: number
+    ): Prodded | null => {
+      for (const { who, x: a, y: b, z: c, tall: high } of here) {
+        const [fx, fy, fz] = things.stands(camera, a, b + high * 0.5, c)
+        const { view: v } = camera
+        const w = v[3] * fx + v[7] * fy + v[11] * fz + v[15]
+        if (w < 0.5) continue
+        const across = ((v[0] * fx + v[4] * fy + v[8] * fz + v[12]) / w - x) * (wide / tall)
+        const up = (v[1] * fx + v[5] * fy + v[9] * fz + v[13]) / w - y
+        const size = high / 2 / HALF / w
+        if (Math.abs(across) < size * 0.8 && Math.abs(up) < size)
+          return { who, x: a, y: b + high, z: c }
+      }
+      const found = things.pick(camera, wide / tall, tall, x, y)
+      if (!found) return null
+      things.poke(found, now)
+      lively = Math.max(lively, now + 0.9)
+      return found
+    },
+    /** How much of the crowd liked what they heard. */
+    cheer: (part: number, now: number) => {
+      things.cheer(COATED, now, part)
+      changed = true
+      lively = now + 1.9
+    },
+    /** Sends somebody indoors for a while. They'll be back when they think it's safe. */
+    hide: ({ x, z }: { x: number; z: number }, now: number) => {
+      for (const [name, { thing }] of there)
+        if (thing.x === x && thing.z === z && SHY.has(thing.model)) indoors.set(name, now + 14)
+      waiting = now
+    },
     /** Where his head is, across and up from the middle, and how much of the height it is. */
     face: () => face,
     /** Gets one of his pictures ready before it's wanted, and says whether it hadn't been. */
@@ -652,6 +838,25 @@ export const makeScene = (canvas: HTMLCanvasElement) => {
   }
 }
 export type Scene = NonNullable<ReturnType<typeof makeScene>>
+
+/** What was pressed: something in the world, or somebody who's there in person. */
+export type Prodded = Picked | (Pick<Picked, 'x' | 'y' | 'z'> & { who: Body['who'] })
+
+/** How many dots across they're drawn. */
+const PERSON = 200
+/** What the houses get painted, to go with the flag. */
+const COATS = [
+  [0.42, 0.045, 0.035],
+  [0.06, 0.05, 0.07],
+  [0.02, 0.2, 0.1],
+]
+/** Whether they've moved far enough since the last time that there might be something else to see. */
+const strayed = (now: Readonly<Gaze>, was: Gaze, far: number) =>
+  now.sees !== was.sees ||
+  Math.abs(now.turn - was.turn) > 0.03 ||
+  Math.abs(now.tilt - was.tilt) > 0.03 ||
+  Math.abs(now.close - was.close) > 0.02 * now.close ||
+  Math.abs(now.x - was.x) + Math.abs(now.z - was.z) > far * 0.02
 
 /** Which way the sun sees it all from. */
 const shadeFor = (zoom: number, reach: number) => {
@@ -702,6 +907,9 @@ const shrunk = ({ left, right, low, high }: NonNullable<Hole>): Hole => ({
   high: high - 0.08,
 })
 
+/** The ones who'd rather not be asked. */
+const COATED = ['green_coat', 'red_coat', 'blue_coat', 'cross'] as const
+const SHY = new Set<Model>(COATED)
 const SMALL = new Set<Model>(['stump', 'green_coat', 'red_coat', 'blue_coat', 'cross', 'sheep'])
 const MOVERS = new Set<Model>(['red', 'blue', 'cream', 'black', 'red_coat', 'cross'])
 

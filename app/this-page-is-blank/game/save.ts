@@ -100,6 +100,7 @@ export const load = (): GameState | null => {
         choosing: false,
       }
     }
+    state.town = { ...freshState().town, ...saved.town }
     state.rivals = { ...freshState().rivals, ...saved.rivals }
     if (!saved.rivals.cards) state.rivals = collected(state, saved.rivals as unknown as Owned)
     // Unrest used to be one number that nobody could do much about. Now it's a list.

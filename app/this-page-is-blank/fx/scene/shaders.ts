@@ -119,7 +119,10 @@ float grown() {
   float age = now - timed.y;
   float up = age > 1.6 ? 1.0 : age < 0.0 ? 0.0 : 1.0 - exp(-age * 4.2) * cos(age * 9.0);
   float down = timed.z > 0.0 ? clamp(1.0 - (now - timed.z) * 1.8, 0.0, 1.0) : 1.0;
-  return up * down * down;
+  // Anything that's been prodded gives a wobble.
+  float ago = now - timed.w;
+  float wobble = ago > 0.0 && ago < 1.2 ? 1.0 + 0.17 * exp(-ago * 4.6) * sin(ago * 21.0) : 1.0;
+  return up * down * down * wobble;
 }
 `
 
@@ -127,6 +130,7 @@ export const THINGS = {
   vertex: `${HEAD}${BEND}${INSTANCE}
 out vec3 at;
 out vec3 facing;
+uniform vec3 coat;
 out vec3 colour;
 out vec3 local;
 flat out vec3 plain;
@@ -145,8 +149,13 @@ void main() {
   plain = normal;
   uv = picture;
   kind = vec2(made, sized.z);
+  // Once somewhere's his, it gets painted.
+  if (made > 1.5 && made < 3.5 && sized.w > 1.0) {
+    colour = mix(coat, coat * 1.5 + 0.05, fract(sized.w * 7.0));
+    kind.y += floor(fract(sized.w) * 50.0) * 64.0;
+  }
   // No two buildings are quite the same colour, or it'd look like somebody'd only built one.
-  if (made > 1.5 && made < 3.5) {
+  else if (made > 1.5 && made < 3.5) {
     float own = sized.w;
     colour *= own < 0.3 ? vec3(1.12, 0.86, 0.72) : own < 0.55 ? vec3(0.8, 0.95, 1.12) : own < 0.75 ? vec3(1.08, 1.02, 0.86) : vec3(0.74, 0.76, 0.84);
     kind.y += floor(own * 50.0) * 64.0;
@@ -464,6 +473,32 @@ void main() {
   vec3 lit = ink.rgb * mix(vec3(1.0), air, behind);
   float seen = mix(1.0, dim, behind) * (behind > 0.5 ? 1.0 : dim);
   result = vec4(lit * seen, ink.a * (behind > 0.5 ? 1.0 : dim));
+}`,
+}
+
+/** Somebody who's really there: a drawing of them, stood up in the world and turned to face us. */
+export const BODY = {
+  vertex: `${HEAD}
+uniform mat4 view;
+uniform vec3 foot;
+uniform vec3 across;
+uniform vec3 above;
+uniform float flip;
+out vec2 spot;
+void main() {
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  spot = vec2(flip > 0.5 ? 1.0 - corner.x : corner.x, 1.0 - corner.y);
+  gl_Position = view * vec4(foot + across * (corner.x - 0.5) + above * corner.y, 1.0);
+}`,
+  fragment: `${HEAD}
+in vec2 spot;
+uniform sampler2D card;
+uniform vec4 tint;
+out vec4 result;
+void main() {
+  vec4 ink = texture(card, spot);
+  if (ink.a < 0.01) discard;
+  result = vec4(ink.rgb * tint.rgb, ink.a) * tint.a;
 }`,
 }
 

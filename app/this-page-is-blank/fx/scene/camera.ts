@@ -8,7 +8,7 @@ export const HALF = Math.tan(FOV / 2)
 /** The big screen's 10 tall, and this is how high up the middle of it is. */
 export const TALL = 10
 export const MIDDLE = 7.6
-const START = TALL / 2 / HALF
+export const START = TALL / 2 / HALF
 
 export type Vec = [number, number, number]
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -52,6 +52,28 @@ export type Camera = {
 export type Nudge = readonly [x: number, y: number, turn: number]
 export const STILL: Nudge = [0, 0, 0]
 
+/**
+ * Where somebody's looking, when they've had a look round for themselves. `turn` is how far round they
+ * have gone, `tilt` is how far up, and `close` is how much nearer they've got: 1 is where it'd be
+ * anyway. The closer they are the more it's about `x` and `z`, and the less it's about the page.
+ */
+export type Gaze = {
+  turn: number
+  tilt: number
+  close: number
+  x: number
+  z: number
+  /** What they've been brought to see, if they were brought. Nothing gets to stand in front of it. */
+  sees?: { x: number; z: number } | null
+}
+export const AHEAD: Readonly<Gaze> = { turn: 0, tilt: 0, close: 1, x: 0, z: 0 }
+/** How much of it's about the spot they've picked, from 0 to 1. */
+export const pickedOut = ({ close }: Gaze) => smooth(0.97, 0.62, close)
+/** As flat and as steep as it gets. Any flatter and they'd be in somebody's kitchen. */
+const TILTS = [0.16, 1.3]
+/** From close up it's better from a bit above, so that nothing's in the way. */
+const ABOVE = 0.66
+
 /** Where the camera is. `zoom` goes from 0, at the page, to 1, with the whole world in view. */
 export const cameraAt = (
   zoom: number,
@@ -59,16 +81,32 @@ export const cameraAt = (
   aspect: number,
   lean: number,
   low = 0,
-  nudge: Nudge = STILL
+  nudge: Nudge = STILL,
+  gaze: Readonly<Gaze> = AHEAD
 ): Camera => {
   const curl = (1 / ROUND) * Math.max(0.012, zoom ** 3.2)
   const around = Math.PI / curl
   const spread = Math.min(around, 1700) - EDGE
-  const far = START / scale
-  const tilt = 0.6 * zoom ** 1.25
-  const turn = lean * 0.07 * Math.min(1, zoom * 3)
+  const usual = START / scale
+  const far = usual * gaze.close
+  const picked = pickedOut(gaze)
+  const level = 0.6 * zoom ** 1.25
+  const leant = level + (Math.max(level, ABOVE) - level) * picked + gaze.tilt
+  const tilt = gaze.tilt || picked ? Math.max(TILTS[0], Math.min(TILTS[1], leant)) : level
+  const turn = lean * 0.07 * Math.min(1, zoom * 3) + gaze.turn
   // It starts off looking straight at the page, and ends up looking at the middle of the world.
-  const aim: Vec = [0, MIDDLE - far * (0.178 * zoom ** 1.7 + low * zoom), 0]
+  const aim: Vec = [0, MIDDLE - usual * (0.178 * zoom ** 1.7 + low * zoom), 0]
+  if (picked) {
+    // The world's bent by now, so wherever they picked isn't quite where it was.
+    const out = Math.hypot(gaze.x, gaze.z)
+    const bent = out ? Math.sin(out * curl) / curl / out : 1
+    const drop = (2 / curl) * Math.sin((out * curl) / 2) ** 2
+    // Right up close to the screen, it's the screen they're looking at.
+    const high = MIDDLE + (1.6 - MIDDLE) * smooth(3, 11, out)
+    aim[0] += (gaze.x * bent - aim[0]) * picked
+    aim[1] += (high - drop - aim[1]) * picked
+    aim[2] += (gaze.z * bent - aim[2]) * picked
+  }
   const back: Vec = [
     Math.sin(turn) * Math.cos(tilt),
     Math.sin(tilt),
@@ -103,6 +141,21 @@ export const cameraAt = (
     space: smooth(0.62, 0.97, zoom),
     far,
   }
+}
+
+/** How big the page would be from there, the way `scale` goes, and how much of its front there is to see. */
+export const pageFrom = ({ eye }: Camera) => {
+  const away = Math.hypot(eye[0], eye[1] - MIDDLE, eye[2])
+  return { scale: START / away, front: eye[2] / away }
+}
+
+/** The bit of ground that's under a spot on the screen, going from -1 to 1. It's near enough flat. */
+export const groundAt = ({ eye, right, up }: Camera, aspect: number, x: number, y: number) => {
+  const back = cross(right, up)
+  const way = [0, 1, 2].map((at) => right[at] * x * HALF * aspect + up[at] * y * HALF - back[at])
+  // Anybody pointing at the sky means the edge of the world.
+  const long = way[1] < -0.02 ? Math.min(400, (0.5 - eye[1]) / way[1]) : 400
+  return { x: eye[0] + way[0] * long, z: eye[2] + way[2] * long }
 }
 
 /** How far it is on the screen from the middle of the planet to the edge of it. */
@@ -140,6 +193,7 @@ export type Sight = {
   drift: number
   low?: number
   nudge?: Nudge
+  gaze?: Readonly<Gaze>
   /** Him, once he's king. */
   giant?: Giant | null
   /** From 0 to 1: how bad the air is, how much of the town's paved, and so on. */

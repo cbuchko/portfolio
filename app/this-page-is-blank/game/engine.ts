@@ -25,6 +25,7 @@ import * as rivals from './jobs/rivals'
 import * as shop from './jobs/shop'
 import * as sponsors from './jobs/sponsors'
 import * as battle from './jobs/battle'
+import * as streets from './jobs/streets'
 import * as town from './jobs/town'
 import * as world from './jobs/world'
 import { between, chance, idsFrom, newId, pick } from './random'
@@ -173,7 +174,7 @@ export const freshState = (): GameState => ({
     listened: 0,
     crushed: 0,
   },
-  town: { lots: [], next: 0, listed: 0, sold: 0 },
+  town: { lots: [], next: 0, listed: 0, sold: 0, ...streets.fresh() },
   asked: {},
   stuck: {},
   planet: boss.fresh(),
@@ -434,6 +435,7 @@ export class Game {
     if (sets.town) times *= 1 + 0.5 * sets.town
     if ('trophies' in done) times *= 1 + battle.CUP * s.rivals.wins
     for (const { clicks, ...trait } of rivals.traits(this)) add({ ...trait, clickTimes: clicks })
+    for (const one of streets.adds(this)) add(one)
     const helped = friends.adds(this, paid, boosts, per)
     times *= helped.times
     clickTimes *= helped.clicks
@@ -1010,14 +1012,14 @@ export class Game {
       this.say(one.says, undefined, true, BEATS.has(id))
     if (one.upsets) world.upset(this, one.upsets[0], one.upsets[1] * many)
     if (one.purse === 'mine') boss.bought(this, id)
-    else this.arrive(id)
+    else this.arrive(id, first)
     this.work()
     this.emit({ type: 'bought', id, first })
     return true
   }
 
   /** Whatever else happens when something's bought. */
-  private arrive(id: string) {
+  private arrive(id: string, first: boolean) {
     const s = this.state
     if (id in FRIEND_LINES) {
       const who = id as Who
@@ -1039,12 +1041,15 @@ export class Game {
       s.rivals.showing = null
       s.world.speech = null
       s.world.protest = null
+      s.town.placing = []
+      s.town.found = null
       s.asides = []
       s.planet = boss.fresh()
       s.mine = 0
       s.mineEver = 0
       this.go('planet')
     }
+    if (first) streets.arrives(this, id)
     if (id in CAUSES) world.upset(this, id)
     else if (id === 'mayor') this.hint('votes', HINTS.votes)
     else if (id === 'treasury') this.hint('tax', HINTS.tax)
@@ -1294,6 +1299,7 @@ export class Game {
     world.tick(this, dt)
     boss.tick(this, dt)
     town.tick(this, dt)
+    streets.tick(this, dt)
     this.settle(dt)
     this.shopping(dt)
     this.talk(dt)

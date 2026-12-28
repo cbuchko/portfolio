@@ -48,11 +48,13 @@ const useRedone = (
   key: string,
   kept: () => string | undefined,
   now: () => string,
-  soon: (done: (link: string) => void) => () => void
+  soon: (done: (link: string) => void) => () => void,
+  /** Nobody could see it if it was done, so it isn't done until they can. */
+  later = false
 ) => {
   const [shown, setShown] = useState(now)
   const ready = kept()
-  const waiting = !ready
+  const waiting = !ready && !later
   const start = useEffectEvent(() => soon(setShown))
   useEffect(() => {
     if (waiting) return start()
@@ -78,11 +80,14 @@ export const Photo = ({
   const how = { level, sly }
   // On the way back they go by too fast to stop for.
   const hurried = useGame(({ state }) => state.stage === 'ending')
+  // From across town it's a speck, and a new one goes up every time somebody buys a camera.
+  const far = useGame((game) => game.far())
   const link = useRedone(
     `${name}/${size}/${level}/${sly}`,
     () => photoKept(name, size, how),
-    () => (hurried ? BLANK : photo(name, size, how)),
-    (done) => photoSoon(name, size, how, done)
+    () => (hurried || far ? BLANK : photo(name, size, how)),
+    (done) => photoSoon(name, size, how, done),
+    far
   )
   return (
     // eslint-disable-next-line @next/next/no-img-element -- it's drawn in the browser, there's nothing to optimize

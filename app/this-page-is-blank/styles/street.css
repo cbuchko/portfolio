@@ -1,0 +1,372 @@
+/* Everything that's written in the town itself. It's moved about by hand, so none of it's laid out twice. */
+.street {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+.pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform: translate(-999px, 0);
+  will-change: transform;
+}
+.pin > * {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: max-content;
+  translate: -50% 0;
+  pointer-events: auto;
+}
+/* He's out there on a stage of his own, so all there is in here is what's on the cards. */
+.pc[data-stage='world'] .podium {
+  padding: 12px 16px 14px;
+}
+.pc[data-stage='world'] .podium :is(.bunting, .lectern),
+.pc[data-stage='world'] .podium-top b + span {
+  display: none;
+}
+.pc[data-stage='world'] .podium-top b {
+  font-size: 18px;
+}
+.pc[data-stage='world'] .podium-top .left {
+  margin-top: 4px;
+}
+.pc[data-stage='world'] .cues {
+  margin-top: 9px;
+}
+.pc[data-stage='world'] .cues button {
+  gap: 2px;
+  padding: 9px 12px 8px;
+  background: #fff;
+}
+/* The world, which can be turned round with a finger. */
+.pc[data-stage='world'] .land {
+  touch-action: none;
+}
+
+/* ———————————————————————————————————————————————— somebody saying something */
+.says > span {
+  max-width: 230px;
+  padding: 7px 12px 8px;
+  border-radius: 14px 14px 14px 3px;
+  background: #fffdf7;
+  color: #221d16;
+  box-shadow: 0 3px 12px rgb(30 10 20 / 0.3);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  opacity: 0;
+  scale: 0.8;
+  transform-origin: 0 100%;
+  transition:
+    opacity 0.14s,
+    scale 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  pointer-events: none;
+}
+.says[data-on] > span {
+  opacity: 1;
+  scale: 1;
+}
+
+/* ———————————————————————————————————————————————— a protest: somebody's sign, on a stick */
+.pc .protest-pin button {
+  display: grid;
+  max-width: 220px;
+  margin-bottom: 26px;
+  padding: 9px 15px 10px;
+  background:
+    repeating-linear-gradient(90deg, rgb(90 60 20 / 0.07) 0 3px, transparent 3px 7px), #d9b47c;
+  color: #2a1d0c;
+  box-shadow: 0 6px 16px rgb(20 6 10 / 0.4);
+  font-family: 'Marker Felt', 'Chalkboard SE', 'Comic Sans MS', var(--sans);
+  line-height: 1.15;
+  text-align: center;
+  rotate: -1.6deg;
+  transition: scale 0.16s;
+  animation: stuck-up 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.protest-pin button::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 7px;
+  height: 26px;
+  margin-left: -3px;
+  background: linear-gradient(90deg, #a37a48, #7a5730);
+}
+.pc .protest-pin button:hover,
+.pc .place-pin button:hover {
+  scale: 1.05;
+}
+.protest-pin b {
+  color: #a81d18;
+  font-size: 22px;
+}
+.protest-pin span {
+  font-size: 15px;
+}
+.protest-pin .left {
+  margin-top: 6px;
+  color: #a81d18;
+}
+@keyframes stuck-up {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+}
+
+/* ———————————————————————————————————————————————— where to put something: a planning notice */
+.asks-where {
+  position: absolute;
+  top: 92px;
+  left: 50%;
+  padding: 7px 17px 8px;
+  border-radius: 30px;
+  background: rgb(12 13 16 / 0.86);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  translate: -50% 0;
+  animation: stuck-up 0.4s both;
+}
+.pc .place-pin button {
+  display: grid;
+  max-width: 180px;
+  margin-bottom: 15px;
+  padding: 8px 13px 9px;
+  border-top: 5px solid #e8a91c;
+  border-radius: 3px;
+  background: #fffdf7;
+  color: #221d16;
+  box-shadow: 0 6px 18px rgb(20 6 10 / 0.4);
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+  transition: scale 0.16s;
+  animation: stuck-up 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.pc .place-pin button::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 9px solid transparent;
+  border-top: 14px solid #fffdf7;
+  border-bottom: 0;
+  translate: -50% 0;
+}
+.place-pin b {
+  font-size: 16px;
+}
+.place-pin span {
+  color: #14733a;
+  font-weight: 700;
+}
+.place-pin small {
+  color: #b3201b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Off the side, so it points at where it really is. */
+.pc .pin[data-off] button::after {
+  display: none;
+}
+.pin[data-off='left'] > button::before,
+.pin[data-off='right'] > button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  border: 9px solid transparent;
+  translate: 0 -50%;
+}
+.pin[data-off='left'] > button::before {
+  right: 100%;
+  border-right-color: #fffdf7;
+  border-left: 0;
+}
+.pin[data-off='right'] > button::before {
+  left: 100%;
+  border-right: 0;
+  border-left-color: #fffdf7;
+}
+.pin.protest-pin[data-off] > button::before {
+  border-right-color: #d9b47c;
+  border-left-color: #d9b47c;
+}
+
+/* ———————————————————————————————————————————————— a neighbourhood: the sign at the end of the road */
+.area-card {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  min-width: 236px;
+  padding: 14px 18px 15px;
+  border-radius: 7px;
+  outline: 2px solid #f4efe2;
+  outline-offset: -6px;
+  background: #1f4d3a;
+  color: #f4efe2;
+  box-shadow: 0 9px 26px rgb(10 6 10 / 0.45);
+  font-size: 15px;
+  animation: stuck-up 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.area-card > b {
+  font-size: 21px;
+  letter-spacing: -0.01em;
+}
+.pc .area-card .shut {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 32px;
+  height: 32px;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+}
+.area-bars {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.area-bars i {
+  width: 20px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgb(127 127 127 / 0.32);
+  transition: background-color 0.3s;
+}
+.area-bars i[data-on] {
+  background: #ffb52e;
+}
+.win-it {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  width: 100%;
+  margin-top: 5px;
+}
+.pc .win-it .mini {
+  display: grid;
+  align-content: start;
+  padding: 7px 8px 8px;
+  line-height: 1.25;
+  text-align: center;
+}
+.win-it b {
+  font-size: 15px;
+}
+.win-it small {
+  color: var(--bad);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pc .win-it .mini:not([aria-disabled='true']) {
+  border-color: var(--go);
+  background: var(--go);
+  color: var(--go-ink);
+}
+.pc .win-it .mini:not([aria-disabled='true']) small {
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* ———————————————————————————————————————————————— the way back */
+.pc .look-back {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 9px 15px 10px;
+  border-radius: 30px;
+  background: rgb(12 13 16 / 0.82);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: auto;
+  animation: stuck-up 0.3s both;
+}
+
+/* ———————————————————————————————————————————————— the same neighbourhoods, in the list */
+.areas {
+  display: grid;
+  gap: 8px;
+}
+.areas li {
+  padding: 10px 11px 11px;
+  border-radius: 11px;
+  background: var(--bar-fill);
+}
+.pc .area-name {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 10px;
+  align-items: center;
+  width: 100%;
+  font-size: 16px;
+  text-align: left;
+}
+.pc .area-name:hover b {
+  text-decoration: underline;
+}
+.area-next {
+  grid-column: 1 / -1;
+  color: var(--bar-soft);
+  font-size: 14px;
+}
+.tally {
+  color: var(--bar-soft);
+  font-size: 14px;
+}
+.pc .not-now {
+  position: absolute;
+  top: 9px;
+  right: 14px;
+  padding: 5px 9px;
+  color: #5c4f3d;
+  font: 600 14px/1.2 var(--sans);
+  text-decoration: underline;
+}
+.sheet p {
+  padding-right: 64px;
+}
+
+@media (max-width: 760px) {
+  .pc .protest-pin button,
+  .pc .place-pin button {
+    max-width: 138px;
+    padding: 6px 9px 7px;
+    font-size: 13px;
+  }
+  .protest-pin b {
+    font-size: 18px;
+  }
+  .protest-pin span,
+  .place-pin b,
+  .says > span {
+    font-size: 14px;
+  }
+  .street:has(.asks-where) .look-back {
+    top: 56px;
+  }
+  .asks-where {
+    top: 12px;
+    font-size: 14px;
+  }
+  .pc .look-back {
+    top: 10px;
+    left: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+}

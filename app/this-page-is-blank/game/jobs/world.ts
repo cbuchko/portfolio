@@ -2,6 +2,9 @@ import type { Game } from '../engine'
 import { CAUSES, HINTS, SPEECHES } from '../story'
 import { crowded, front } from './queue'
 import { between, deal, newId } from '../random'
+import { areaAt, AREAS, GATHERS } from '../streets'
+import type { Who } from '../types'
+import * as friends from './friends'
 
 const SPEECH_EVERY = 17
 export const SPEECH_STAYS = 24
@@ -11,7 +14,9 @@ const PROMISES = [
   { votes: 4.5, unrest: 0.08 },
 ] as const
 const PROTEST_EVERY = 38
-export const PROTEST_STAYS = 26
+export const PROTEST_STAYS = 45
+/** How long somebody who knows what they're doing needs with them. */
+const CALMS = 8
 /** They don't come out for nothing. */
 export const ANGRY = 0.25
 /** Seconds until everybody's heard about something, so there's time to do something about it. */
@@ -22,8 +27,14 @@ const CRUSHED = 0.09
 /** What everybody being furious takes off the visits. */
 export const UNREST_COSTS = 0.45
 
-export const votesFor = (game: Game, option: number) =>
-  10 * 1.16 ** game.state.world.speeches * PROMISES[option].votes * game.winning()
+/** Seconds of everybody else's votes that a speech is worth, so there's always a point in making one. */
+const SPEECH_WORTH = 7
+const wonAlready = (game: Game) => WINNERS.reduce((sum, [id]) => sum + game.votes(id), 0)
+export const votesFor = (game: Game, option: number) => {
+  const base = 10 * 1.16 ** game.state.world.speeches * game.winning()
+  const more = game.has('election') ? 0 : wonAlready(game) * SPEECH_WORTH
+  return (base + more) * PROMISES[option].votes
+}
 
 /** What wins votes by itself, and whether it's by being liked or by being rich. */
 export const WINNERS = [
@@ -34,8 +45,7 @@ export const WINNERS = [
 ] as const
 const sureThing = (game: Game) => (game.has('election') ? votesFor(game, 1) * 0.06 : 0)
 /** Votes a second, from everything. */
-export const winning = (game: Game) =>
-  WINNERS.reduce((sum, [id]) => sum + game.votes(id), sureThing(game))
+export const winning = (game: Game) => wonAlready(game) + sureThing(game)
 
 /** What it costs to put something right. Turning up to a protest about it is half the price. */
 export const sorryCost = ({ state: { world } }: Game, id: string) =>
@@ -45,7 +55,7 @@ export const listenCost = (game: Game, id: string) => sorryCost(game, id) / 2
 export const takesOff = (game: Game, angry: number) =>
   angry * UNREST_COSTS * (game.has('papers') ? 0.5 : 1)
 
-const SAID = ['promises', 'protests', 'bribes', 'taxes', 'sales']
+const SAID = ['promises', 'protests', 'bribes', 'taxes', 'sales', 'bought', 'placed']
 
 /** Something for people to be cross about. A new thing starts from nothing and gets round. */
 export const upset = (game: Game, id: string, by = 0) => {
@@ -102,10 +112,25 @@ export const speak = (game: Game, option: number, byHand = true) => {
   world.speech = null
   world.nextSpeech = SPEECH_EVERY * between(0.8, 1.2)
   game.emit({ type: 'gain', from: 'speech', amount: votes, purse: 'votes' })
-  game.emit({ type: 'cheered', good: byHand })
+  game.emit({ type: 'cheered', good: byHand, option })
 }
 
-export const settle = (game: Game, listen: boolean) => {
+/** Goes over there to hear them out. They'll wait for as long as somebody's listening. */
+export const meet = ({ state: { world } }: Game, met: boolean) => {
+  if (world.protest && !!world.protest.met !== met) world.protest = { ...world.protest, met }
+}
+
+const areaOf = (who: Who) => AREAS.findIndex((one) => one.who === who)
+/** Whoever looks after wherever they've turned up, if they know the job well enough to sort it out. */
+export const minder = (game: Game): Who | null => {
+  const { world, town } = game.state
+  if (!world.protest) return null
+  const area = areaAt(GATHERS[world.protest.about].angle)
+  const { who } = AREAS[area]
+  return town.areas[area]?.length && friends.solo(game, who) ? who : null
+}
+
+export const settle = (game: Game, listen: boolean, by?: Who) => {
   const { state } = game
   const { world } = state
   if (!world.protest) return false
@@ -120,8 +145,9 @@ export const settle = (game: Game, listen: boolean) => {
     game.earn('protest', game.worth('bugs', game.has('drones') ? 24 : 12, 0))
   }
   world.protest = null
+  if (by) game.aside(by, AREAS[areaOf(by)].sorted)
   world.nextProtest = PROTEST_EVERY * between(0.8, 1.2) * (listen ? 1.6 : 0.9)
-  game.emit({ type: 'settled', listened: listen })
+  game.emit({ type: 'settled', listened: listen, by })
   game.work()
   return true
 }
@@ -151,8 +177,11 @@ const campaign = (game: Game, dt: number) => {
   for (const [id] of WINNERS) game.state.votes += game.votes(id) * dt
   brew(game, dt)
   if (world.protest) {
-    if (front(game) !== 'protest') return
+    // Nobody's looking at them if there's a match on, and nobody goes home in the middle of a chat.
+    if (world.protest.met || game.state.rivals.match || game.state.rivals.showing) return
     world.protest = { ...world.protest, left: world.protest.left - dt }
+    const who = world.protest.left < PROTEST_STAYS - CALMS && minder(game)
+    if (who && settle(game, true, who)) return
     if (world.protest.left > 0) return
     world.protest = null
     world.nextProtest = PROTEST_EVERY * 0.7
@@ -166,6 +195,7 @@ const campaign = (game: Game, dt: number) => {
   // It's about whatever's bothering people the most.
   const about = Object.keys(world.causes).sort((a, b) => world.causes[b] - world.causes[a])[0]
   world.protest = { id: newId(), about, left: PROTEST_STAYS }
+  game.hint('protest', HINTS.protest)
   game.emit({ type: 'protest' })
 }
 

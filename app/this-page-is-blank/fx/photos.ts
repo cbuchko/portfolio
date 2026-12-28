@@ -459,6 +459,10 @@ export const drawHead = (pen: Pen, pose: Pose = {}, how: Art = FLAT) =>
 export const drawFriend = (pen: Pen, who: Who, how: Art = FLAT) =>
   drawnAs(how, () => FRIENDS[who](pen))
 
+/** The same for him, all of him, for when he's out there in person. */
+export const drawHim = (pen: Pen, pose: Pose = {}, how: Art = FLAT) =>
+  drawnAs(how, () => drawRaccoon(pen, pose))
+
 const FULL = 320
 const kept = new Map<string, string>()
 

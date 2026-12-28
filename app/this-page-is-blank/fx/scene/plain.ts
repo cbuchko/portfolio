@@ -1,5 +1,6 @@
 import { picture, place as places, type Put } from './giant'
-import { cameraAt, edgeOf, middleOf, type Sight } from './camera'
+import { cameraAt, edgeOf, middleOf, type Camera, type Sight } from './camera'
+import type { Prodded } from './index'
 import { EDGE, land, SEA, smooth } from './land'
 import { standing, type Look, type Thing } from './town'
 
@@ -69,7 +70,8 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
       wide / tall,
       sight.lean,
       sight.low,
-      sight.nudge
+      sight.nudge,
+      sight.gaze
     )
     // It's only worth doing again when something's different.
     const puts = sight.giant
@@ -168,6 +170,23 @@ export const makePlain = (canvas: HTMLCanvasElement) => {
     // There's not enough to it for anything to be pointed at.
     where: (): { x: number; y: number; size: number } | null => null,
     chase: (): Thing | null => null,
+    at: (camera: Camera, x: number, y: number, z: number) => {
+      const { view: v, curl } = camera
+      const out = Math.hypot(x, z) || 1e-6
+      const [s, c] = [Math.sin(out * curl), Math.cos(out * curl)]
+      const r = 1 / curl + y
+      const [a, b, d] = [(x / out) * s * r, r * c - 1 / curl, (z / out) * s * r]
+      const w = v[3] * a + v[7] * b + v[11] * d + v[15]
+      const by = Math.max(0.01, Math.abs(w))
+      return {
+        x: (v[0] * a + v[4] * b + v[8] * d + v[12]) / by,
+        y: (v[1] * a + v[5] * b + v[9] * d + v[13]) / by,
+        w,
+      }
+    },
+    prod: (): Prodded | null => null,
+    hide: () => {},
+    cheer: () => {},
     face: () => ({ x: 0, y: 0.3, size: 0.9 }),
     pose: (name: string) => {
       picture(name, true)

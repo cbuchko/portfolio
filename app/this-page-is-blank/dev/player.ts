@@ -9,6 +9,7 @@ import * as friends from '../game/jobs/friends'
 import * as rivals from '../game/jobs/rivals'
 import * as shop from '../game/jobs/shop'
 import * as sponsors from '../game/jobs/sponsors'
+import * as streets from '../game/jobs/streets'
 import * as world from '../game/jobs/world'
 import { chance } from '../game/random'
 import type { GameState, Nerve, Tab, Who } from '../game/types'
@@ -44,6 +45,13 @@ const jobs = (game: Game) => {
   }
   if (state.world.speech) world.speak(game, 1)
   if (state.world.protest) world.settle(game, true)
+  if (state.town.placing.length) streets.put(game, 1)
+  if (state.town.found) streets.pickUp(game)
+  // Whichever's cheapest, and never with all of what there is.
+  const [area] = Object.keys(state.town.asks).sort(
+    (a, b) => state.town.asks[+a].votes - state.town.asks[+b].votes
+  )
+  if (area && state.town.asks[+area].votes < state.votes * 0.5) streets.win(game, +area, false)
   for (const who of Object.keys(state.friends) as Who[]) {
     const friend = state.friends[who]!
     if (friend.asleep) friends.wake(game, who)

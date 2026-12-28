@@ -1,15 +1,32 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { HALF, pageAt, type Camera, type Sight } from '../fx/scene/camera'
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
+import {
+  cameraAt,
+  groundAt,
+  HALF,
+  pageAt,
+  pageFrom,
+  pickedOut,
+  START,
+  type Camera,
+  type Sight,
+} from '../fx/scene/camera'
+import { smooth } from '../fx/scene/land'
 import type { Look, Owned, Thing } from '../fx/scene/town'
 import type { Giant } from '../fx/scene/giant'
 import type { World as Scene } from '../fx/scene/world'
 import * as boss from '../game/jobs/boss'
+import * as streets from '../game/jobs/streets'
+import * as townsfolk from '../game/jobs/world'
+import { sound } from '../fx/sound'
+import { AREAS, FINDS, GATHERS, SAID_BY } from '../game/streets'
 import type { makeProwl } from '../fx/scene/prowl'
 import type { Game } from '../game/engine'
 import { UNDOING } from '../game/fight'
 import type { GameState } from '../game/types'
 import { UPGRADE, WORLDLY } from '../game/upgrades'
 import { scene as made } from './late'
+import { WOBBLE } from './gaze'
+import { pinUp, Street } from './Street'
 import { settle, useFrame, useGame, useGameEvent, usePointer, useRunner } from './runner'
 
 /** How big the site's drawn, for how far back the camera is. */
@@ -30,7 +47,7 @@ const GOES_WITH: Record<string, string[]> = {
 const SPREAD = WORLDLY.filter((id) => !UPGRADE[id].boosts).length + 4
 
 /** Everything that's out there, going by what he's bought and hasn't had taken off him. */
-const lookFor = (game: Game): Look => {
+const lookFor = (game: Game, bows: boolean): Look => {
   const gone = new Set(UNDOING.filter((id) => game.shows(id)).flatMap((id) => GOES_WITH[id] ?? []))
   const owned: Owned = {}
   let had = 0
@@ -48,6 +65,8 @@ const lookFor = (game: Game): Look => {
   const left = 1 - UNDOING.filter((id) => game.shows(id)).length / UNDOING.length
   const on = (id: string) => +game.shows(id)
   const { protest, speech } = game.state.world
+  const { town } = game.state
+  const his = !gone.has('mayor')
   return {
     owned,
     growth: +(Math.min(1, (had + extra * 0.12) / SPREAD) * (0.25 + 0.75 * left)).toFixed(3),
@@ -70,9 +89,34 @@ const lookFor = (game: Game): Look => {
         (owned.compulsory ? 0.6 : 0) +
         Math.min(0.3, (game.many('rally') + game.many('parade')) * 0.04)
     ),
-    sold: game.state.town.sold,
+    sold: town.sold,
+    areas: AREAS.map((_, area) => (his ? streets.stepsIn(game, area) : 0)),
+    minders: streets.minders(game),
+    placed: his ? town.placed : {},
+    cross: protest?.about ?? '',
+    speaking: !!speech || bows,
+    found: town.found && { sort: town.found.sort, spot: town.found.spot },
+    sly: Math.round(game.greed() * 4) / 4,
   }
 }
+
+/** Which lot of things to say goes with what. */
+const SPEAKS: Partial<Record<Thing['model'], keyof typeof SAID_BY>> = {
+  ...{
+    green_coat: 'people',
+    red_coat: 'people',
+    blue_coat: 'people',
+    cross: 'cross',
+    marcher: 'cross',
+  },
+  ...{ cottage: 'homes', terrace: 'homes', cabin: 'homes', flat: 'homes', bakery: 'homes' },
+  ...{ lowrise: 'towers', office: 'towers', glassy: 'towers', campus: 'towers', bank: 'towers' },
+  ...{ red: 'cars', blue: 'cars', cream: 'cars', black: 'cars' },
+  ...{ statue: 'him', golden: 'him', portrait: 'him', hoarding: 'him', balloon: 'him' },
+  ...{ oak: 'trees', pine: 'trees', duck: 'ducks' },
+}
+/** Seconds between any of them saying anything, or pressing quickly would be a lot to read. */
+const HUSH = 1.1
 
 /** The things that change a bit at a time, rather than being there or not. */
 const airFor = (owned: Owned) => ({
@@ -155,7 +199,7 @@ const PAGE_FROM = 0.11
  */
 export const World = ({ children }: { children: ReactNode }) => {
   const runner = useRunner()
-  const { game } = runner
+  const { game, gaze } = runner
   const land = useRef<HTMLCanvasElement>(null)
   const page = useRef<HTMLDivElement>(null)
   const scene = useRef<Scene>(null)
@@ -199,7 +243,7 @@ export const World = ({ children }: { children: ReactNode }) => {
   const town = useRef<Look | null>(null)
   /** Whatever's been stopped on the page until it's near enough to see. */
   const waiting = useRef<Animation[]>([])
-  const wake = () => {
+  const restart = () => {
     for (const one of waiting.current) one.play()
     waiting.current = []
   }
@@ -230,7 +274,188 @@ export const World = ({ children }: { children: ReactNode }) => {
       box.removeEventListener('animationstart', began)
     }
   }, [])
+  /** The last camera anybody saw anything with, for working out what's been pressed. */
+  const camera = useRef<Camera>(null)
+  /** How much of the bottom of the view's got his box in front of it. */
+  const foot = useRef(140)
+  /** When he's to get down off the stage, and when anybody last said anything. */
+  const bows = useRef(0)
+  const spoke = useRef(0)
+
+  /** What anybody out there does about being pressed. */
+  const prod = (x: number, y: number) => {
+    const { wide, tall } = size.current
+    if (!camera.current || !scene.current || game.state.stage !== 'world') return
+    const seconds = clock.current
+    const thing = scene.current.prod(
+      camera.current,
+      wide,
+      tall,
+      (x / wide) * 2 - 1,
+      1 - (y / tall) * 2,
+      seconds
+    )
+    if (!thing) return
+    const say = (lines: readonly string[]) => {
+      if (seconds - spoke.current < HUSH) return false
+      spoke.current = seconds
+      gaze.say(lines[Math.floor(Math.random() * lines.length)], thing.x, thing.y + 0.5, thing.z)
+      return true
+    }
+    if ('who' in thing) {
+      if (thing.who === 'rummage') return void say(['I’m in the middle of something, partner!'])
+      const { says } = AREAS.find(({ who }) => who === thing.who)!
+      return void say(says)
+    }
+    const { model } = thing
+    const { found } = game.state.town
+    if (found && (model === found.sort || model === 'glint')) {
+      const [first] = FINDS[found.sort].says
+      const { says } = FINDS[found.sort]
+      gaze.say(
+        game.state.town.finds ? says[game.state.town.finds % says.length] : first,
+        thing.x,
+        thing.y + 1,
+        thing.z
+      )
+      spoke.current = seconds
+      return runner.act(streets.pickUp)
+    }
+    if (model === 'name') {
+      const area = made.now()!.areaOf(thing)
+      if (area >= 0 && streets.open(game)) {
+        runner.act(() => gaze.visit(area, AREAS[area].angle))
+      }
+      return
+    }
+    const { protest } = game.state.world
+    if (model === 'marcher' && protest && !protest.met && !thing.still) {
+      gaze.goTo(GATHERS[protest.about], 25, 0.27)
+      gaze.hold(true)
+      return runner.act((now) => townsfolk.meet(now, true))
+    }
+    const lines = SPEAKS[model]
+    if (!lines) return
+    // The further it goes, the less anybody wants to be seen talking.
+    const when = game.has('compulsory') ? 2 : game.has('president') ? 1 : 0
+    if (!say(SAID_BY[lines][when])) return
+    if (lines === 'cars') sound.beep()
+    else if (lines === 'ducks') sound.quack()
+    if (when === 2 && lines === 'people') scene.current.hide(thing, seconds)
+  }
+
+  /** Fingers on the glass, or a mouse with its button down. One turns it, and two bring it nearer. */
+  const fingers = useRef(new Map<number, { x: number; y: number }>())
+  const drag = useRef({ far: 0, vx: 0, vy: 0, at: 0, two: 0 })
+  const prodding = useEffectEvent(prod)
+  useEffect(() => {
+    const view = land.current!.parentElement!
+    const pressable = (target: EventTarget | null) =>
+      target === land.current && game.state.stage === 'world' && game.zoom() > 0
+    const down = (event: PointerEvent) => {
+      if (!pressable(event.target) || event.button) return
+      fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      drag.current = {
+        far: fingers.current.size > 1 ? 99 : 0,
+        vx: 0,
+        vy: 0,
+        at: event.timeStamp,
+        two: 0,
+      }
+      land.current!.setPointerCapture(event.pointerId)
+    }
+    const move = (event: PointerEvent) => {
+      const was = fingers.current.get(event.pointerId)
+      if (!was) return
+      const { current: one } = drag
+      const [dx, dy] = [event.clientX - was.x, event.clientY - was.y]
+      was.x = event.clientX
+      was.y = event.clientY
+      one.far += Math.hypot(dx, dy)
+      if (one.far < WOBBLE) return
+      const all = [...fingers.current.values()]
+      if (all.length > 1) {
+        const apart = Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y)
+        if (one.two) gaze.closer(apart / one.two, underneath(all))
+        one.two = apart
+        return gaze.drag(dx / 2, 0)
+      }
+      gaze.drag(dx, dy)
+      const time = Math.max(4, event.timeStamp - one.at) / 1000
+      one.at = event.timeStamp
+      one.vx += (dx / time - one.vx) * 0.4
+      one.vy += (dy / time - one.vy) * 0.4
+    }
+    const up = (event: PointerEvent) => {
+      if (!fingers.current.delete(event.pointerId)) return
+      const { current: one } = drag
+      one.two = 0
+      if (fingers.current.size || event.type === 'pointercancel') return
+      if (one.far >= WOBBLE) {
+        if (one.at && event.timeStamp - one.at < 60) gaze.fling(one.vx, one.vy)
+        return
+      }
+      const box = land.current!.getBoundingClientRect()
+      if (view.dataset.small !== undefined) runner.act((now) => now.press())
+      prodding(event.clientX - box.left, event.clientY - box.top)
+    }
+    const underneath = (all: { x: number; y: number }[]) => {
+      const box = land.current!.getBoundingClientRect()
+      const x = all.reduce((sum, one) => sum + one.x, 0) / all.length - box.left
+      const y = all.reduce((sum, one) => sum + one.y, 0) / all.length - box.top
+      const { wide, tall } = size.current
+      if (!camera.current) return
+      return groundAt(camera.current, wide / tall, (x / wide) * 2 - 1, 1 - (y / tall) * 2)
+    }
+    const wheel = (event: WheelEvent) => {
+      if (!pressable(event.target)) return
+      event.preventDefault()
+      const lines = event.deltaMode ? 24 : 1
+      // A trackpad says it's a wheel with a key held down when it's really two fingers.
+      const by = event.deltaY * lines * (event.ctrlKey ? 5 : 1)
+      gaze.wheel(by, underneath([{ x: event.clientX, y: event.clientY }]))
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (game.state.stage !== 'world' || !game.far()) return
+      if ((event.target as HTMLElement).closest?.('.panel, input, textarea, [role=dialog]')) return
+      const way = { ArrowLeft: [46, 0], ArrowRight: [-46, 0] }[event.key]
+      if (way) gaze.drag(way[0], way[1])
+      else if (event.key === 'ArrowUp') gaze.closer(1.22)
+      else if (event.key === 'ArrowDown') gaze.closer(1 / 1.22)
+      else if (event.key === 'Escape' && gaze.away) runner.act(() => gaze.home())
+      else return
+      event.preventDefault()
+    }
+    view.addEventListener('pointerdown', down)
+    view.addEventListener('pointermove', move)
+    view.addEventListener('pointerup', up)
+    view.addEventListener('pointercancel', up)
+    view.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('keydown', key)
+    const box = view.querySelector('.lower')
+    const watch = new ResizeObserver(([one]) => {
+      foot.current = one.contentRect.height + 14
+      gaze.wake()
+    })
+    if (box) watch.observe(box)
+    return () => {
+      view.removeEventListener('pointerdown', down)
+      view.removeEventListener('pointermove', move)
+      view.removeEventListener('pointerup', up)
+      view.removeEventListener('pointercancel', up)
+      view.removeEventListener('wheel', wheel)
+      window.removeEventListener('keydown', key)
+      watch.disconnect()
+    }
+  }, [game, gaze, runner])
+
   useGameEvent((event) => {
+    if (event.type === 'cheered' && scene.current) {
+      bows.current = clock.current + 2.4
+      // The smaller the promise, the fewer of them jump about.
+      scene.current.cheer([0.35, 0.7, 1][event.option], clock.current)
+    }
     if (event.type === 'bought' && event.first)
       latest.current = { id: event.id, left: POINTS, things: [] }
     if (event.type !== 'boss' || calm.current) return
@@ -351,7 +576,7 @@ export const World = ({ children }: { children: ReactNode }) => {
     box.style.transform = `translate(${((best.x + 1) * wide - across) / 2}px, ${((1 - best.y) * tall - across) / 2}px)`
   }
 
-  useFrame((dt) => {
+  const wake = useFrame((dt) => {
     const { current } = at
     const { current: canvas } = land
     const { current: box } = page
@@ -385,7 +610,7 @@ export const World = ({ children }: { children: ReactNode }) => {
         box.style.transform = box.style.opacity = current.where = current.faint = ''
       if (box.dataset.far) {
         delete box.dataset.far
-        wake()
+        restart()
       }
       runner.settle(0)
       if (canvas.style.visibility !== 'hidden') canvas.style.visibility = 'hidden'
@@ -404,7 +629,7 @@ export const World = ({ children }: { children: ReactNode }) => {
     const seconds = clock.current
     if (seconds > current.checked) {
       current.checked = seconds + 0.2
-      town.current = lookFor(game)
+      town.current = lookFor(game, seconds < bows.current)
       const arrived = scene.current.settle(town.current, seconds)
       if (arrived.length && latest.current.left > 0) latest.current.things = arrived
       // His other faces, before he needs them.
@@ -418,14 +643,31 @@ export const World = ({ children }: { children: ReactNode }) => {
         )
       }
     }
-    const air = airFor((town.current ??= lookFor(game)).owned)
+    const air = airFor((town.current ??= lookFor(game, false)).owned)
     const ease = 1 - Math.exp(-dt * 0.7)
     for (const key of ['smog', 'bare', 'oil'] as const)
       current[key] += (air[key] - current[key]) * ease
 
     const scale = scaleFor(current.zoom)
-    const shown = Math.max(0, Math.min(1, (scale - PAGE_FROM) / (PAGE_TO - PAGE_FROM)))
     const { zoom, lean, smog, bare, oil } = current
+    const free = game.state.stage === 'world' && to > 0
+    const turning = gaze.step(dt, START / scale, free, calm.current)
+    const { wide, tall } = size.current
+    const visible = (size: number) =>
+      Math.max(0, Math.min(1, (size - PAGE_FROM) / (PAGE_TO - PAGE_FROM)))
+    let shown = visible(scale)
+    /** Whether it's only out of sight because they've gone for a look round. */
+    let round = false
+    if (gaze.away || turning) {
+      const { low, nudge } = him.current
+      const from = pageFrom(cameraAt(zoom, scale, wide / tall, lean, low, nudge, gaze.now))
+      const { x, z } = gaze.now
+      // There could be anything in front of it from there, so it's a picture of it that goes behind.
+      const among = pickedOut(gaze.now) * smooth(4, 10, Math.hypot(x, z))
+      const faces = smooth(0.4, 0.6, from.front) * (1 - smooth(0.25, 0.7, among))
+      shown = Math.min(visible(from.scale), faces)
+      round = visible(scale) > 0
+    }
     const sight: Sight = {
       zoom,
       lean,
@@ -436,18 +678,25 @@ export const World = ({ children }: { children: ReactNode }) => {
       scale,
       page: shown < 1 ? 1 : 0,
       drift: drift.current,
+      gaze: gaze.now,
       ...him.current,
     }
-    const { wide, tall } = size.current
-    const camera = scene.current.draw(
+    const eye = scene.current.draw(
       seconds,
       dt - Math.max(0, current.rest - 1 / 60),
       sight,
       wide,
       tall
     )
-    if (!camera) return
-    point(dt, camera)
+    if (!eye) return
+    camera.current = eye
+    if (gaze.marks.size)
+      pinUp(gaze.marks, (x, y, z) => scene.current!.at(eye, x, y, z), {
+        wide,
+        tall,
+        low: foot.current,
+      })
+    point(dt, eye)
     if (inspect.current) {
       // His face, without all the air there is round the outside of him.
       const { x, y, size: high } = scene.current.face()
@@ -458,15 +707,18 @@ export const World = ({ children }: { children: ReactNode }) => {
       inspect.current.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
     }
     // It's all still there, but nothing on it gets worked out unless somebody can see it.
-    const far = !shown ? 'gone' : scale < 0.72 ? 'off' : undefined
-    runner.settle(far === 'gone' ? Infinity : far ? 0.16 : 0)
+    const far = !shown && !round ? 'gone' : scale < 0.72 || round ? 'off' : undefined
+    runner.settle(shown ? (far ? 0.16 : 0) : Infinity)
+    // It hasn't gone far, so it's kept as it is. It's a lot of work to lay it all out again.
+    const hides = !shown && round ? 'hidden' : ''
+    if (box.style.visibility !== hides) box.style.visibility = hides
     if (box.dataset.far !== far) {
       if (far === 'gone') settle(box)
       if (far) box.dataset.far = far
       else delete box.dataset.far
       // From a long way off there's no telling whether anything on it's moving. Whatever goes on for
       // ever can wait. Things that only happen the once still do.
-      if (!far) wake()
+      if (!far) restart()
       else if (!waiting.current.length) {
         waiting.current = box
           .getAnimations({ subtree: true })
@@ -476,11 +728,12 @@ export const World = ({ children }: { children: ReactNode }) => {
     }
     const faint = shown < 1 ? String(shown) : ''
     if (faint !== current.faint) box.style.opacity = current.faint = faint
-    const where = shown ? pageAt(camera, wide, tall) : current.where
+    const where = shown ? pageAt(eye, wide, tall) : current.where
     if (where !== current.where) box.style.transform = current.where = where
     const { nudge, giant, low } = him.current
     const still =
       !current.speed &&
+      !turning &&
       current.lean === current.to &&
       Math.abs(low - current.low) < 1e-5 &&
       !nudge.some((one) => Math.abs(one) > 1e-4) &&
@@ -488,9 +741,12 @@ export const World = ({ children }: { children: ReactNode }) => {
       latest.current.left <= 0 &&
       !scene.current.busy(seconds)
     current.low = low
-    current.rest = still ? restFor(camera.far, tall) : 0
+    current.rest = still ? restFor(eye.far, tall) : 0
     return current.rest
   })
+  useEffect(() => {
+    gaze.wakes(wake)
+  }, [gaze, wake])
 
   return (
     <>
@@ -504,6 +760,7 @@ export const World = ({ children }: { children: ReactNode }) => {
       <div className="screen" ref={page}>
         {children}
       </div>
+      <Street />
     </>
   )
 }

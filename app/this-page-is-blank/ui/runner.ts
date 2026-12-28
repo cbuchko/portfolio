@@ -11,6 +11,7 @@ import {
 import { Game } from '../game/engine'
 import { finished, forget, load, save } from '../game/save'
 import type { GameEvent, GameState } from '../game/types'
+import { Gaze } from './gaze'
 
 const DRAW_EVERY = 0.1
 const SAVE_EVERY = 5
@@ -56,6 +57,8 @@ export class Runner {
   rest = 0
   /** Where the pointer is, and when it last went anywhere. Everybody shares the one. */
   pointer = { x: 0, y: 0, at: 0 }
+  /** Where they're looking, once there's a world to look at. */
+  readonly gaze = new Gaze()
   /** Whether the button on the page has been scrolled out of sight. */
   away = false
   /** Whether they've never been here before. */

@@ -322,6 +322,13 @@ export const HINTS = {
     'Some people have gone off me! That’s unrest, and it means fewer visits. It’s up at the top there. Press it to see what they’re cross about, and you can pay to put it right whenever you like.',
   votes:
     'You can’t win it all with speeches. Visits pay for rallies, and those win votes every second. There’s a quicker way with cash, but people don’t love it.',
+  look: 'You can turn it all round, you know! Give it a drag, and scroll to go in for a closer look. Say hello to somebody. They love that.',
+  protest:
+    'There’s some people out there with signs. You’ll have to go over and see what they want, because they won’t tell me. Press the sign and I’ll take you.',
+  areas:
+    'I’ve been counting, and there are five neighbourhoods, and none of them have got my flag up. Win one over with votes, or buy it with cash if you’re in a hurry. It’s all in World.',
+  found:
+    'Somebody’s left something lying about in town. I can see it glinting from here, but you’ve got the longer arms.',
   speech:
     'There’s a crowd waiting for you to tell me what to say. The bigger the promise, the more votes, and they only find out later.',
 }
@@ -524,6 +531,20 @@ export const CAUSES: Record<
     what: 'There are children outside with their swimming things on. Nobody’s told them, and they’re looking at you to do it.',
     listen: 'Buy the pool back',
     crush: 'Sell the pavement they’re on',
+  },
+  placed: {
+    about: 'Where you put things',
+    size: 0.2,
+    what: 'They’ve all brought a photo of the view from their window, and then the same photo from this week.',
+    listen: 'Plant a hedge in front of it',
+    crush: 'Put up a second one',
+  },
+  bought: {
+    about: 'Buying up their streets',
+    size: 0.2,
+    what: 'Everybody from the last street you bought is out on the road with a sofa. They’ve brought the cushions.',
+    listen: 'Let them stay, rent free',
+    crush: 'Charge them for the sofa',
   },
   protests: {
     about: 'Protests nobody listened to',

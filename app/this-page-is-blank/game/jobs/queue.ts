@@ -19,14 +19,15 @@ const BREATH = 0.7
 const wanting = (game: Game): Record<Wants, boolean> => {
   const { world, sponsors } = game.state
   return {
-    protest: !!world.protest,
+    // They're out in the town, so they don't stand in line for anybody.
+    protest: false,
     speech: !!world.speech,
     call: !!sponsors.call && !friends.solo(game, 'parrot'),
   }
 }
 
 export const front = ({ state }: Game): Wants | null =>
-  state.wants.breath > 0 || state.rivals.showing || state.rivals.match
+  state.wants.breath > 0 || state.rivals.showing || state.rivals.match || state.world.protest?.met
     ? null
     : (state.wants.line[0] ?? null)
 
@@ -48,7 +49,7 @@ export const tick = (game: Game, dt: number) => {
   const { line, breath } = state.wants
   const now = wanting(game)
   // There's nobody, which is most of the time.
-  if (!line.length && !breath && !now.protest && !now.speech && !now.call) return
+  if (!line.length && !breath && !now.speech && !now.call) return
   const kept = line.filter((one) => now[one])
   const next = [
     ...kept,

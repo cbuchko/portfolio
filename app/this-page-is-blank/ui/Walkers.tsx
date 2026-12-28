@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { EVERYBODY } from '../game/jobs/friends'
 import * as friends from '../game/jobs/friends'
+import { minders } from '../game/jobs/streets'
 import { FRIEND_NAMES } from '../game/story'
 import type { Who } from '../game/types'
 import { doing } from './Panel'
@@ -397,7 +398,11 @@ const whereIs = (
 }
 
 export const Walkers = ({ small }: { small: boolean }) => {
-  const here = useGame(({ state }) => EVERYBODY.filter((who) => state.friends[who]).join(' '))
+  // Whoever's got a neighbourhood to look after is out there looking after it.
+  const here = useGame((game) => {
+    const out = minders(game)
+    return EVERYBODY.filter((who) => game.state.friends[who] && !out.includes(who)).join(' ')
+  })
   return (
     <div className="walkers">
       {here

@@ -1,3 +1,4 @@
+import type { Find } from './streets'
 import type { Kind } from './websites'
 
 /** What the player is looking at: the site, the world round it, the planet, or all of it going back. */
@@ -190,7 +191,8 @@ export type Bought = { id: number; site: number; kept: boolean; at: number }
 export type Wants = 'call' | 'speech' | 'protest'
 
 export type Speech = { id: number; crowd: number; options: number[]; left: number }
-export type Protest = { id: number; about: string; left: number }
+/** `met` is once somebody's gone over there to hear what it's about. They'll wait while they're heard. */
+export type Protest = { id: number; about: string; left: number; met?: boolean }
 /** The ways he goes after what they've saved up. */
 export type Sort = 'rant' | 'swipe' | 'windows' | 'shove' | 'size'
 export type Attack = {
@@ -371,13 +373,32 @@ export type GameState = {
     listened: number
     crushed: number
   }
-  town: { lots: Lot[]; next: number; listed: number; sold: number }
+  town: {
+    lots: Lot[]
+    next: number
+    listed: number
+    sold: number
+    /** When each neighbourhood came round to him, a bit at a time, and what the next bit costs. */
+    areas: Record<number, number[]>
+    asks: Record<number, Asks>
+    /** Which spot each thing went in, and whatever's still waiting to be told. */
+    placed: Record<string, number>
+    placing: string[]
+    found: Found | null
+    nextFind: number
+    finds: number
+  }
   /** What things were going for when they first came up, so the price never moves after that. */
   asked: Record<string, number>
   /** Where the stickers that have been moved were put. */
   stuck: Record<number, [x: number, y: number]>
   planet: Fight
 }
+
+/** The price is the price: whatever it was when it first came up. */
+export type Asks = { votes: number; cash: number }
+/** Something somebody's left lying about. `spot` is which place it's in. */
+export type Found = { id: number; sort: Find; spot: number; left: number }
 
 /** Something that belongs to everybody, for the time being. */
 export type Lot = { id: number; thing: number; size: number; votes: number }
@@ -424,9 +445,12 @@ export type GameEvent =
   | { type: 'asleep'; who: Who }
   | { type: 'woke'; who: Who }
   | { type: 'speech' }
-  | { type: 'cheered'; good: boolean }
+  | { type: 'cheered'; good: boolean; option: number }
   | { type: 'protest' }
-  | { type: 'settled'; listened: boolean }
+  | { type: 'settled'; listened: boolean; by?: Who }
+  | { type: 'won'; area: number; step: number; bought: boolean }
+  | { type: 'placed'; id: string; choice: number }
+  | { type: 'found'; sort: Find; spot: number }
   | {
       type: 'boss'
       what: 'attack' | 'countered' | 'took' | 'shut' | 'slipped' | 'undone' | 'landed' | 'beaten'

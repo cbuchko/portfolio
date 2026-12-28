@@ -10,6 +10,7 @@ import * as farm from '../game/jobs/farm'
 import * as friends from '../game/jobs/friends'
 import * as shopping from '../game/jobs/shop'
 import * as rivals from '../game/jobs/rivals'
+import * as streets from '../game/jobs/streets'
 import * as sponsors from '../game/jobs/sponsors'
 import * as town from '../game/jobs/town'
 import * as world from '../game/jobs/world'
@@ -22,6 +23,8 @@ import { Icon } from './icons'
 import { Friendly, Goods, Live } from './parts'
 import { end, pages } from './late'
 import { useGame, useGameEvent, useRunner, usePhone } from './runner'
+import { Bars, useNext, WinIt } from './Street'
+import { AREAS, STEPS } from '../game/streets'
 
 /**
  * The list. It isn't part of the website, so nothing done to the website changes how it reads: same
@@ -1042,6 +1045,42 @@ const Votes = () => {
   )
 }
 
+/** One bit of town at a time, and he's in no hurry about it. */
+const Areas = () => {
+  const { act, gaze } = useRunner()
+  const open = useGame(streets.open)
+  const had = useGame(streets.all)
+  if (!open) return null
+  return (
+    <section>
+      <div className="heading">
+        <h2>Neighbourhoods</h2>
+        <span className="tally">
+          {had} of {AREAS.length * STEPS.length}
+        </span>
+      </div>
+      <ul className="areas">
+        {AREAS.map((one, area) => (
+          <li key={one.name}>
+            <button
+              className="area-name"
+              onClick={() => {
+                act(() => gaze.visit(area, one.angle))
+              }}
+            >
+              <b>{one.name}</b>
+              <Bars area={area} />
+              <AreaNext area={area} />
+            </button>
+            <WinIt area={area} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+const AreaNext = ({ area }: { area: number }) => <span className="area-next">{useNext(area)}</span>
+
 const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
   const { once, again: every } = useOpen('world')
   const again = every.filter((id) => !UPGRADE[id].votes && UPGRADE[id].purse !== 'votes')
@@ -1062,6 +1101,7 @@ const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
         </>
       )}
       <Votes />
+      <Areas />
       <More tab="world">
         <Once ids={again} />
       </More>
@@ -1094,7 +1134,6 @@ const trouble = (game: Game, tab: Tab) => {
         ).length
   if (tab === 'farm') return farm.calls(game)
   if (tab === 'friends') return Object.values(state.friends).filter(({ asleep }) => asleep).length
-  if (tab === 'world') return +!!state.world.protest
   return 0
 }
 

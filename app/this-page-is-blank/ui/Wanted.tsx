@@ -5,6 +5,7 @@ import * as sponsors from '../game/jobs/sponsors'
 import * as world from '../game/jobs/world'
 import { money, short } from '../game/numbers'
 import { CAUSES, SPEECHES } from '../game/story'
+import { STAGE } from '../game/streets'
 import type { Wants } from '../game/types'
 import { TEMPERS } from '../game/words'
 import { company, Logo } from './parts'
@@ -121,7 +122,7 @@ const Handset = () => (
 // ————————————————————————————————————————————————— a speech
 
 const Speech = () => {
-  const { act } = useRunner()
+  const { act, gaze } = useRunner()
   const speech = useGame(({ state }) => state.world.speech)
   const learning = useGame(({ state }) => state.world.speeches < 3)
   const votes = useGame((game) =>
@@ -152,7 +153,15 @@ const Speech = () => {
       </p>
       <div className="cues">
         {speech.options.map((option) => (
-          <button key={option} onClick={() => act((game) => world.speak(game, option))}>
+          <button
+            key={option}
+            onClick={() => {
+              act((game) => world.speak(game, option))
+              // It's worth seeing how that went down.
+              gaze.goTo(STAGE, 21)
+              gaze.hold(false)
+            }}
+          >
             <b>“{options[option]}”</b>
             <span>
               <em>+{votes[option]} votes</em>
@@ -176,14 +185,6 @@ const Speech = () => {
 
 // ————————————————————————————————————————————————— a protest
 
-/** How many different times they all nod at. */
-const BEATS = 7
-const HEADS = Array.from({ length: 26 }, (_, at) => ({
-  x: at * 24 + ((at * 37) % 11),
-  y: 30 + ((at * 53) % 14),
-  r: 8.5 + ((at * 29) % 4),
-}))
-
 const Placard = ({
   children,
   bad,
@@ -201,7 +202,7 @@ const Placard = ({
 )
 
 const Protest = () => {
-  const { act } = useRunner()
+  const { act, gaze } = useRunner()
   const protest = useGame(({ state }) => state.world.protest)
   const cost = useGame((game) => (protest ? world.listenCost(game, protest.about) : 0))
   const learning = useGame(({ state }) => state.world.listened + state.world.crushed < 2)
@@ -211,6 +212,15 @@ const Protest = () => {
   return (
     <div className="march" role="dialog" aria-label="A protest">
       <div className="sheet">
+        <button
+          className="not-now"
+          onClick={() => {
+            gaze.home()
+            act((game) => world.meet(game, false))
+          }}
+        >
+          Not now
+        </button>
         <p>{what}</p>
         {learning && <small>If you do nothing, they’ll go home crosser than they came.</small>}
         <Left part={protest.left / world.PROTEST_STAYS} />
@@ -228,25 +238,6 @@ const Protest = () => {
             <em>Pays visits</em> Causes more unrest
           </span>
         </Placard>
-      </div>
-      <div className="heads" aria-hidden>
-        {Array.from({ length: BEATS }, (_, beat) => (
-          <i key={beat} style={{ animationDelay: `${beat * -0.19}s` }}>
-            <svg viewBox="0 0 620 60" preserveAspectRatio="none">
-              {HEADS.map(
-                ({ x, y, r }, at) =>
-                  at % BEATS === beat && (
-                    <g key={at} fill={at % 3 === 2 ? '#241d17' : undefined}>
-                      <circle cx={x} cy={y} r={r} />
-                      <path
-                        d={`M${x - r * 1.7} 64 Q${x - r * 1.6} ${y + r} ${x} ${y + r} T${x + r * 1.7} 64z`}
-                      />
-                    </g>
-                  )
-              )}
-            </svg>
-          </i>
-        ))}
       </div>
     </div>
   )
@@ -298,12 +289,14 @@ const Waiting = () => {
 
 export const Wanted = () => {
   const what = useGame((game) => queue.front(game))
+  // They're out in the town, so somebody's got to go and see them first.
+  const met = useGame(({ state }) => !!state.world.protest?.met)
   return (
     <>
       <Waiting />
       {what === 'call' && <PhoneCall />}
       {what === 'speech' && <Speech />}
-      {what === 'protest' && <Protest />}
+      {met && <Protest />}
     </>
   )
 }

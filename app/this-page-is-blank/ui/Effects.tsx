@@ -4,6 +4,7 @@ import * as friends from '../game/jobs/friends'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
 import type { Who } from '../game/types'
+import { AREAS, PLACED, STEPS } from '../game/streets'
 import { UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
 import { KINDS } from '../game/websites'
@@ -270,11 +271,12 @@ export const Effects = ({
       case 'gain': {
         const { from, amount, purse } = event
         if (purse === 'cash') {
-          const spot = from.startsWith('lot-')
-            ? pointer
-            : from === 'farm'
+          const spot =
+            from.startsWith('lot-') || from === 'found'
               ? pointer
-              : at(from === 'call' ? '.phone' : `[data-ad="${from.slice(3)}"]`)
+              : from === 'farm'
+                ? pointer
+                : at(from === 'call' ? '.phone' : `[data-ad="${from.slice(3)}"]`)
           if (handled()) sound.coin()
           if (spot) {
             made.say(spot.x, spot.y, `+${money(amount)}`, '#1fa34a', 24)
@@ -287,15 +289,18 @@ export const Effects = ({
           made.say(x, y - 20, `+${short(amount)} votes`, '#4a7bff', 26)
           break
         }
-        const spot = at(
-          from === 'protest'
-            ? '.march'
-            : from === 'blog'
-              ? '.desk'
-              : from === 'speech'
-                ? '.podium'
-                : `.site .${from.replace('part-', '')}`
-        )
+        const spot =
+          from === 'found'
+            ? pointer
+            : at(
+                from === 'protest'
+                  ? '.march'
+                  : from === 'blog'
+                    ? '.desk'
+                    : from === 'speech'
+                      ? '.podium'
+                      : `.site .${from.replace('part-', '')}`
+              )
         if (spot && amount >= 1)
           made.say(
             spot.x,
@@ -314,6 +319,36 @@ export const Effects = ({
         else sound.again()
         if (event.id === 'photo' && !event.first && at('.walker[data-who="cat"]') && !handled())
           flash(at('.walker[data-who="cat"]')!)
+        break
+      }
+      case 'won': {
+        // It's all going on out there, so it goes up from about where they're looking.
+        const spot = at('.view') ?? pointer
+        if (handled()) sound.milestone()
+        const whole = event.step === STEPS.length - 1
+        made.say(
+          spot.x,
+          spot.y * 0.7,
+          whole
+            ? `All of ${AREAS[event.area].name}!`
+            : `${STEPS[event.step].gets} in ${AREAS[event.area].name}`,
+          '#ffb52e',
+          26
+        )
+        made.burst(spot.x, spot.y * 0.8, whole ? 70 : 34, BITS, { speed: 420, up: 150, size: 7 })
+        break
+      }
+      case 'placed': {
+        const spot = at('.view') ?? pointer
+        if (handled()) sound.buy()
+        const { does } = PLACED[event.id].choices[event.choice]
+        made.say(spot.x, spot.y * 0.7, does, '#ffb52e', 26)
+        break
+      }
+      case 'found': {
+        const { x, y } = pointer
+        if (handled()) sound.good()
+        made.burst(x, y, 18, ['#ffd97a', '#ffffff'], { speed: 260, up: 90, size: 6 })
         break
       }
       case 'farm': {

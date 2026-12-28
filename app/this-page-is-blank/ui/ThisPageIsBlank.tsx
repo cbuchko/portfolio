@@ -142,8 +142,12 @@ const Game = () => {
             className="view"
             data-small={small || stage === 'planet' || undefined}
             onPointerDown={({ button, target }) => {
-              // From far enough back the whole view's a button.
-              if (!button && (target as HTMLElement).matches('.view[data-small] .land'))
+              // From far enough back the whole view's a button. In the world there's more to it than that.
+              if (
+                runner.game.state.stage !== 'world' &&
+                !button &&
+                (target as HTMLElement).matches('.view[data-small] .land')
+              )
                 runner.act((game) => game.press())
             }}
           >
