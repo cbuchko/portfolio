@@ -9,10 +9,14 @@ type Mote = {
   size: number
   colour: string
   round?: boolean
+  /** Which picture it is, if it's one of those, and how it's tumbling. */
+  look?: number
+  turn: number
+  spin: number
 }
 const MOST_MOTES = 420
 /** Everything that's nearer than the page is. */
-const IN_FRONT = '.dock, .card, .popup, .cards-left > *, .table, .desk, .desk-ready'
+const IN_FRONT = '.dock, .card, .slip, .popup, .cards-left > *, .table, .desk, .desk-ready'
 const MOST_WORDS = 36
 /** How long some words last, in seconds, and how many places they're put in on the way. */
 const LASTS = 0.95
@@ -28,6 +32,69 @@ const FONTS = [
   'Archivo, "Helvetica Neue", sans-serif',
   'Archivo, "Helvetica Neue", sans-serif',
 ]
+
+/** What they can have come flying out of the button, each of them drawn the once. */
+const FLUNG: ((pen: CanvasRenderingContext2D) => void)[] = [
+  (pen) => {
+    pen.fillStyle = '#3b3640'
+    pen.strokeStyle = '#fff'
+    pen.lineWidth = 2
+    for (const [x, y, wide, tall, turn] of [
+      [16, 21, 8, 6.5, 0],
+      [6, 13, 3, 4, -0.42],
+      [12.5, 7.5, 3, 4.5, -0.14],
+      [19.5, 7.5, 3, 4.5, 0.14],
+      [26, 13, 3, 4, 0.42],
+    ]) {
+      pen.beginPath()
+      pen.ellipse(x, y, wide, tall, turn, 0, 7)
+      pen.stroke()
+      pen.fill()
+    }
+  },
+  (pen) => {
+    pen.fillStyle = '#d99b4e'
+    pen.strokeStyle = '#8a5626'
+    pen.lineWidth = 2
+    pen.beginPath()
+    pen.arc(16, 16, 12, 0, 7)
+    pen.fill()
+    pen.stroke()
+    pen.fillStyle = '#5b3518'
+    for (const [x, y] of [
+      [11, 12],
+      [18, 10],
+      [21, 18],
+      [13, 21],
+    ]) {
+      pen.beginPath()
+      pen.arc(x, y, 1.9, 0, 7)
+      pen.fill()
+    }
+  },
+  (pen) => {
+    pen.fillStyle = '#b9b3a8'
+    pen.fillRect(4, 2, 24, 28)
+    pen.fillStyle = '#fff'
+    pen.fillRect(5, 3, 22, 26)
+    pen.fillStyle = '#8fc7e4'
+    pen.fillRect(8, 6, 16, 16)
+    pen.fillStyle = '#8b8790'
+    pen.fill(new Path2D('M10 9l4 3h4l4-3v13H10z'))
+    pen.fillStyle = '#3b3640'
+    pen.fillRect(10, 14, 12, 4)
+  },
+]
+const flung: HTMLCanvasElement[] = []
+const picture = (look: number) => {
+  if (flung[look]) return flung[look]
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  const pen = canvas.getContext('2d')!
+  pen.scale(2, 2)
+  FLUNG[look](pen)
+  return (flung[look] = canvas)
+}
 
 const popAt = (age: number) =>
   age < 0.09 ? 0.7 + (age / 0.09) * 0.45 : Math.max(1, POPS - (age - 0.09) * 1.5)
@@ -161,6 +228,7 @@ export class Stage {
       life = 0.8,
       up = 0,
       round,
+      look,
     }: {
       speed?: number
       fall?: number
@@ -168,6 +236,7 @@ export class Stage {
       life?: number
       up?: number
       round?: boolean
+      look?: number
     } = {}
   ) {
     const many = this.calm ? Math.ceil(count / 4) : count
@@ -185,6 +254,9 @@ export class Stage {
         size: size * (0.6 + Math.random() * 0.8),
         colour: colours[made % colours.length],
         round,
+        look,
+        turn: Math.random() - 0.5,
+        spin: (Math.random() - 0.5) * 7,
       })
     }
     this.busy()
@@ -209,10 +281,17 @@ export class Stage {
       mote.y += mote.vy * dt
       const { x, y, size, round } = mote
       const left = 1 - mote.age / mote.life
-      const half = size / 2
+      // A picture that's tumbling takes up a bit more room than one that isn't.
+      const half = mote.look === undefined ? size / 2 : size * 0.71
       pen.globalAlpha = Math.min(1, left * 2)
       pen.fillStyle = mote.colour
-      if (round) {
+      if (mote.look !== undefined) {
+        pen.save()
+        pen.translate(x, y)
+        pen.rotate(mote.turn + mote.spin * mote.age)
+        pen.drawImage(picture(mote.look), -size / 2, -size / 2, size, size)
+        pen.restore()
+      } else if (round) {
         pen.beginPath()
         pen.arc(x, y, half * (0.4 + left * 0.6), 0, 7)
         pen.fill()

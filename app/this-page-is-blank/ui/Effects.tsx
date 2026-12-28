@@ -229,6 +229,7 @@ export const Effects = ({
           break
         }
         const { x, y } = hand()
+        const flies = game.state.stage === 'planet' ? -1 : game.picked('mouse')
         sound.click((buttoned + 1) as Tune, event.crit)
         // Out to the sides, because the number it's adding to is just above.
         side.current = x < 110 ? 1 : -side.current
@@ -241,6 +242,14 @@ export const Effects = ({
           side.current * (70 + Math.random() * 60)
         )
         if (event.crit) made.burst(x, y, 26, BITS, { speed: 320, up: 90 })
+        else if (flies >= 0)
+          made.burst(x, y, 2, [made.ink], {
+            speed: 170,
+            up: 150,
+            size: 19,
+            life: 0.9,
+            look: flies,
+          })
         else if (page > 1)
           made.burst(x, y, 4, [made.ink, '#ffd23e'], { speed: 140, size: 4, life: 0.5 })
         break

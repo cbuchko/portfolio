@@ -246,11 +246,11 @@ const SITE = from('site', 'visits', [
   {
     id: 'mouse',
     at: 5.2,
-    title: 'Mouse pointer',
-    does: 'Pick one',
+    title: 'Click confetti',
+    does: 'Pick what flies out',
     needs: ['photo'],
     picks: 5,
-    says: 'I always felt a bit bad for the arrow. It’s been pointing at things for years, and nobody’s ever asked what it wanted to be.',
+    says: 'You press it so nicely, and nothing ever comes out. So I’ve filled it up. I got my whole arm in there, partner, and there’s still room.',
   },
   {
     id: 'unpop',
@@ -2131,9 +2131,9 @@ export const LOOKS: Record<number, Look[]> = {
     { name: 'Red velvet', does: 'Clicks ×3', clickTimes: 3 },
   ],
   5: [
-    { name: 'Paw', does: 'Clicks ×2', clickTimes: 2 },
-    { name: 'Biscuit', does: 'All visits ×1.3', times: 1.3 },
-    { name: 'Magnifying glass', does: 'Photos ×3', boosts: { photo: 3 } },
+    { name: 'Paw prints', does: 'Clicks ×2', clickTimes: 2 },
+    { name: 'Biscuits', does: 'All visits ×1.3', times: 1.3 },
+    { name: 'Tiny photos', does: 'Photos ×3', boosts: { photo: 3 } },
   ],
   6: [
     { name: 'Paw prints', does: 'Clicks ×2', clickTimes: 2 },
