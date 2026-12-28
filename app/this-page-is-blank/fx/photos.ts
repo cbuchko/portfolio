@@ -1,5 +1,7 @@
 import { shot, type Place, type Thing } from '../game/shots'
-import type { Mood, Who } from '../game/types'
+import type { Who } from '../game/types'
+import { art, drawnAs, FLAT, mix, type Art, type Pen } from './brush'
+import { drawArm, drawFace, drawHand, drawLive, drawRaccoon, type Pose, type Spot } from './rummage'
 
 /**
  * Every photograph on the site, all drawn here from the same few parts. They are nearly all of the
@@ -10,36 +12,10 @@ import type { Mood, Who } from '../game/types'
 
 const TALL = 1.25
 
-type Pen = CanvasRenderingContext2D
-
-/**
- * How it's all drawn. The drawings stay the same underneath. What goes on top of them doesn't:
- * up to level 3 they're flat, at 4 somebody has lit them, and at 5 there's fur.
- * `sly` is how far gone everybody in them is, from 0 to 1. `turn` and `tilt` are where they look.
- */
-export type Art = { level: number; sly: number; turn?: number; tilt?: number }
-const FLAT: Art = { level: 3, sly: 0 }
-let art: Required<Art> = { ...FLAT, turn: 0, tilt: 0 }
-
-export const drawnAs = (how: Art, draw: () => void) => {
-  const before = art
-  art = { turn: 0, tilt: 0, ...how }
-  draw()
-  art = before
-}
-
 type Bounds = [x: number, y: number, w: number, h: number]
 
 /** Whatever has fur, or feathers, near enough. */
 const FURRY = new Set<string>()
-const mix = (from: string, to: string, part: number) => {
-  const at = (hex: string, place: number) => parseInt(hex.slice(place, place + 2), 16)
-  return `#${[1, 3, 5]
-    .map((place) => Math.round(at(from, place) + (at(to, place) - at(from, place)) * part))
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')}`
-}
-
 const HAIRS = new Map<string, Path2D[]>()
 let tester: Pen | null = null
 /** Three lots of hair for a shape: its own colour, which frays the edge, then dark, then light. */
@@ -398,6 +374,20 @@ const THINGS: Record<Exclude<Thing, 'umbrella' | 'laptop' | 'balloon'>, (pen: Pe
 /** Where its hand is, once it has moved over to make room. The big things go in front, in both. */
 const handOf = (thing: Thing) => (thing === 'guitar' || thing === 'fish' ? [50, 112] : [80, 101])
 
+/** Where he's got hold of it. He needs both of them for the big things. */
+const handsOn = (thing: Thing): readonly Spot[] =>
+  thing === 'guitar'
+    ? [
+        [30, 107],
+        [53, 113],
+      ]
+    : thing === 'fish'
+      ? [
+          [32, 111],
+          [66, 111],
+        ]
+      : [[81, 105]]
+
 const holding = (pen: Pen, thing: Thing) => {
   if (thing === 'laptop') {
     shape(pen, 'M17 92 H83 L87 125 H13 Z', '#c9ccd4')
@@ -411,8 +401,7 @@ const holding = (pen: Pen, thing: Thing) => {
   else if (thing === 'balloon') line(pen, 'M0 0 C6 -24 3 -40 6 -52', '#ffffff', 1.4)
   else THINGS[thing](pen)
   pen.restore()
-  oval(pen, x + 1, y + 4, 5.4, 5, DARK)
-  if (x < 60) oval(pen, x - 20, y - 4, 5.4, 5, DARK)
+  for (const [hx, hy] of handsOn(thing)) drawHand(pen, hx, hy)
 }
 
 /** Some of them are bigger than it is, and go round the back. */
@@ -433,227 +422,6 @@ const behind = (pen: Pen, thing: Thing) => {
 // ————————————————————————————————————————————————— them
 
 const INK = '#241b26'
-const FUR = '#a39a9c'
-const DARK = '#4a414b'
-const PALE = '#f6eee3'
-const LID = 'rgb(66 57 68)'
-for (const colour of [FUR, DARK, PALE]) FURRY.add(colour)
-
-/** How it's got up. All of it creeps in, over the whole of the game. */
-export type Pose = {
-  mood?: Mood
-  /** How far down it has been patted, from 0 to 1. */
-  press?: number
-  blink?: boolean
-  wears?: 'scarf' | 'tie' | 'crown'
-  scarf?: string
-  arms?: 'down' | 'up' | 'left'
-  /** Half of him, for when his head has to be able to go off and do things. */
-  only?: 'head' | 'body'
-}
-
-/** The head on its own, which is what goes on the mugs. It's in the middle, from 8 down to 80. */
-export const drawFace = (pen: Pen, { mood = 'smile', blink }: Pose = {}) => {
-  const { sly, level } = art
-  const low = mood === 'rest' || mood === 'asleep'
-  /** Things that stick out go further when the head turns. That's all there is to it. */
-  const out = (far: number, draw: () => void) => {
-    pen.save()
-    pen.translate(art.turn * far, art.tilt * far * 0.7)
-    draw()
-    pen.restore()
-  }
-  out(-1.8, () => {
-    for (const side of [-1, 1]) {
-      pen.save()
-      pen.translate(50 + side * 25, 27)
-      // They go back, a bit at a time.
-      pen.rotate(side * (low ? 0.85 : 0.3 + sly * 0.32))
-      oval(pen, 0, -4, 12, 15, DARK)
-      oval(pen, 0, -2, 7.4, 10.5, '#d9a7a0')
-      pen.restore()
-    }
-  })
-  // The fluff at the sides, then the rest of it.
-  shape(
-    pen,
-    'M50 18 C68 18 80 28 83 43 L95 56 L86 58 L89 67 L77 67 C70 76 61 80 50 80 C39 80 30 76 23 67 L11 67 L14 58 L5 56 L17 43 C20 28 32 18 50 18 Z',
-    FUR
-  )
-  out(1.2, () => {
-    shape(
-      pen,
-      'M50 47 C60 36 73 36 82 43 L92 56 L84 58 L86 65 L76 66 C69 75 61 79 50 79 C39 79 31 75 24 66 L14 65 L16 58 L8 56 L18 43 C27 36 40 36 50 47 Z',
-      PALE
-    )
-    shape(pen, 'M45 18 C47 26 47 34 46 46 H54 C53 34 53 26 55 18 Z', DARK)
-  })
-  out(2, () => {
-    shape(pen, 'M47 54 C44 44 34 42 26 46 C19 50 14 57 15 63 C24 69 42 67 47 54 Z', DARK)
-    shape(pen, 'M53 54 C56 44 66 42 74 46 C81 50 86 57 85 63 C76 69 58 67 53 54 Z', DARK)
-  })
-  out(3.4, () => oval(pen, 50, 65, 11.5, 9.5, PALE))
-  for (const side of [-1, 1]) {
-    const x = 50 + side * 17
-    out(2.4, () => {
-      if (mood === 'glad') line(pen, `M${x - 5} 56.5 Q${x} 48 ${x + 5} 56.5`, PALE, 3)
-      else if (mood === 'asleep') line(pen, `M${x - 5} 54 Q${x} 59.5 ${x + 5} 54`, PALE, 2.6)
-      else if (blink) line(pen, `M${x - 5} 55 H${x + 5}`, PALE, 2.6)
-      else {
-        // In the dark, they shine.
-        const shine = Math.min(1, Math.max(0, (sly - 0.55) * 2.6))
-        oval(pen, x, 54.5, 7, 7.6, mix('#ffffff', '#ffdf6e', shine))
-        out(1.5, () => {
-          oval(pen, x - side * 0.8, 55, 5.2 - sly * 2.2, 6.2 - sly * 1.7, INK)
-          oval(pen, x + 1, 52.4, 2 - sly, 2.2 - sly * 1.1, '#ffffff')
-        })
-        if (sly > 0.04) {
-          pen.save()
-          pen.translate(x, 54.5)
-          pen.beginPath()
-          pen.ellipse(0, 0, 8, 8.6, 0, 0, Math.PI * 2)
-          pen.clip()
-          pen.rotate(side * (0.08 + sly * 0.18))
-          // The same as the mask it comes out of, so nothing catches the light.
-          box(pen, -11, -13, 22, 5.1 + sly * 5, LID)
-          pen.restore()
-        }
-      }
-      if (mood === 'rest') line(pen, `M${x - side * 6} 41 L${x + side * 5} 44.5`, DARK, 2.4)
-      if (mood === 'cross' || mood === 'grin')
-        line(pen, `M${x - side * 7} 47 L${x + side * 6} 41`, INK, 3.4)
-    })
-  }
-  if (level > 2)
-    out(3.6, () => {
-      for (const side of [-1, 1])
-        for (const drop of [0, 3.6, 7])
-          line(
-            pen,
-            `M${50 + side * 10} ${64 + drop * 0.5} Q${50 + side * 22} ${62 + drop} ${50 + side * 32} ${64.5 + drop * 1.4}`,
-            '#fffaf2',
-            0.55
-          )
-    })
-  out(4.6, () => {
-    oval(pen, 50, 60, 5, 3.7, INK)
-    oval(pen, 48.6, 58.9, 1.5, 0.9, '#8b7f8d')
-  })
-  out(3.8, () => {
-    if (mood === 'glad') {
-      shape(pen, 'M43.5 65.5 C47 67.5 53 67.5 56.5 65.5 C56 75 44 75 43.5 65.5 Z', INK)
-      oval(pen, 50, 71, 3.2, 1.7, '#ee8d86')
-    } else if (mood === 'cross') {
-      // All of it, right up to the back.
-      shape(pen, 'M38 66 C44 63.5 56 63.5 62 66 C63 78 57 84 50 84 C43 84 37 78 38 66 Z', INK)
-      oval(pen, 50, 79.5, 6.4, 3.6, '#d9655f')
-      shape(pen, 'M40 66 L43.6 65 L42.6 70.4 Z M60 66 L56.4 65 L57.4 70.4 Z', '#fffaf0')
-      shape(pen, 'M45.5 82.6 L47 79.4 L48.5 83.4 Z M54.5 82.6 L53 79.4 L51.5 83.4 Z', '#fffaf0')
-    } else if (mood === 'grin') {
-      // Every one of them, and there are more than there should be.
-      shape(pen, 'M29 61 C37 69 63 69 71 61 C70 74 61 81 50 81 C39 81 30 74 29 61 Z', INK)
-      for (let tooth = 0; tooth < 9; tooth++) {
-        const across = tooth - 4
-        const at = 50 + across * 4.3
-        const top = 66.8 - across ** 2 * 0.2
-        const long = Math.abs(across) === 2 ? 7.4 : 4.6
-        shape(
-          pen,
-          `M${at - 2.1} ${top} L${at + 2.1} ${top} L${at + across * 0.1} ${top + long} Z`,
-          '#fffaf0'
-        )
-        const low = 80.4 - across ** 2 * 0.62
-        if (Math.abs(across) < 4)
-          shape(
-            pen,
-            `M${at + 0.2} ${low} L${at + 4} ${low - across * 0.8 - 0.4} L${at + 2} ${low - 4.2} Z`,
-            '#e9dfc9'
-          )
-      }
-    } else if (mood === 'rest') line(pen, 'M46 71 Q50 67.6 54 71', INK, 2)
-    else if (mood === 'asleep') line(pen, 'M47 69 Q50 71 53 69', INK, 2)
-    else {
-      const wide = 5.5 + sly * 7
-      const up = 67 - sly * 3.4
-      line(
-        pen,
-        `M${50 - wide} ${up} Q${50 - wide / 2} 72 50 67.6 Q${50 + wide / 2} 72 ${50 + wide} ${up}`,
-        INK,
-        2
-      )
-      if (sly > 0.45) shape(pen, 'M42.6 69.4 L45.6 69.9 L44.4 73.6 Z', '#ffffff')
-      if (sly > 0.7) shape(pen, 'M57.4 69.4 L54.4 69.9 L55.6 73.6 Z', '#ffffff')
-    }
-  })
-}
-
-/** It comes round from the back, and the rings are gaps in it. */
-export const drawTail = (pen: Pen) => {
-  const tail = 'M58 106 C78 113 94 105 91 88 C90 80 92 76 95 72'
-  line(pen, tail, FUR, 15)
-  pen.save()
-  pen.strokeStyle = DARK
-  pen.lineWidth = 15
-  pen.lineCap = 'butt'
-  pen.setLineDash([6.5, 7.5])
-  pen.lineDashOffset = -20
-  pen.stroke(new Path2D(tail))
-  pen.restore()
-  oval(pen, 95, 72, 7.4, 7.4, DARK)
-}
-
-export const drawRaccoon = (pen: Pen, pose: Pose = {}) => {
-  const { mood, press = 0, wears = 'scarf', scarf = '#e4574a', arms = 'down', only } = pose
-  if (!only) drawTail(pen)
-  if (only !== 'head') {
-    oval(pen, 39, 113, 9.5, 5, DARK)
-    oval(pen, 61, 113, 9.5, 5, DARK)
-  }
-  pen.save()
-  pen.translate(50, 114)
-  pen.scale(1 + press * 0.05, 1 - press * 0.09)
-  pen.translate(-50, -114)
-  if (only !== 'head') {
-    oval(pen, 50, 94, 22, 20, FUR)
-    oval(pen, 50, 98, 14, 14.5, PALE)
-    if (arms === 'up') {
-      line(pen, 'M34 88 L18 76 M66 88 L82 76', FUR, 9)
-      oval(pen, 16.5, 75, 5.6, 5.6, DARK)
-      oval(pen, 83.5, 75, 5.6, 5.6, DARK)
-    } else {
-      // With nothing to hold, it holds its own hands.
-      line(pen, arms === 'down' ? 'M32 88 L41 98 M68 88 L59 98' : 'M32 88 L41 98', FUR, 9)
-      oval(pen, 43.5, 99, 5.4, 4.8, DARK)
-      if (arms === 'down') oval(pen, 56.5, 99, 5.4, 4.8, DARK)
-      // It has always had these.
-      if (art.sly > 0.35)
-        for (const x of arms === 'down' ? [40.5, 43.5, 46.5, 53.5, 56.5, 59.5] : [40.5, 43.5, 46.5])
-          line(pen, `M${x} 102 v${(1 + art.sly * 3.4).toFixed(1)}`, '#efe6d8', 1.3)
-    }
-    if (wears === 'scarf') {
-      shape(pen, 'M29 76 H71 C70 84 62 87 50 87 C38 87 30 84 29 76 Z', scarf)
-      if (arms !== 'up') shape(pen, 'M56 84 L69 82 L66 96 L57 93 Z', scarf)
-    } else {
-      shape(pen, 'M32 76 H68 L62 85 L50 80 L38 85 Z', '#ffffff')
-      shape(pen, 'M46 80 H54 L56 95 L50 101 L44 95 Z', scarf)
-    }
-    if (art.level > 3) oval(pen, 50, 80, 25, 6, 'rgb(34 16 52 / 0.24)')
-  }
-  if (only !== 'body') {
-    pen.translate(0, press * 3)
-    drawFace(pen, { ...pose, mood })
-    if (wears === 'crown') {
-      shape(pen, 'M31 22 L27 3 L39 12 L50 -1 L61 12 L73 3 L69 22 C58 17 42 17 31 22 Z', '#f5bd30')
-      for (const [x, y, colour] of [
-        [38, 15.5, '#e4574a'],
-        [50, 12.5, '#4d9de0'],
-        [62, 15.5, '#e4574a'],
-      ] as const)
-        oval(pen, x, y, 2.3, 2.3, colour)
-    }
-  }
-  pen.restore()
-}
 
 /**
  * Everybody else's eyes. They haven't got a mask to be seen against. `lid` is the colour of the
@@ -970,7 +738,7 @@ const drawTeam = (pen: Pen) => {
   ] as const) {
     oval(pen, x + size * 50, 101, size * 24, 2.4, 'rgb(30 60 20 / 0.3)')
     pen.save()
-    pen.translate(x, y)
+    pen.translate(x, gone(0.6) ? 101 - size * 117 : y)
     pen.scale(size, size)
     // They stop laughing first. Then they come down.
     drawRaccoon(pen, { scarf, arms: gone(0.6) ? 'down' : 'up', mood: gone(0.3) ? 'smile' : 'glad' })
@@ -985,7 +753,7 @@ export const drawPortrait = (pen: Pen, pose: Pose = {}, how: Art = FLAT, bare = 
   drawnAs(how, () => {
     if (!bare) goTo(pen, 'studio')
     if (!bare) oval(pen, 54, 116, 36, 4, 'rgb(20 50 65 / 0.25)')
-    drawRaccoon(pen, pose)
+    drawLive(pen, pose)
   })
 
 /** Which photo, as text, so that it can be kept under it: `me`, `shot/3`, `team`, or who it is. */
@@ -1001,8 +769,12 @@ export const drawPhoto = (pen: Pen, name: string, how: Art = FLAT) =>
       pen.save()
       const both = thing === 'laptop' || handOf(thing)[0] < 60
       if (!both) pen.translate(-9, 0)
-      drawRaccoon(pen, { arms: both ? 'down' : 'left' })
-      if (!both) line(pen, 'M68 88 L86 102', FUR, 9)
+      const hands = handsOn(thing)
+      drawRaccoon(
+        pen,
+        both ? { wrists: hands.length > 1 ? hands : undefined } : { arms: 'left', tail: 'left' }
+      )
+      if (!both) drawArm(pen, [68.4, 87], [78, 97], [88, 104], null)
       pen.restore()
       return holding(pen, thing)
     }
@@ -1196,7 +968,9 @@ export const goods = (index: number, how: Art = FLAT) => {
     pen.scale(0.545, 0.545)
     drawPhoto(pen, 'me', how)
   } else {
-    const scale = size / 72
+    // It's printed on, so it stops where the thing does.
+    pen.clip(body)
+    const scale = size / 84
     pen.translate(x - scale * 50, y - scale * 47)
     pen.scale(scale, scale)
     drawnAs(how, () => drawFace(pen))

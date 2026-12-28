@@ -14,7 +14,8 @@ import {
   NIGHT_BODY as BODY,
   NIGHT_EYES as EYES,
 } from '../night'
-import { drawRaccoon, drawnAs, drawTail } from '../photos'
+import { drawnAs } from '../brush'
+import { drawRaccoon, drawTail } from '../rummage'
 import type { Act } from './prowl'
 
 /** Him, once he's bigger than everything else. He's behind the planet, with his paws round the front. */
@@ -28,8 +29,6 @@ export type Giant = {
   size: number
   /** How far up he's got, from 0, out of sight, to 1. */
   up: number
-  /** Whether he's sitting on top of it, now that he's small enough. */
-  sits: number
   /** How tight he's holding on, from 0 to 1. */
   grip: number
   /** How far through grabbing for the screen he is, or -1. */
@@ -56,19 +55,13 @@ export type Put = {
 }
 
 const MOODS: Mood[] = ['smile', 'grin', 'cross', 'rest']
-/**
- * He's drawn in pieces, so they can all go different ways. These are all of them that he'll need.
- * Once he's let go of it he's only the raccoon that he always was.
- */
-export const picturesOf = ({ wears, sits, turned }: Giant) =>
-  sits > 0.02
-    ? ['tail', `body/${wears}`, `head/${wears}/cross`]
-    : [
-        ...(turned < GONE ? ['tail', `body/${wears}`, `head/${wears}/smile`] : []),
-        ...['mist', 'shade', 'tail/night', 'eyes', 'crown', 'grip', 'finger'],
-        `body/night/${wears}`,
-        ...MOODS.map((mood) => `head/night/${mood}`),
-      ]
+/** He's drawn in pieces, so they can all go different ways. These are all of them that he'll need. */
+export const picturesOf = ({ wears, turned }: Giant) => [
+  ...(turned < GONE ? ['tail', `body/${wears}`, `head/${wears}/smile`] : []),
+  ...['mist', 'shade', 'tail/night', 'eyes', 'crown/back', 'crown/front', 'grip', 'finger'],
+  `body/night/${wears}`,
+  ...MOODS.map((mood) => `head/night/${mood}`),
+]
 
 /** When there's nothing left to see of who he was, when the rest of him's there, and then his eyes. */
 const GONE = 0.74
@@ -128,7 +121,7 @@ export const picture = (name: string, small = false) => {
   } else {
     paper(ROOM.wide, ROOM.tall, ROOM.tall)
     pen.translate(ROOM.x, ROOM.y)
-    if (what === 'crown') drawNightCrown(pen)
+    if (what === 'crown') drawNightCrown(pen, wears as 'back' | 'front')
     else if (wears === 'night') {
       if (what === 'tail') drawNightTail(pen)
       else drawNightHead(pen, mood as Mood)
@@ -140,7 +133,7 @@ export const picture = (name: string, small = false) => {
       })
   }
   // What he had on before isn't wanted again until he's got it back.
-  if (kept.size > 22) kept.delete([...kept.keys()].find((key) => key.startsWith('head'))!)
+  if (kept.size > 26) kept.delete([...kept.keys()].find((key) => key.startsWith('head'))!)
   kept.set(name, canvas)
   return canvas
 }
@@ -164,10 +157,9 @@ export const place = (
   aspect: number,
   now: number
 ): Put[] => {
-  const { size, up, sits, grip, swipe, shake, act, wears, mood, turned } = giant
+  const { size, up, grip, swipe, shake, act, wears, mood, turned } = giant
   const all: Put[] = []
   const tall = edge * size
-  const big = sits < 0.02
   const breath = Math.sin(now * 1.3)
   const jog = (rate: number) => Math.sin(now * rate) * shake * edge * 0.035
   if (up > 0.001) {
@@ -180,35 +172,30 @@ export const place = (
       // Going along the edge of it, he has to go down with it as well.
       edge * 0.24 * act.x * act.x -
       (1 - ease(up)) * (tall * 0.72 + edge * 0.1)
-    const on = middle.y + edge * 0.955
-    const foot = behind + (on - behind) * ease(sits)
-    const at = { x: middle.x + act.x * edge + jog(61), y: foot + tall / 2 + jog(53) }
+    const at = { x: middle.x + act.x * edge + jog(61), y: behind + tall / 2 + jog(53) }
     const unit = tall / ROOM.tall
-    const front = sits > 0.5
     /** Somewhere on him, as he was drawn, and where that is when he's standing there. */
     const spot = (x: number, y: number) => ({
       x: (x + ROOM.x - ROOM.wide / 2) * unit,
       y: (ROOM.tall / 2 - y - ROOM.y) * unit,
     })
-    if (big) {
-      // The mist's there before he is, and what light there was goes when he does it.
-      const come = ease(up)
-      const dark = Math.max(0.3, Math.min(1, (size - 0.8) / 1.2)) * (0.15 + 0.85 * turned)
-      const wide = tall * 1.9
-      const rest = { turn: 0, flip: false, glows: true }
-      const mist = { x: at.x, y: at.y + tall * 0.12, wide, tall: wide }
-      all.push({ what: 'mist', ...mist, ...rest, front: false, dim: come * (0.4 + 0.6 * dark) })
-      all.push({
-        what: 'shade',
-        x: middle.x + act.x * edge * 0.6,
-        y: middle.y + edge * (1.02 - act.loom * 0.12),
-        wide: edge * 2.3,
-        tall: edge * 1.5,
-        ...rest,
-        front: true,
-        dim: come * dark * (0.62 + act.loom * 0.38),
-      })
-    }
+    // The mist's there before he is, and what light there was goes when he does it.
+    const come = ease(up)
+    const dark = Math.max(0.3, Math.min(1, (size - 0.8) / 1.2)) * (0.15 + 0.85 * turned)
+    const wide = tall * 1.9
+    const rest = { turn: 0, flip: false, glows: true }
+    const mist = { x: at.x, y: at.y + tall * 0.12, wide, tall: wide }
+    all.push({ what: 'mist', ...mist, ...rest, front: false, dim: come * (0.4 + 0.6 * dark) })
+    all.push({
+      what: 'shade',
+      x: middle.x + act.x * edge * 0.6,
+      y: middle.y + edge * (1.02 - act.loom * 0.12),
+      wide: edge * 2.3,
+      tall: edge * 1.5,
+      ...rest,
+      front: true,
+      dim: come * dark * (0.62 + act.loom * 0.38),
+    })
     const middleOfHim = spot(ROOM.wide / 2 - ROOM.x, ROOM.tall / 2 - ROOM.y)
     /** A piece of him, that's `size` as big as it was, and turned round somewhere that doesn't move. */
     const piece = (
@@ -220,7 +207,7 @@ export const place = (
       off: { x: number; y: number },
       high = 1,
       seen = 1,
-      glows = big
+      glows = true
     ) => {
       const [c, s] = [Math.cos(turn), Math.sin(turn)]
       const [x, y] = [(box.x - round.x) * grown, (box.y - round.y) * grown]
@@ -232,7 +219,7 @@ export const place = (
         tall: box.tall * unit * grown * high,
         turn,
         flip: false,
-        front,
+        front: false,
         dim: seen,
         // The dark's already on him.
         glows,
@@ -243,14 +230,14 @@ export const place = (
     // It never stops, and it gets quicker when he's about to do something.
     const swish = Math.sin(now * 1.9) * 0.16 + Math.sin(now * 0.83) * 0.1 + act.loom * 0.12
     // What light there was on him goes first, and then he's drawn over in the dark.
-    const was = !big || turned < GONE
-    const light = big ? 1 - 0.97 * clamp((turned - 0.06) / 0.44) : 1
-    const is = big ? ease(clamp((turned - COMES[0]) / (COMES[1] - COMES[0]))) : 0
+    const was = turned < GONE
+    const light = 1 - 0.97 * clamp((turned - 0.06) / 0.44)
+    const is = ease(clamp((turned - COMES[0]) / (COMES[1] - COMES[0])))
     const wags = swish - act.tilt * 0.4
     if (was) piece('tail', whole, spot(60, 106), wags, 1, none, 1, light, false)
     if (is) piece('tail/night', whole, spot(60, 106), wags, 1.25, none, 1, is)
     // You can see him breathing. It's mostly his back.
-    const heave = 1 + breath * (big ? 0.016 : 0.008) + act.loom * (big ? 0.1 : 0)
+    const heave = 1 + breath * 0.016 + act.loom * 0.1
     const back = spot(50, 114)
     const bends = act.tilt * -0.12
     if (was) piece(`body/${wears}`, whole, back, bends, heave, none, 1, light, false)
@@ -259,21 +246,20 @@ export const place = (
       piece(`body/night/${wears}`, { ...all, tall: BODY.tall }, back, bends, heave, none, 1, is)
     }
     const neck = spot(50, 79)
-    const tip = act.tilt + Math.sin(now * 0.7) * 0.014 * (1 - sits) + jog(41) * 0.2
+    const tip = act.tilt + Math.sin(now * 0.7) * 0.014 + jog(41) * 0.2
     const grown = 1 + act.loom * 0.42
     const off = {
       x: act.lookX * unit * 1.6,
-      y: (act.nod * tall + breath * unit * 0.7) * (1 - sits) + act.loom * unit * 3,
+      y: act.nod * tall + breath * unit * 0.7 + act.loom * unit * 3,
     }
     if (was) {
-      const face = big ? 'smile' : mood
-      piece(`head/${wears}/${face}`, whole, neck, tip, grown, off, 1, light, false)
+      piece(`head/${wears}/smile`, whole, neck, tip, grown, off, 1, light, false)
     }
     if (is) {
+      // His head's inside it, so it's half behind him and half in front.
+      if (wears === 'crown') piece('crown/back', whole, neck, tip, grown, off, 1, is)
       piece(`head/night/${mood}`, whole, neck, tip, grown, off, 1, is)
-      // It never quite sits straight, and it goes a bit further than he does.
-      if (wears === 'crown')
-        piece('crown', whole, neck, tip + act.tilt * 0.05 + breath * 0.004, grown, off, 1, is)
+      if (wears === 'crown') piece('crown/front', whole, neck, tip, grown, off, 1, is)
       // They're the last to come on, and they come on all at once.
       const lit = clamp((turned - WAKES) / 0.03)
       if (lit) {

@@ -196,8 +196,20 @@ export const makeProwl = () => {
     let to: Partial<Act> = {}
     let slams = false
     const { phase, worry } = doing
-    if (phase === 'beaten') face = 'cross'
-    else if (phase === 'rising') {
+    if (phase === 'beaten') {
+      // It's all gone out of him, but he's still who he is.
+      face = 'rest'
+      const tired = Math.sin(clock * 0.6)
+      to = {
+        sink: 0.13 + 0.01 * tired,
+        nod: -0.07,
+        tilt: 0.12 + 0.03 * tired,
+        open: 0.6,
+        lookY: 0.7,
+      }
+      move = ''
+      order = []
+    } else if (phase === 'rising') {
       // Up he comes, and then a good look at whoever it is.
       const { time: at, turned } = doing
       const near = smooth(7.5, 8.2, at) * (1 - smooth(13.6, 15.4, at))
@@ -251,7 +263,7 @@ export const makeProwl = () => {
     return {
       face,
       slams,
-      act: blink < 0 && phase !== 'beaten' ? { ...now, open: 0.08 } : { ...now },
+      act: blink < 0 ? { ...now, open: 0.08 } : { ...now },
     }
   }
   return { step }

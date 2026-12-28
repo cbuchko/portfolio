@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { Art } from '../fx/brush'
 import { drawNightPortrait } from '../fx/night'
 import {
   drawPortrait,
@@ -12,7 +13,6 @@ import {
   photoKept,
   photoSoon,
   thumb,
-  type Art,
 } from '../fx/photos'
 import { BRANDS } from '../game/brands'
 import type { Game } from '../game/engine'

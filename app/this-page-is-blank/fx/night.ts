@@ -1,4 +1,5 @@
 import type { Mood } from '../game/types'
+import { drawCrown, furOver } from './crown'
 
 /**
  * Him, once he's stopped being nice. It's the raccoon somebody finds at two in the morning when they
@@ -100,10 +101,13 @@ const coat = (pen: Pen, edge: Edge[], how: Coat) => {
   const clumps = new Path2D()
   const lit = Array.from({ length: SHADES }, () => new Path2D())
   const warm = Array.from({ length: SHADES }, () => new Path2D())
+  // Each clump runs into the next one, or it looks as though somebody's stuck them on.
   let clump = 1
+  let next = 1
   for (let at = 0; at < edge.length; at++) {
     const { x, y, nx, ny } = edge[at]
-    if (at % 4 === 0) clump = 0.35 + random() ** 2 * 1.25
+    if (at % 5 === 0) next = 0.4 + random() ** 1.6 * 1.05
+    clump += (next - clump) * 0.4
     const [lx, ly] = lies(x, y)
     const [dx, dy] = [nx * 0.75 + lx * 0.7, ny * 0.75 + ly * 0.7]
     const reach = long * clump * (0.6 + random() * 0.6)
@@ -211,12 +215,122 @@ export const drawNightBody = (pen: Pen, tie: boolean) => {
       0.05,
     hairs: 8200,
   })
-  if (!tie) return
-  // It's not been taken off for a long time.
-  pen.fillStyle = '#c3c0bd2e'
-  pen.fill(new Path2D('M33 80 L49 86 L40 94 Z M67 79 L51 86 L61 93 Z'))
-  pen.fillStyle = '#5a1a1c'
-  pen.fill(new Path2D('M46 84 L54 85 L58 101 L51 111 L45 102 Z'))
+  if (tie) drawNightTie(pen)
+}
+
+/** Some cloth, with the moon on the left of it and hardly anything on the right. */
+const cloth = (pen: Pen, shape: Path2D, from: Spot, to: Spot, lit: string, dark: string) => {
+  const light = pen.createLinearGradient(...from, ...to)
+  light.addColorStop(0, lit)
+  light.addColorStop(1, dark)
+  pen.fillStyle = light
+  pen.fill(shape)
+}
+/** What he had on when he was nice. It's not been taken off for a long time. */
+const drawNightTie = (pen: Pen) => {
+  pen.save()
+  pen.lineCap = 'round'
+  pen.lineJoin = 'round'
+  // It's pulled over to one side, and the end of it's gone to threads.
+  const tail = new Path2D(
+    'M48.4 89.4 C47.6 94 45.6 99.4 44.8 104.4 L46 107.6 L46.7 106.4 L47.6 110.2 L48.7 108.2 ' +
+      'L49.8 112.4 L51 109.4 L52 111.6 L53 107.8 L54.2 108.6 L55.4 103.6 C54.6 98.6 52.8 94 51.9 89.4 Z'
+  )
+  const left = new Path2D(
+    'M31.6 78.6 C36.4 82 42.6 83.8 48.6 84.2 C47.2 88 44.6 92 41 95.4 L39.6 92.8 L38 93.4 C35.2 89 32.8 84 31.6 78.6 Z'
+  )
+  const right = new Path2D(
+    'M68.6 78 C63.8 81.8 57.6 83.8 51.6 84.2 C53.4 87.8 56.4 91 60.4 93.6 L61.4 91.2 L63 91.4 C65.6 87.4 67.8 82.8 68.6 78 Z'
+  )
+  const knot = new Path2D(
+    'M46.6 83.6 C48.8 82.7 51.6 82.7 53.6 83.6 C53.9 86 53 88.4 51.9 90.2 C50.7 90.7 49.4 90.7 48.3 90.2 C47 88.4 46.2 86 46.6 83.6 Z'
+  )
+  // The shadow they put on him, which is what stops them floating.
+  pen.fillStyle = 'rgb(0 0 0 / 0.75)'
+  for (const one of [left, right, tail]) {
+    pen.save()
+    pen.translate(0.9, 1.3)
+    pen.fill(one)
+    pen.restore()
+  }
+  cloth(pen, left, [32, 79], [47, 92], '#6d6f7b', '#24242c')
+  cloth(pen, right, [52, 84], [68, 84], '#3b3b46', '#17171d')
+  cloth(pen, tail, [45, 98], [55.4, 100], '#5e1d22', '#24090d')
+  cloth(pen, knot, [46.6, 84], [53.6, 89], '#6e2328', '#2a0b0f')
+
+  const lines = (colour: string, wide: number, path: string) => {
+    pen.strokeStyle = colour
+    pen.lineWidth = wide
+    pen.stroke(new Path2D(path))
+  }
+  // Creases, and the edges the moon catches.
+  lines(
+    'rgb(8 6 10 / 0.6)',
+    0.5,
+    'M36 83.6 C38.8 86.4 40.2 89 40.8 91.6 M63.6 83 C61.6 86 60.8 88 60.6 90'
+  )
+  lines(
+    'rgb(12 3 5 / 0.65)',
+    0.55,
+    'M50.2 91 C50.4 96 50 101 49.6 106 M48.4 84.6 C48.8 86.6 49.4 88.4 49.8 89.6'
+  )
+  lines(
+    'rgb(12 3 5 / 0.45)',
+    0.4,
+    'M47.4 97 C49 98.6 51.4 99.2 53.2 98.6 M46.6 102 C48.6 103.4 51.6 103.8 54 102.8'
+  )
+  lines(`rgb(${MOON} / 0.5)`, 0.3, 'M31.6 78.6 C36.4 82 42.6 83.8 47 84.1')
+  lines(
+    `rgb(${MOON} / 0.28)`,
+    0.26,
+    'M47.9 91.4 C47.2 95.4 45.5 100 44.8 104.2 M47 83.6 C48.8 82.9 50.6 82.8 52 83.1'
+  )
+
+  // And his fur's grown over the top of it, all the way round.
+  const random = chances(37)
+  for (const [colour, wide, many] of [
+    [SKIN, 0.8, 74],
+    ['rgb(142 145 162 / 0.3)', 0.3, 26],
+  ] as const) {
+    const fur = new Path2D()
+    for (let hair = 0; hair < many; hair++) {
+      const across = (hair + random()) / many
+      const x = 30 + across * 40
+      const out = Math.abs(across - 0.5) * 2
+      const y = 82.6 - out * out * 5.4 - random() * 1.6
+      const far = 2 + random() * 3.2
+      fur.moveTo(x, y)
+      fur.quadraticCurveTo(
+        x + (across - 0.5) * 1.5,
+        y + far * 0.6,
+        x + (across - 0.5) * 4 + random() - 0.5,
+        y + far
+      )
+    }
+    pen.strokeStyle = colour
+    pen.lineWidth = wide
+    pen.stroke(fur)
+  }
+  // Some of it's come up through the edges as well.
+  const tufts = new Path2D()
+  for (const [x, y, lean] of [
+    [38, 95.4, 1],
+    [40.4, 97, 0.4],
+    [34.6, 90, 1.4],
+    [62.4, 93.4, -0.8],
+    [65.6, 88.6, -1.4],
+    [45.4, 108.4, 0.7],
+    [54.8, 107.4, -0.6],
+  ])
+    for (let hair = 0; hair < 6; hair++) {
+      const at = x + random() * 2.4 - 1.2
+      tufts.moveTo(at, y + 1)
+      tufts.lineTo(at + lean * 1.4, y - 1.6 - random() * 2)
+    }
+  pen.strokeStyle = SKIN
+  pen.lineWidth = 0.6
+  pen.stroke(tufts)
+  pen.restore()
 }
 
 const TAIL = 'M58 108 C72 116 92 112 92 94 C92 84 86 78 93 66 C95 62 99 60 100 55'
@@ -495,41 +609,29 @@ export const drawNightHead = (pen: Pen, mood: Mood) => {
 }
 
 /** He's been wearing it, but he hasn't been looking after it. */
-export const drawNightCrown = (pen: Pen) => {
+const CROWN = { x: 0, y: 0, round: 16.5, dip: 4.4, turn: 0.34, lit: true, old: true }
+/** The back of it goes on before his head does. */
+export const drawNightCrown = (pen: Pen, half: 'back' | 'front') => {
   pen.save()
-  pen.translate(50, 23)
-  pen.rotate(-0.13)
-  const metal = pen.createLinearGradient(-20, -20, 16, 6)
-  metal.addColorStop(0, '#d9b04e')
-  metal.addColorStop(0.3, '#6d4d1c')
-  metal.addColorStop(0.65, '#2c1d0e')
-  metal.addColorStop(1, '#150d08')
-  pen.fillStyle = metal
-  pen.fill(
-    new Path2D(
-      'M-16 4 L-19.500 -12 L-9.500 -4.500 L-1 -18 L8 -5 L13 -9.500 L20 -13 L16 4 C7 0.500 -7 0.500 -16 4 Z'
-    )
-  )
-  pen.strokeStyle = 'rgb(255 224 150 / 0.75)'
-  pen.lineWidth = 0.5
-  pen.stroke(new Path2D('M-19.500 -12 L-9.500 -4.500 L-1 -18 M13 -9.500 L20 -13'))
-  pen.strokeStyle = 'rgb(0 0 0 / 0.45)'
-  pen.stroke(new Path2D('M-16.700 0.600 C-7 -3 7 -3 16.800 0.600 M3 -8 L5 -2 L3.600 1'))
-  // One of them's come out.
-  for (const [x, y, colour] of [
-    [-9.6, 0, '#070405'],
-    [0, -3.2, '#8a1f24'],
-    [9.8, 0, '#4b1216'],
-  ] as const) {
-    pen.fillStyle = colour
-    pen.beginPath()
-    pen.arc(x, y, 1.9, 0, TAU)
-    pen.fill()
+  pen.translate(50, 28.5)
+  // It never did sit straight.
+  pen.rotate(-0.1)
+  if (half === 'front') {
+    const under = pen.createRadialGradient(0, 0, 0, 0, 0, 1)
+    under.addColorStop(0, 'rgb(0 0 0 / 0.8)')
+    under.addColorStop(1, 'rgb(0 0 0 / 0)')
+    pen.save()
+    pen.translate(0, 5)
+    pen.scale(19, 6)
+    pen.fillStyle = under
+    pen.fillRect(-1, -1, 2, 2)
+    pen.restore()
   }
-  pen.fillStyle = 'rgb(255 214 206 / 0.7)'
-  pen.beginPath()
-  pen.arc(-0.6, -3.8, 0.5, 0, TAU)
-  pen.fill()
+  drawCrown(pen, half, CROWN)
+  if (half === 'front') {
+    furOver(pen, CROWN, SKIN, 5, undefined, 1.5)
+    furOver(pen, CROWN, '#12111a', 91, undefined, 1.3)
+  }
   pen.restore()
 }
 
@@ -553,15 +655,20 @@ export const drawNightEyes = (pen: Pen) => {
     shine.addColorStop(0.45, '#fffde4')
     shine.addColorStop(0.8, '#f0e694')
     shine.addColorStop(1, '#8f8a3c')
+    // The top of each of them's under his brow, and his brow's all the one curve.
+    pen.scale(side, 1)
+    pen.beginPath()
+    pen.moveTo(-size - 1, 0.6)
+    pen.quadraticCurveTo(0.4, -2.1, size + 1, -size)
+    pen.lineTo(size + 1, size + 1)
+    pen.lineTo(-size - 1, size + 1)
+    pen.closePath()
+    pen.clip()
+    pen.scale(side, 1)
     pen.fillStyle = shine
     pen.beginPath()
     pen.ellipse(0, 0, size, size * 0.94, 0, 0, TAU)
     pen.fill()
-    // The top of each of them's cut off, by however he's frowning.
-    pen.globalCompositeOperation = 'destination-out'
-    pen.rotate(side * -0.36)
-    pen.fillStyle = '#000'
-    pen.fillRect(-9, -9, 18, 6.6)
     pen.restore()
   }
 }
@@ -797,8 +904,9 @@ export const drawNightPortrait = (pen: Pen, { mood, wears, blink, turn, tilt }: 
   pen.rotate(-0.06 + turn * 0.05)
   pen.scale(1.08, 1.08)
   pen.translate(-50, -60)
+  if (wears === 'crown') piece(pen, 'crown/back', (own) => drawNightCrown(own, 'back'))
   piece(pen, `head/${mood}`, (own) => drawNightHead(own, mood))
-  if (wears === 'crown') piece(pen, 'crown', drawNightCrown)
+  if (wears === 'crown') piece(pen, 'crown/front', (own) => drawNightCrown(own, 'front'))
   if (!blink) {
     pen.translate(NIGHT_EYES.x - 50, NIGHT_EYES.y - 60)
     piece(pen, 'eyes', (own) => {

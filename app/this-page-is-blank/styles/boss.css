@@ -16,6 +16,11 @@
   mix-blend-mode: screen;
   opacity: 0;
   animation: strike 3.8s linear both;
+  pointer-events: none;
+}
+.strike[data-back] {
+  z-index: 20;
+  animation-direction: reverse;
 }
 @keyframes strike {
   0%,

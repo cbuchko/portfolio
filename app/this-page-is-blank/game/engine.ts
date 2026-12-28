@@ -1056,19 +1056,21 @@ export class Game {
 
   // ————————————————————————————————————————————————— the note at the bottom
 
-  /** Whether he's the sort of raccoon that nobody wants to find outside. */
-  get night() {
-    const { stage, planet } = this.state
-    if (stage === 'ending') return this.shows('crown') && this.undoneSoFar() < UNDOING.length
-    if (stage !== 'planet') return false
-    if (planet.phase === 'beaten') return false
-    // It shows through a few times before it's there for good.
-    const at = boss.turned(planet)
-    return at >= 0.8 || [0.2, 0.42, 0.62].some((one) => at > one && at < one + 0.035)
+  /** How far he'd got with it, at whichever moment's being looked at. It all goes back the way it came. */
+  fight(): Pick<GameState['planet'], 'phase' | 'time'> {
+    const { stage, planet, done } = this.state
+    if (stage !== 'ending') return planet
+    const time = Math.max(0, this.visiting - (done.crown ?? 0))
+    return { phase: time < boss.RISES ? 'rising' : 'on', time }
   }
 
-  private undoneSoFar() {
-    return UNDOING.filter((id) => this.shows(id)).length
+  /** Whether he's the sort of raccoon that nobody wants to find outside. Losing doesn't change that. */
+  get night() {
+    const { stage } = this.state
+    if (stage !== 'planet' && !(stage === 'ending' && this.shows('crown'))) return false
+    // It shows through a few times before it's there for good.
+    const at = boss.turned(this.fight())
+    return at >= 0.8 || [0.2, 0.42, 0.62].some((one) => at > one && at < one + 0.035)
   }
 
   undone(done = this.state.done) {

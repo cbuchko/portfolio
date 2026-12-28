@@ -605,6 +605,15 @@ class Sound {
     this.noise(0.9, 700, 0.5, { slide: 160 })
   }
 
+  /** All of it going back in. `left` is how much of him there still is that shouldn't be. */
+  shrinks(left: number) {
+    if (!this.ready()) return
+    this.note(44 + (1 - left) * 40, 0.75, 'sawtooth', 0.26 * left + 0.06, { slide: 170, soft: 0.3 })
+    this.noise(0.75, 160, 0.4, { slide: 1500 })
+    const now = this.audio!.currentTime + LEAD + 0.62
+    this.note(90, 0.45, 'sine', 0.6, { slide: 36, at: now })
+  }
+
   /** An arm that size, coming this way. */
   reach() {
     if (!this.ready()) return

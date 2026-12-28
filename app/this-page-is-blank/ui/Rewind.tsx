@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { sound } from '../fx/sound'
 import { makeTimewarp, type Timewarp } from '../fx/timewarp'
+import { TURNS } from '../game/jobs/boss'
 import { clock } from '../game/numbers'
 import { finish } from '../game/save'
 import { HE_SPOKE_AT, MEETS, WONDERS } from '../game/story'
@@ -21,6 +22,31 @@ const partOf = (gone: number) => {
 const speedOf = (gone: number) => Math.max(0, 0.72 - Math.abs(gone - 0.46) * 1.2)
 /** Seconds between flashes, at the least. */
 const FLASHES = 0.6
+
+/**
+ * Him turning into what he is, the other way round. Everything else waits for it. Each of these is
+ * how far into it we are, and how long after he got his crown that was: up close, then coming apart,
+ * then a moment to see who it is, and then down out of sight.
+ */
+const TURNS_BACK = [
+  [0, TURNS[1] + 1.2],
+  [1.2, TURNS[1]],
+  [5.8, TURNS[0]],
+  [7.2, 3.1],
+  [9, 0],
+] as const
+const BACK_IN = TURNS_BACK.at(-1)![0]
+const APART = TURNS_BACK[2][0] - TURNS_BACK[1][0]
+const sinceCrown = (at: number) => {
+  const next = Math.max(
+    1,
+    TURNS_BACK.findIndex(([when]) => when >= at)
+  )
+  const [[from, was], [to, is]] = [TURNS_BACK[next - 1], TURNS_BACK[next]]
+  return was + ((is - was) * (at - from)) / (to - from)
+}
+/** When it catches, in the same seconds, and how much of him's left each time. */
+const CATCHES = [0.62, 0.42, 0.2].map((left) => [TURNS_BACK[1][0] + (1 - left) * APART, left])
 
 /** The last visitors go one at a time. This is how many, and how long everybody before them takes. */
 const LAST_FEW = 10
@@ -85,11 +111,14 @@ export const Rewind = () => {
   const [nobody, setNobody] = useState(false)
   const [cleaning, setCleaning] = useState(false)
   const [calm, setCalm] = useState(false)
+  const [turning, setTurning] = useState(false)
   const words = useRef<HTMLSpanElement>(null)
   const glass = useRef<HTMLCanvasElement>(null)
   const warp = useRef<Timewarp>(null)
   const time = useRef({
     at: 0,
+    /** How long he's been changing back for. */
+    back: 0,
     look: 0,
     step: 0,
     place: '',
@@ -103,7 +132,7 @@ export const Rewind = () => {
     over: false,
   })
   // Every moment something changed, last first, and how far through it each of them is.
-  const [moments] = useState(() => {
+  const [{ list: moments, crown, from: turnsAt }] = useState(() => {
     const { done, first, finishedIn } = game.state
     const all = new Map<number, number>()
     for (const [id, at] of [...Object.entries(done), ...Object.entries(first)])
@@ -114,7 +143,12 @@ export const Rewind = () => {
     for (const [at, some] of back) list.push({ at, by: (by += some) })
     // And then just before the first of them, when there was hardly anybody here.
     list.push({ at: Math.max(0.5, (back.at(-1)?.[0] ?? 1) - 0.5), by: by + 1 })
-    return list
+    // Everything stops for him when it gets to when he got his crown.
+    const crown = list.findIndex(({ at }) => at === done.crown)
+    if (crown < 1) return { list, crown, from: 0 }
+    const from = Math.min(done.crown + TURNS_BACK[0][1], list[crown - 1].at)
+    list.splice(crown, 0, { at: from, by: list[crown].by })
+    return { list, crown, from }
   })
   useEffect(() => {
     finish()
@@ -138,9 +172,41 @@ export const Rewind = () => {
     t.y = (one.y + one.height / 2 - box.y) / box.height
   }
 
+  /** He goes back to being who he was before any of it, and it's no nicer than it was the first time. */
+  const changeBack = (dt: number) => {
+    const { current: t } = time
+    const before = t.back
+    t.back = Math.min(BACK_IN, t.back + dt)
+    const now = Math.min(turnsAt, game.state.done.crown + sinceCrown(t.back))
+    game.lookBack(now)
+    write(words.current, clock(now))
+    const passed = (at: number) => before < at && t.back >= at
+    for (const [at, left] of CATCHES)
+      if (passed(at - 0.62)) sound.shrinks(left)
+      else if (passed(at)) {
+        warp.current?.jump()
+        shake(6 + left * 16, 380)
+      }
+    if (passed(TURNS_BACK[1][0])) {
+      setTurning(true)
+      sound.roar()
+    }
+    if (passed(TURNS_BACK[2][0])) {
+      setTurning(false)
+      sound.speaks()
+    }
+    if (t.look <= 0) {
+      t.look = LOOK_EVERY
+      draw()
+    }
+    ;[t.x, t.y] = [0.5, 0.4]
+    warp.current?.draw(dt, 0.12, t.x, t.y, false)
+  }
+
   const goBack = (dt: number, gone: number) => {
     const { current: t } = time
     const by = partOf(gone) * moments.at(-1)!.by
+    if (crown > 0 && by >= moments[crown].by && t.back < BACK_IN) return changeBack(dt)
     while (t.step < moments.length - 2 && moments[t.step + 1].by <= by) t.step += 1
     const [here, next] = [moments[t.step], moments[t.step + 1]]
     const part = Math.max(0, Math.min(1, (by - here.by) / (next.by - here.by)))
@@ -204,9 +270,16 @@ export const Rewind = () => {
   useFrame((dt) => {
     const { current: t } = time
     if (t.over) return Infinity
-    t.at += Math.min(dt, 0.1)
+    const step = Math.min(dt, 0.1)
+    const { back } = t
     t.look -= dt
-    if (t.at < TAKES) return goBack(dt, t.at / TAKES)
+    if (t.at + step < TAKES) {
+      goBack(step, (t.at + step) / TAKES)
+      // Time only goes on once he's finished.
+      if (t.back === back) t.at += step
+      return
+    }
+    t.at += step
 
     // There's nothing on the page now but who's been. They all go too, and it's them that count it down.
     const rest = t.at - TAKES
@@ -242,6 +315,7 @@ export const Rewind = () => {
           ends={() => setCalm(true)}
         />
       )}
+      {turning && <span className="strike" style={{ animationDuration: `${APART}s` }} data-back />}
       <canvas className="timewarp" ref={glass} aria-hidden />
       <p
         className="rewind"
