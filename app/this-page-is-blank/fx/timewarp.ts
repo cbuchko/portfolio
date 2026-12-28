@@ -35,6 +35,8 @@ export const makeTimewarp = (canvas: HTMLCanvasElement) => {
   let day = 0
   let flash = 0
   let clean = true
+  // How far the light's gone from round the number, how lately it was hit, and the last of it going.
+  let [dusk, toDusk, beat, ring] = [0, 0, 0, -1]
 
   const fit = () => {
     const box = canvas.getBoundingClientRect()
@@ -45,13 +47,45 @@ export const makeTimewarp = (canvas: HTMLCanvasElement) => {
     canvas.height = tall
   }
 
+  /** Everything but the number goes dark, a bit more every time it's hit. It's all lines out here too. */
+  const close = (dt: number, cx: number, cy: number) => {
+    dusk += (toDusk - dusk) * (1 - Math.exp(-dt * (toDusk ? 5 : 2.6)))
+    beat *= Math.exp(-dt * 4.5)
+    const size = Math.hypot(Math.max(cx, wide - cx), Math.max(cy, tall - cy))
+    const lit = size * (1.05 - 0.72 * dusk + 0.1 * beat)
+    const night = pen.createRadialGradient(cx, cy, lit * 0.3, cx, cy, lit)
+    const much = dusk * (1 - 0.22 * beat)
+    night.addColorStop(0, 'rgb(9 9 30 / 0)')
+    night.addColorStop(0.5, `rgb(9 9 30 / ${0.42 * much})`)
+    night.addColorStop(1, `rgb(9 9 30 / ${0.97 * much})`)
+    pen.fillStyle = night
+    pen.fillRect(0, 0, wide, tall)
+    if (ring < 0) return
+    ring += dt / 1.7
+    if (ring >= 1) return void (ring = -1)
+    const far = 1 - (1 - ring) ** 3
+    for (const [behind, colour] of [
+      [0, '#ffffff'],
+      [0.06, '#ffc24b'],
+      [0.13, '#a8261c'],
+    ] as const) {
+      pen.globalAlpha = (1 - ring) ** 1.5
+      pen.strokeStyle = colour
+      pen.lineWidth = 1 + (1 - ring) * 9
+      pen.beginPath()
+      pen.arc(cx, cy, Math.max(0, far - behind) * size, 0, Math.PI * 2)
+      pen.stroke()
+    }
+    pen.globalAlpha = 1
+  }
+
   /**
    * `speed` is how quickly it's all going, from 0 to 1, and `x` and `y` are where it's all going to,
    * out of the size of the glass. `pale` is for when there's only a white page behind it.
    */
   const draw = (dt: number, speed: number, x: number, y: number, pale: boolean) => {
     if (!wide) fit()
-    if (speed < 0.01 && flash < 0.01) {
+    if (speed < 0.01 && flash < 0.01 && dusk < 0.005 && !toDusk && ring < 0) {
       if (!clean) pen.clearRect(0, 0, wide, tall)
       clean = true
       return
@@ -59,6 +93,8 @@ export const makeTimewarp = (canvas: HTMLCanvasElement) => {
     clean = false
     pen.clearRect(0, 0, wide, tall)
     const [cx, cy] = [x * wide, y * tall]
+    if (dusk > 0.005 || toDusk || ring >= 0) close(dt, cx, cy)
+    if (speed < 0.01 && flash < 0.01) return
     const size = Math.hypot(Math.max(cx, wide - cx), Math.max(cy, tall - cy))
 
     // The days. The sun comes up on the wrong side, again and again.
@@ -162,7 +198,21 @@ export const makeTimewarp = (canvas: HTMLCanvasElement) => {
     draw,
     /** It's a different place all of a sudden. */
     jump: () => {
-      flash = 1
+      flash = 0.7
+    },
+    /** One fewer of them. `part` is how nearly there's nobody, up to 1. */
+    hit: (part: number) => {
+      toDusk = part
+      beat = 1
+    },
+    /** That was the last one. */
+    none: () => {
+      beat = 1
+      ring = 0
+    },
+    /** And the light comes back. */
+    lift: () => {
+      toDusk = 0
     },
   }
 }

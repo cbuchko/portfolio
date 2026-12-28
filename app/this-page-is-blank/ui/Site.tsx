@@ -12,6 +12,7 @@ import { Mashed, MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
 import { pages } from './late'
 import { useFrame, useGame, usePageFrame, useRunner, write, usePhone } from './runner'
+import smudged from './smudge.webp'
 
 const Arcade = pages.part((all) => all.Arcade)
 const Asked = pages.part((all) => all.Asked)
@@ -43,9 +44,9 @@ const Rubs = ({ stroke }: { stroke: string }) => (
 /**
  * What a paw does to paint. There's nothing under it that could be made out, because the word isn't
  * there: only once somebody `cleans` it does it come through, a bit at a time, wherever it's rubbed.
+ * It's a picture, so that it's the same smudge however close anybody gets to it.
  */
 const Smudge = ({ cleans }: { cleans?: boolean }) => {
-  const id = cleans ? 'cleaned' : 'smudged'
   const room = {
     maskUnits: 'userSpaceOnUse',
     x: -20,
@@ -55,38 +56,9 @@ const Smudge = ({ cleans }: { cleans?: boolean }) => {
   } as const
   return (
     <svg className="smudge" viewBox={`0 0 ${WIDE} ${HIGH}`} aria-hidden>
-      <defs>
-        <filter
-          id={id}
-          x="-8%"
-          y="-30%"
-          width="116%"
-          height="160%"
-          colorInterpolationFilters="sRGB"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency=".014 .34"
-            numOctaves="3"
-            seed="7"
-            result="lines"
-          />
-          <feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7 4.35" result="streaks" />
-          <feTurbulence type="fractalNoise" baseFrequency=".9 .7" numOctaves="2" seed="4" />
-          <feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -8 5.3" result="flecks" />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="lines"
-            scale="16"
-            xChannelSelector="R"
-            yChannelSelector="A"
-          />
-          <feGaussianBlur stdDeviation="3.2 .35" />
-          <feComposite in2="streaks" operator="in" />
-          <feComposite in2="flecks" operator="in" />
-        </filter>
-        {cleans && (
-          <>
+      {cleans && (
+        <>
+          <defs>
             <mask id="uncleaned" {...room}>
               <rect {...room} fill="#fff" />
               <Rubs stroke="#000" />
@@ -94,11 +66,7 @@ const Smudge = ({ cleans }: { cleans?: boolean }) => {
             <mask id="uncovered" {...room}>
               <Rubs stroke="#fff" />
             </mask>
-          </>
-        )}
-      </defs>
-      {cleans && (
-        <>
+          </defs>
           <text mask="url(#uncovered)" y="22.7" textLength={WIDE - 0.92} fill="currentColor">
             {WORN_WORD}
           </text>
@@ -109,11 +77,7 @@ const Smudge = ({ cleans }: { cleans?: boolean }) => {
         </>
       )}
       <g mask={cleans ? 'url(#uncleaned)' : undefined} className="paint">
-        <path
-          filter={`url(#${id})`}
-          fill="currentColor"
-          d="M2 7 52 5l62 2 74-2 3 8-4 13-55-1-70 2-57-2-5-9z"
-        />
+        <image href={smudged.src} x="-12" y="0" width="215" height="32" />
       </g>
     </svg>
   )

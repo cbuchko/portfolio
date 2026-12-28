@@ -920,7 +920,6 @@ const FriendsTab = () => {
 
 const RivalsTab = end.part((all) => all.RivalsTab)
 const Powers = end.part((all) => all.Powers)
-const Unbought = end.part((all) => all.Unbought)
 
 const Others = () => {
   const { once, again } = useOpen('rivals')
@@ -1217,8 +1216,8 @@ const Shell = ({
 const End = () => (usePhone() ? <Foot /> : null)
 
 export const Panel = () => {
-  const planet = useGame(({ state }) => state.stage === 'planet')
-  const back = useGame(({ state }) => state.stage === 'ending')
+  // It's on its way out by the ending, and it goes just as it was.
+  const planet = useGame(({ state }) => state.stage === 'planet' || state.stage === 'ending')
   const list = useGame((game) => game.tabs().join(' '))
   const tabs = list.split(' ') as Tab[]
   const [picked, setTab] = useState<Tab>('site')
@@ -1253,23 +1252,6 @@ export const Panel = () => {
       >
         <div className="list">
           <MineTab />
-          <End />
-        </div>
-      </Shell>
-    )
-  if (back)
-    return (
-      <Shell
-        {...shell}
-        button={false}
-        head={
-          <header className="hud">
-            <Figures />
-          </header>
-        }
-      >
-        <div className="list">
-          <Unbought />
           <End />
         </div>
       </Shell>

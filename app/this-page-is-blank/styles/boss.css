@@ -510,8 +510,32 @@
 .lower {
   transition: opacity 0.6s;
 }
-.pc:has(.rewind[data-last]) .lower {
+
+/* There's nothing to buy any more and nobody to talk to. It's only the website, so it gets all of it. */
+.pc[data-stage='ending'] .lower {
+  visibility: hidden;
   opacity: 0;
+  transition:
+    opacity 0.5s,
+    visibility 0s 0.5s;
+}
+.pc[data-stage='ending'] .panel {
+  position: absolute;
+  inset: 0 0 0 auto;
+  visibility: hidden;
+  transform: translateX(100%);
+  transition:
+    transform 1.1s cubic-bezier(0.6, 0, 0.3, 1),
+    visibility 0s 1.1s;
+  animation: none;
+}
+/* The last few. Each of them's bigger than the last, and then there's nobody. */
+.pc[data-stage='ending'] .count b {
+  display: inline-block;
+  transform-origin: 0 50%;
+}
+.pc[data-stage='ending'] .count[data-nobody] {
+  transition: opacity 0.9s 1.6s;
 }
 
 /* Going back. It's the same sort of sign as the other controls, because it's one of theirs. */
@@ -543,29 +567,12 @@
     opacity: 0;
   }
 }
-.unbought li {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--bar-line);
-}
-.unbought b {
-  font-size: 15px;
-  font-weight: 600;
-}
-.unbought small {
-  color: var(--bar-soft);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
 
 /* Before any of it. There's nothing else in the room but the one line. */
 .before {
   position: absolute;
   inset: 0;
-  z-index: 60;
+  z-index: 28;
   overflow: hidden;
   color: #000;
 }
@@ -578,7 +585,7 @@
   top: 0;
   left: 0;
   transform-origin: 0 0;
-  will-change: transform;
+  text-rendering: geometricPrecision;
 }
 .before-printed {
   position: absolute;
@@ -626,14 +633,6 @@
     transition: opacity 1.2s 7.8s;
   }
 }
-.pc:has(.before) .panel {
-  display: none;
-}
-/* There's no list on the first page, so there's none on the last one. */
-.pc:has(.rewind[data-last]) .panel {
-  margin-right: calc(-1 * var(--wide));
-  transition: margin 1.4s cubic-bezier(0.5, 0, 0.2, 1);
-}
 
 /* Everything that's going past while it's all going back. */
 .timewarp {
@@ -663,13 +662,12 @@
   }
 }
 @media (max-width: 860px) {
-  .pc:has(.rewind[data-last]) .panel {
-    margin-right: 0;
-    margin-bottom: -50dvh;
+  .pc[data-stage='ending'] .panel {
+    inset: auto 0 0;
+    transform: translateY(100%);
   }
   /* It'd be on top of what it's about. */
-  .rewind[data-last],
-  .before .rewind {
+  .rewind[data-last] {
     top: auto;
     bottom: 16px;
   }

@@ -10,8 +10,12 @@ import './styles/site.css'
 import './styles/pages.css'
 import './styles/cinema.css'
 import './styles/picks.css'
+import { preload } from 'react-dom'
+import smudged from './ui/smudge.webp'
 import { ThisPageIsBlank } from './ui/ThisPageIsBlank'
 
 export default function Page() {
+  // It's on the very first line of the page, so there can't be a gap there.
+  preload(smudged.src, { as: 'image' })
   return <ThisPageIsBlank />
 }

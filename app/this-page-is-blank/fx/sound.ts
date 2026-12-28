@@ -431,6 +431,15 @@ class Sound {
     if (this.ready()) this.run([12, 16], 0.06, 0.2, 'sine', 0.2)
   }
 
+  popup() {
+    if (this.ready()) this.note(520, 0.09, 'triangle', 0.14, { slide: 780 })
+  }
+
+  /** Something came loose. */
+  broke() {
+    if (this.ready()) this.note(330, 0.16, 'triangle', 0.16, { slide: 120 })
+  }
+
   fixed() {
     if (!this.ready()) return
     this.noise(0.05, 1200, 0.6)
@@ -473,12 +482,51 @@ class Sound {
       })
   }
 
+  /** A phone, somewhere. */
+  ring() {
+    if (!this.ready()) return
+    const now = this.audio!.currentTime
+    for (const ring of [0, 0.42])
+      for (let at = 0; at < 5; at++)
+        this.note(at % 2 ? 1180 : 940, 0.05, 'triangle', 0.16, {
+          at: now + LEAD + ring + at * 0.055,
+        })
+  }
+
   raise() {
     if (this.ready()) this.run([5, 9, 12], 0.06, 0.2, 'sine', 0.24)
   }
 
   hangUp() {
     if (this.ready()) this.run([-5, -5, -5], 0.22, 0.16, 'square', 0.06)
+  }
+
+  /** There's something new on the list. */
+  idea() {
+    if (this.ready()) this.run([12, 17], 0.09, 0.3, 'sine', 0.18)
+  }
+
+  /** Rummage, clearing his throat. */
+  speaks() {
+    if (!this.ready()) return
+    const from = 330 + Math.random() * 50
+    this.note(from, 0.09, 'triangle', 0.14, { slide: from * 1.5 })
+    this.note(from * 1.35, 0.12, 'triangle', 0.12, {
+      slide: from * 1.05,
+      at: this.audio!.currentTime + 0.1,
+    })
+  }
+
+  /** The same few notes every time there's something everybody ought to hear. */
+  tells() {
+    if (!this.ready()) return
+    this.run([7, 12, 16], 0.13, 0.5, 'triangle', 0.26)
+    this.run([0, 4], 0.02, 1.1, 'sine', 0.16)
+  }
+
+  /** Somebody wants something, but not very much. */
+  asked() {
+    if (this.ready()) this.run([16, 12], 0.08, 0.16, 'sine', 0.2)
   }
 
   /** Tape coming off cardboard, and whatever's in it wanting to get out. */
@@ -549,6 +597,21 @@ class Sound {
     this.run([0, 7, 12, 16, 19, 24], 0.11, 0.9, 'triangle', 0.2)
   }
 
+  /** Him, when he's as big as this. */
+  roar() {
+    if (!this.ready()) return
+    this.note(150, 1.1, 'sawtooth', 0.3, { slide: 62 })
+    this.note(97, 1.2, 'square', 0.16, { slide: 48 })
+    this.noise(0.9, 700, 0.5, { slide: 160 })
+  }
+
+  /** An arm that size, coming this way. */
+  reach() {
+    if (!this.ready()) return
+    this.note(60, 2.6, 'sawtooth', 0.12, { slide: 210 })
+    this.noise(2.6, 200, 0.22, { slide: 1500 })
+  }
+
   /** Something going back to how it was. */
   undone(step: number) {
     if (!this.ready()) return
@@ -572,10 +635,55 @@ class Sound {
     if (this.ready()) this.note(semitones(C4, step * 2 - 17), 0.4, 'triangle', 0.3 + step * 0.03)
   }
 
+  /** Time stops, and then it goes the other way. */
+  rewind() {
+    if (!this.ready()) return
+    this.note(210, 1.1, 'sine', 0.5, { slide: 48 })
+    this.noise(1.6, 400, 0.4, { slide: 3600 })
+  }
+
+  /** Everybody going at once, for as `long` as that takes. */
+  leaving(long: number) {
+    if (!this.ready()) return
+    this.note(semitones(C4, 12), long, 'sine', 0.16, { slide: semitones(C4, -24), soft: 0.3 })
+    this.noise(long, 2800, 0.3, { slide: 180 })
+  }
+
+  /**
+   * Counting down the last few. Each of them's lower than the one before, and there's more round it,
+   * until the last couple are mostly a heartbeat.
+   */
+  tick(left: number, of: number) {
+    if (!this.ready()) return
+    const near = 1 - left / of
+    const now = this.audio!.currentTime + LEAD
+    const pitch = semitones(C4, left * 1.5 - 14)
+    this.noise(0.035, 2600 - near * 1500, 0.8)
+    this.note(pitch, 0.4 + near * 1.6, 'sine', 0.5 + near * 0.35)
+    this.note(pitch * 2, 0.2 + near * 0.7, 'triangle', 0.12)
+    this.note(92, 0.26 + near * 0.2, 'sine', 0.35 + near * 0.6, { slide: 40 })
+    if (near > 0.45) this.note(84, 0.24, 'sine', near * 0.6, { slide: 38, at: now + 0.21 })
+  }
+
+  /** There's nobody left at all. */
+  nobody() {
+    if (!this.ready()) return
+    this.note(74, 5, 'sine', 1, { slide: 28 })
+    this.note(semitones(C4, -24), 4.6, 'triangle', 0.34, { soft: 0.02 })
+    this.note(semitones(C4, -17), 3.8, 'sine', 0.2, { soft: 0.02 })
+    this.noise(2.2, 420, 0.9, { slide: 50 })
+  }
+
+  /** A cloth going one way across the page, and then the other. */
+  rub(count: number) {
+    if (!this.ready()) return
+    const back = count % 2
+    this.noise(0.3, back ? 1500 : 950, 0.22, { slide: back ? 950 : 1500 })
+  }
+
   /** The word comes back, over `long` seconds, a note at a time, and then all of it at once. */
   theEnd(long: number) {
-    // It's more of a tune than a noise, so it goes by whether they want tunes.
-    if (!this.musicOn || !this.audio || document.hidden) return
+    if (!this.ready()) return
     const now = this.audio!.currentTime
     for (const [index, step] of [-24, -12, -5, 0, 4, 7, 11].entries())
       this.note(semitones(C4, step), long * 1.5 - index * 0.3, 'sine', 0.17, {

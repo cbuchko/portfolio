@@ -590,20 +590,8 @@ export const CAUSES: Record<
   },
 }
 
-/** While it all goes back. By how far through it is, from 0 to 1. The last few are how it started. */
-export const GOING: [at: number, text: string, mood?: Mood][] = [
-  [0.015, 'Stop that. Whatever you’ve just done, you can put it straight back.', 'cross'],
-  [0.15, 'I had a whole sky a minute ago. Who’s got my sky?', 'cross'],
-  [0.3, 'Please don’t take the photos. I can’t remember them all on my own.', 'rest'],
-  [
-    0.44,
-    'Oh, I like this one. Everybody stopped and looked at this one. Can we stay here for a bit?',
-  ],
-  [0.55, 'We made this, didn’t we? I’m nearly sure there were two of us.'],
-  [0.635, 'I’m so sorry, what was your name? I feel as if I ought to know it.'],
-  [0.7, 'You wouldn’t want to help me fix it up, would you?'],
-  [0.752, 'Sorry, hi, I’m Rummage.'],
-  [0.86, 'Hello? Is somebody there?'],
-]
+/** Once it's gone back to before he'd got a box to talk from. After that, the page hasn't met anybody. */
+export const MEETS = 'Sorry, hi, I’m Rummage.'
+export const WONDERS = 'Hello? Is somebody there?'
 
 export const NERVES: Record<Nerve, string> = { 0: 'Honest', 1: 'Stretched', 2: 'A lie' }

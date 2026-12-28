@@ -1,4 +1,6 @@
+import * as boss from '../game/jobs/boss'
 import * as farm from '../game/jobs/farm'
+import * as friends from '../game/jobs/friends'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { money, short } from '../game/numbers'
 import type { Who } from '../game/types'
@@ -23,6 +25,8 @@ const HOLDS = 1900
 const SHOWS = 2800
 /** When the two in a battle meet. */
 export const CLASHES = 620
+/** Milliseconds before the same thing's worth hearing again, when nobody did it. */
+const ONCE_EVERY = 1500
 const BITS = ['#ffd23e', '#ff5fa8', '#2f6fed', '#22b573', '#ffffff']
 
 /** A box round whatever just changed, the way a design program would show it. */
@@ -132,6 +136,7 @@ export const Effects = ({
   const sold = useRef(0)
   const quiet = useRef<Partial<Record<Who, number>>>({})
   const pressing = useRef({ amount: 0, at: 0 })
+  const heard = useRef<Record<string, number>>({})
   // The tune's played better as the page is, and then it's played by somebody else.
   const tune = useGame((now): Tune => {
     if (now.shows('crown')) return 8
@@ -209,6 +214,13 @@ export const Effects = ({
     }
     /** Whether it was them that did it, just now, and not somebody who works here. */
     const handled = () => performance.now() - pressed.current < 200
+    /** Things that happen by themselves can be heard, but never one on top of another. */
+    const now = (what: 'popup' | 'broke' | 'idea' | 'ring' | 'speaks' | 'tells' | 'asked') => {
+      const time = performance.now()
+      if (time - (heard.current[what] ?? -Infinity) < ONCE_EVERY) return
+      heard.current[what] = time
+      sound[what]()
+    }
     const flash = ({ x, y }: { x: number; y: number }) =>
       made.burst(x, y, 14, ['#ffffff', '#fff6d0'], {
         speed: 260,
@@ -344,6 +356,9 @@ export const Effects = ({
       case 'stage':
         if (event.stage === 'planet') sound.planet()
         break
+      case 'broke':
+        if (!friends.solo(game, 'mole')) now('broke')
+        break
       case 'fixed': {
         if (event.byHand && event.lucky) sound.feature()
         else if (event.byHand) sound.fixed()
@@ -361,6 +376,9 @@ export const Effects = ({
           made.burst(x, y, 16, [made.ink, '#ffffff', '#ffcf3d'], { speed: 240, size: 6, life: 0.6 })
         break
       }
+      case 'idea':
+        if (!friends.solo(game, 'pigeon')) now('idea')
+        break
       case 'published': {
         const spot = at('.desk') ?? at('.dock')
         if (!event.worked) {
@@ -368,7 +386,10 @@ export const Effects = ({
           if (spot) made.say(spot.x, Math.max(80, spot.y - 20), 'Nobody believed it', '#e2503f', 22)
           break
         }
-        if (handled()) sound.good()
+        if (!handled()) {
+          // Gus did it.
+        } else if (event.nerve === 2) sound.feature()
+        else sound.good()
         if (spot)
           made.burst(spot.x, Math.max(80, spot.y), 14 + event.nerve * 22, BITS, {
             speed: 240 + event.nerve * 90,
@@ -380,6 +401,9 @@ export const Effects = ({
       case 'typed':
         // Gus never stops, and nobody could listen to that.
         if (event.byHand) sound.key()
+        break
+      case 'ringing':
+        if (!friends.solo(game, 'parrot')) now('ring')
         break
       case 'raised': {
         sound.raise()
@@ -452,7 +476,7 @@ export const Effects = ({
         const { does, more, name } = KINDS[event.kind]
         // It lets whatever finished it have its moment first.
         setTimeout(() => {
-          sound.good()
+          sound.feature()
           const spot = at('.opening h2') ?? pointer
           made.say(
             spot.x,
@@ -479,7 +503,7 @@ export const Effects = ({
         break
       }
       case 'hungup': {
-        if (handled()) sound.hangUp()
+        if (!friends.solo(game, 'parrot')) sound.hangUp()
         const spot = at('.phone')
         if (spot) made.say(spot.x, spot.y, 'They hung up', '#e2503f', 24)
         break
@@ -514,6 +538,24 @@ export const Effects = ({
         )
         break
       }
+      case 'said':
+        // Out there he's got a voice of his own.
+        if (game.state.stage === 'planet' || game.state.stage === 'ending') break
+        now(event.beat ? 'tells' : 'speaks')
+        break
+      case 'popup':
+        if (!friends.solo(game, 'frog')) now('popup')
+        break
+      case 'soldout':
+        if (!friends.solo(game, 'goose')) now('asked')
+        break
+      case 'asleep':
+      case 'speech':
+        now('asked')
+        break
+      case 'protest':
+        now('broke')
+        break
       case 'woke':
         if (handled()) sound.good()
         break
@@ -525,8 +567,15 @@ export const Effects = ({
         break
       case 'boss': {
         const view = at('.view') ?? { x: innerWidth / 2, y: innerHeight / 2 }
-        // What he does is loud enough to look at. Only what they do makes a noise.
-        if (event.what === 'shut') sound.snap()
+        if (event.what === 'attack') {
+          // Not once it's being stopped for them. There'd be no end of it.
+          if (game.has(boss.TRICKS[event.sort!].always)) break
+          if (event.sort === 'swipe') sound.reach()
+          else if (event.sort === 'windows') sound.popup()
+          else sound.roar()
+        } else if (event.what === 'landed') sound.impact(0.6)
+        else if (event.what === 'slipped') sound.impact(0.8)
+        else if (event.what === 'shut') sound.snap()
         else if (event.what === 'took') {
           // It comes out of what they've got, and it goes to him.
           const from = at('.purse-main dd')
