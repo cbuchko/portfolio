@@ -16,12 +16,13 @@ import * as world from '../game/jobs/world'
 import { KNOWS_ALL, nextPerks, PERKS, SOLO, TOP } from '../game/perks'
 import { CAUSES, FRIEND_NAMES } from '../game/story'
 import type { Lot, Purse, Tab, Who } from '../game/types'
-import { LOOKS, UPGRADE } from '../game/upgrades'
+import { isBig, LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
+import { Big, useLanding } from './Big'
 import { Icon } from './icons'
 import { Friendly, Goods, Live } from './parts'
 import { end, pages } from './late'
-import { useGame, useGameEvent, useRunner, usePhone } from './runner'
+import { useGame, useRunner, usePhone } from './runner'
 
 /**
  * The list. It isn't part of the website, so nothing done to the website changes how it reads: same
@@ -194,6 +195,8 @@ const Going = () => {
 
 type Amount = 1 | 10 | 'max'
 
+const perClick = (much: number) => `+${short(Math.max(1, much))} visits per click`
+
 /** How long something's on the list before it stops being pointed out. */
 const NOTICED = 25
 
@@ -270,7 +273,10 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
     if (id === 'well' || id === 'tax') return `+${money(game.makes(id, many))} per second`
     if (one.votes)
       return `+${short(game.votes(id, game.count(id) + many) - game.votes(id))} votes per second`
-    return one.brings || one.clicks ? `+${short(game.gain(one, many).perSecond)} per second` : ''
+    if (one.brings || one.clicks) return `+${short(game.gain(one, many).perSecond)} per second`
+    // These go up with everything else, so there's no one number that would stay true.
+    if (one.clickShare) return perClick(game.gain(one, many).perClick)
+    return ''
   })
   // These go by how many there are, so it says what that comes to.
   const comes = useGame((game) =>
@@ -291,11 +297,7 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
           <b>
             {title}
             {many > 1 && <em> ×{many}</em>}
-            {one.opens ? (
-              <i className="new">Unlocks {one.opens}</i>
-            ) : (
-              fresh && !owned && <i className="new">New</i>
-            )}
+            {fresh && !owned && <i className="new">New</i>}
           </b>
           <span>{gain || one.does}</span>
           {comes > 0 && <em className="comes">+{comes}% with what you’ve got</em>}
@@ -317,6 +319,10 @@ const SAYS: Record<number, string[]> = {
   13: ['♪', '♫', '♬'],
 }
 
+/** What one of them's worth right now, when it goes by how much is coming in. */
+const PerClick = ({ share }: { share: number }) =>
+  useGame((game) => perClick(game.clicksFrom(share)))
+
 /** The ones that ask which. */
 const Choose = ({ id }: { id: string }) => {
   const { act } = useRunner()
@@ -337,7 +343,7 @@ const Choose = ({ id }: { id: string }) => {
         <Price {...price} />
       </div>
       <div className="swatches">
-        {LOOKS[one.picks!].map(({ name, does }, look) => (
+        {LOOKS[one.picks!].map(({ name, does, clickShare }, look) => (
           <button
             key={name}
             aria-disabled={!can}
@@ -346,7 +352,7 @@ const Choose = ({ id }: { id: string }) => {
           >
             <i data-says={SAYS[one.picks!]?.[look]}>{SAYS[one.picks!]?.[look]}</i>
             <b>{name}</b>
-            <small>{does}</small>
+            <small>{clickShare ? <PerClick share={clickShare} /> : does}</small>
           </button>
         ))}
       </div>
@@ -366,7 +372,13 @@ const Once = ({ ids }: { ids: string[] }) =>
   ids.length > 0 && (
     <ul className="rows">
       {ids.map((id) =>
-        UPGRADE[id].picks ? <Choose key={id} id={id} /> : <Buy key={id} id={id} />
+        isBig(UPGRADE[id]) ? (
+          <Big key={id} id={id} />
+        ) : UPGRADE[id].picks ? (
+          <Choose key={id} id={id} />
+        ) : (
+          <Buy key={id} id={id} />
+        )
       )}
     </ul>
   )
@@ -407,7 +419,17 @@ const Next = ({ id }: { id: string }) => {
 /** Enough of them in the list that it's worth buying them by the handful. */
 const HANDFUL = 5
 
-const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
+const NONE: string[] = []
+const More = ({
+  tab,
+  also = NONE,
+  children,
+}: {
+  tab: Tab
+  /** Anything else there's always another one of. */
+  also?: string[]
+  children?: ReactNode
+}) => {
   const list = useGame((game) => {
     const { owned, next } = game.more(tab)
     return `${next?.id ?? ''}|${owned.map(({ id }) => id).join(' ')}`
@@ -419,7 +441,7 @@ const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
   )
   const shops = useGame((game) => game.has('autobuy')) && tab !== 'mine'
   const [amount, setAmount] = useState<Amount>(1)
-  if (!next && !owned.length && !children) return null
+  if (!next && !owned.length && !also.length && !children) return null
   return (
     <section className="more">
       <div className="heading amounts">
@@ -437,7 +459,7 @@ const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
       </div>
       <ul className="rows">
         {next && <Next key={next} id={next} />}
-        {owned.map((id) => (
+        {[...owned, ...also].map((id) => (
           <Buy key={id} id={id} amount={amount} />
         ))}
       </ul>
@@ -448,7 +470,9 @@ const More = ({ tab, children }: { tab: Tab; children?: ReactNode }) => {
 
 const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
   const worldly = useGame((game) => game.has('screen'))
-  const { once } = useOpen('site')
+  const { once, again } = useOpen('site')
+  // She's the only thing left between here and there.
+  const table = useGame((game) => game.has('table') && !game.has('won'))
   return (
     <>
       <Once ids={once} />
@@ -457,7 +481,12 @@ const SiteTab = ({ go }: { go: (tab: Tab) => void }) => {
           The site’s finished. <b>What’s next is in World</b>
         </button>
       )}
-      <More tab="site" />
+      {!once.length && table && (
+        <button className="onward" onClick={() => go('rivals')}>
+          That’s everything up. <b>Next is The Kitchen Table, in Rivals</b>
+        </button>
+      )}
+      <More tab="site" also={again} />
     </>
   )
 }
@@ -1071,6 +1100,15 @@ const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
 
 // ————————————————————————————————————————————————— all of it
 
+/** What each of them came with. */
+const OPENED: Partial<Record<Tab, string>> = {
+  shop: 'ads',
+  farm: 'farm',
+  friends: 'help',
+  rivals: 'rivals',
+  world: 'screen',
+}
+const TABS = Object.keys(OPENED) as Tab[]
 const NAMES: Record<Tab, string> = {
   site: 'Site',
   shop: 'Business',
@@ -1115,13 +1153,20 @@ const Badge = ({ tab }: { tab: Tab }) => {
     return many
   })
   const bad = useGame((game) => trouble(game, tab))
+  const big = useGame((game) =>
+    game.open(tab).once.some((one) => isBig(one) && game.canAfford(one))
+  )
   if (bad)
     return (
       <i className="badge" data-bad title="Something needs you">
         {bad}
       </i>
     )
-  return count ? <i className="badge">{count}</i> : null
+  return count ? (
+    <i className="badge" data-big={big || undefined}>
+      {count}
+    </i>
+  ) : null
 }
 
 const Foot = () => {
@@ -1223,18 +1268,8 @@ export const Panel = () => {
   const [picked, setTab] = useState<Tab>('site')
   const tab = tabs.includes(picked) ? picked : tabs[0]
   const [fresh, setFresh] = useState<Tab | null>(null)
-  useGameEvent((event) => {
-    if (event.type !== 'bought' || !event.first) return
-    const opens = (
-      { ads: 'shop', farm: 'farm', help: 'friends', rivals: 'rivals', screen: 'world' } as const
-    )[event.id as 'ads']
-    if (opens) setFresh(opens)
-  })
-  useEffect(() => {
-    if (!fresh) return
-    const timer = setTimeout(() => setFresh(null), 9000)
-    return () => clearTimeout(timer)
-  }, [fresh])
+  // It stays lit up until somebody's had a look.
+  useLanding((id) => setFresh(TABS.find((one) => OPENED[one] === id) ?? null))
   const theirs = useGame((game) => game.state.stage === 'planet' && boss.theirs(game))
   const [folded, setFolded] = useState(false)
   const shell = { folded, fold: setFolded }
@@ -1273,9 +1308,11 @@ export const Panel = () => {
                   key={one}
                   role="tab"
                   aria-selected={tab === one}
+                  data-opens={OPENED[one]}
                   data-fresh={(fresh === one && tab !== one) || undefined}
                   onClick={() => {
                     setTab(one)
+                    if (one === fresh) setFresh(null)
                     setFolded(false)
                   }}
                 >

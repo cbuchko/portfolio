@@ -78,6 +78,9 @@ const DRAWN: Record<string, ReactNode> = {
   satellite: (
     <path d="M9.500 9.500l5 5M8 11l3-3 5 5-3 3zM3.500 8.500l5-5 3 3-5 5zM12.500 17.500l5-5 3 3-5 5zM6 6l3 3M15 15l3 3M6.500 14.500c0 2 1 3 3 3" />
   ),
+  bulb: (
+    <path d="M9 16.500c0-2-3-3.500-3-7a6 6 0 0 1 12 0c0 3.500-3 5-3 7zM9.500 19.500h5M12 12v4" />
+  ),
   admail: <path d="M3.5 6h17v12h-17zM3.5 6.5l8.5 7 8.5-7" />,
   adsize: (
     <>

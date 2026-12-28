@@ -12,13 +12,24 @@ import type {
   Who,
   Purse,
 } from './types'
-import { LOOKS, baseCost, MINE_MORE, MORE, OUT, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+import {
+  LOOKS,
+  baseCost,
+  isBig,
+  MINE_MORE,
+  MORE,
+  OUT,
+  UPGRADE,
+  UPGRADES,
+  type Upgrade,
+} from './upgrades'
 import * as ads from './jobs/ads'
 import * as blog from './jobs/blog'
 import * as queue from './jobs/queue'
 import * as boss from './jobs/boss'
 import * as bugs from './jobs/bugs'
 import { UNDOING } from './fight'
+import { fixed, Flow } from './flow'
 import * as farm from './jobs/farm'
 import * as friends from './jobs/friends'
 import * as rivals from './jobs/rivals'
@@ -29,7 +40,7 @@ import * as town from './jobs/town'
 import * as world from './jobs/world'
 import { between, chance, idsFrom, newId, pick } from './random'
 
-export const SAVE_VERSION = 7
+export const SAVE_VERSION = 8
 
 /** Owning this many of something doubles it, and so does every fifty after the last. */
 const MILESTONES = [10, 25, 50, 100]
@@ -42,32 +53,25 @@ export const lastMilestone = (count: number) =>
   count < 100 ? (MILESTONES.findLast((mark) => count >= mark) ?? 0) : Math.floor(count / 50) * 50
 
 const PURSES: Purse[] = ['visits', 'cash', 'votes', 'mine']
-const leads = ({ main, opens }: Upgrade) => !!main || !!opens
-
-/** How many seconds back that looks, and how much of the difference goes on the price. */
-const QUICKENS = { over: 60, by: 0.5 }
-
 /** Seconds it takes him to get the question out. */
 const ASKS_FOR = 1.4
-/** How many things to do once are on offer at the same time. More than this is a wall of text. */
-const MOST_ONCE = 5
-/** And never fewer than this, however far off they are, so there's something to save up for. */
-const LEAST_ONCE = 2
-/** How many of them can be for cash, and the same for votes. */
-const MOST_EACH = 3
-/** How long there can be less than that before the next thing comes up anyway. */
-const SHORT = 30
-/** Something is on the list once this many times what has ever come in would pay for it. */
-const SEEN_FROM = 9
+/** How much of what's theirs is on offer at the same time. */
+const MOST_MINE = 3
 /** What's next to keep buying is a mystery until they've had this much of what it costs. */
 const KNOWN_FROM = 0.35
 /** Having this many of anything is close enough to doubling to hear about it. */
 const NEARLY = 6
 /** What the button is worth when it's as warm as it goes. */
 const HOTTEST = 3
+const HOTTER = 5
 const WARMS = 0.05
 const COOLS = 0.22
 const CONFETTI = { odds: 0.05, times: 15 }
+/** What every tenth press is worth, and what it's worth with rockets in it. */
+export const TENTH = 10
+const TENTHS = { times: 5, rockets: 10 }
+/** What the counter on the button adds for every press it's counted, and the most it can. */
+const COUNTS = { each: 1 / 4000, most: 0.5 }
 /** Seconds between thoughts. */
 const MUSES = [26, 44] as const
 const ASIDES = [24, 46] as const
@@ -113,6 +117,7 @@ export const freshState = (): GameState => ({
     made: 3,
     hot: null,
     asked: -1,
+    shown: -1,
     out: false,
     waits: 0,
     typed: 0,
@@ -175,28 +180,13 @@ export const freshState = (): GameState => ({
   },
   town: { lots: [], next: 0, listed: 0, sold: 0 },
   asked: {},
+  brings: {},
   stuck: {},
   planet: boss.fresh(),
 })
 
 /** The camera's come this far back, and the page is under two thirds of the size it was. */
 const FAR = 0.22
-
-/** Seconds of what's coming in that anything can cost, once it's past the first half hour or so. */
-const ASKS = { cash: 150, farm: [260, 620], votes: 155, again: 50, winners: 35 }
-/** For visits it's from the start, more or less, and there's a least as well as a most. */
-const VISITS = { early: [60, 300], late: [100, 200], again: [4, 80] } as const
-const LATE = 40
-/** How many of one thing there are before the thing after it has a price. */
-const NEXT_FROM = 60
-const NEXT_OUT = 20
-/** Everybody presses it about this often. */
-const PRESSES = 3
-/** Anybody who's been saving up gets asked for some of that as well, so there's still a choice in it. */
-const SAVED = { once: 0.5, again: 0.15 }
-/** And this much of those seconds, even when it'd have been cheaper than that. */
-const LEAST_OF = 0.7
-const SETTLES = { visits: 14, others: 44 }
 
 export type Rates = { perSecond: number; perClick: number }
 export type Gain = Rates
@@ -221,13 +211,6 @@ const SETS = UPGRADES.filter(({ sets }) => sets)
 const ZOOMS = UPGRADES.filter(({ zoom }) => zoom)
 /** What has to be there already before anybody's sold a better one. */
 const BETTERS = new Map(UPGRADES.map((one) => [one, Object.keys({ ...one.boosts, ...one.per })]))
-/** The ones with a price that's settled as it comes up. */
-const SETTLED = UPGRADES.filter(
-  ({ at, purse, votes, tab }) =>
-    tab === 'farm' ||
-    (purse !== 'mine' && at >= (purse === 'visits' && !votes ? SETTLES.visits : SETTLES.others))
-)
-
 const GREEDY = [
   'headlines',
   'nights',
@@ -270,6 +253,8 @@ export class Game {
   /** How many people have still been, once they've started leaving again. -1 is all of them. */
   visitors = -1
   private listeners = new Set<(event: GameEvent) => void>()
+
+  private flow = new Flow(this)
 
   constructor(state: GameState = freshState()) {
     this.state = state
@@ -391,7 +376,13 @@ export class Game {
   }
 
   private perClick({ click, clickTimes, clickShare }: Worth, perSecond: number) {
-    return click * clickTimes * this.now.luck + clickShare * perSecond
+    return clickTimes * this.counted() * (click * this.now.luck + clickShare * perSecond)
+  }
+
+  /** How much more it's worth for having been pressed so often. */
+  counted() {
+    if (!this.has('odometer')) return 1
+    return 1 + Math.min(COUNTS.most, this.state.clicks * COUNTS.each)
   }
 
   private value(done: Record<string, number>, owned: Record<string, number>): Worth {
@@ -437,11 +428,13 @@ export class Game {
     const helped = friends.adds(this, paid, boosts, per)
     times *= helped.times
     clickTimes *= helped.clicks
-    if (friends.perk(this, 'tricks')) clickShare += 0.01
+    if (friends.perk(this, 'tricks')) clickShare += 0.005
 
     const each: Record<string, number> = {}
     for (const id in owned) {
-      const { brings = 0, each: lifts } = UPGRADE[id]
+      const { each: lifts, clickShare: lights = 0 } = UPGRADE[id]
+      const brings = this.brings(id)
+      clickShare += lights * owned[id]
       if (lifts) times *= lifts ** owned[id]
       if (!brings) continue
       const many = owned[id] + (id === 'photo' ? s.gifts : 0)
@@ -462,6 +455,17 @@ export class Game {
       strip: 'strip' in done,
       undone: this.undone(done),
     }
+  }
+
+  /** What one of something brings in a second, before anything multiplies it. */
+  private brings(id: string) {
+    return this.state.brings[id] ?? UPGRADE[id].brings ?? 0
+  }
+
+  /** Settles that, the first time it comes up, as a part of what's coming in already. */
+  size(id: string, part: number) {
+    this.state.brings[id] = Math.max(1, this.all.base * part)
+    this.tried.clear()
   }
 
   /** What everything that wins votes is multiplied by. */
@@ -485,7 +489,8 @@ export class Game {
     return this.lucky() === now.luck ? now.cash : this.pricing(this.lucky())
   }
 
-  private lucky() {
+  /** What everything's multiplied by, for as long as a lucky spell lasts. */
+  lucky() {
     return this.state.frenzy > 0 ? bugs.luck(this) : 1
   }
 
@@ -527,6 +532,10 @@ export class Game {
   }
 
   /** What one more of something would do, so that it can be weighed against the rest. */
+  /** Visits a click for somebody who gets this much of every second with each one. */
+  clicksFrom(share: number) {
+    return this.all.clickTimes * this.counted() * share * this.rates.perSecond
+  }
   gain(one: Upgrade, many = 1): Gain {
     if (one.purse === 'mine') return boss.gain(this, one, many)
     const { all, rates } = this
@@ -698,75 +707,7 @@ export class Game {
   }
 
   private asks(one: Upgrade) {
-    return this.state.asked[one.id] ?? baseCost(one)
-  }
-
-  /** Everything that comes in, evened out over the last while, so there's something to go by. */
-  private lately: Partial<Record<Purse, number>> = {}
-  /**
-   * How much more is coming in than there was a little while ago. It keeps going up while they save,
-   * so without this whatever they're saving for would be loose change by the time they got to it.
-   */
-  private quickening(dt: number) {
-    const now: Partial<Record<Purse, number>> = {
-      visits: this.rates.perSecond / this.lucky(),
-      cash: this.takes(),
-    }
-    const by: Partial<Record<Purse, number>> = {}
-    for (const purse of ['visits', 'cash'] as const) {
-      const much = Math.log(Math.max(1, now[purse]!))
-      const was = this.lately[purse] ?? much
-      this.lately[purse] = was + (much - was) * Math.min(1, dt / QUICKENS.over)
-      by[purse] = Math.exp(Math.max(0, much - was) * QUICKENS.by)
-    }
-    return by
-  }
-
-  /**
-   * Settles what something costs the first time it comes up. Nobody's asked for more than a few
-   * minutes of whatever they're making, however they've gone about it, and it never changes again.
-   */
-  private settle(dt: number) {
-    const quicker = this.quickening(dt)
-    const list = this.list()
-    if (!list.unsettled.length) return
-    const early = this.early(dt)
-    const { asked, rivals: sites } = this.state
-    const rates: Partial<Record<Purse, number>> = {
-      visits: this.rates.perSecond + this.rates.perClick * PRESSES,
-      cash: Math.max(sites.takings, this.takes()),
-      votes: town.votesComing(this),
-    }
-    list.unsettled = list.unsettled.filter((one) => {
-      const coming = rates[one.purse]! * (quicker[one.purse] ?? 1)
-      if (!coming) return true
-      // Two that come up together shouldn't cost the same, or there's nothing to choose between.
-      // The way on is never what takes the longest.
-      const rate = coming * (0.75 + 0.6 * ((one.at * 7.37) % 1)) * (leads(one) ? 0.5 : 1)
-      if (one.purse === 'visits' && !one.votes) {
-        // Not until it's there to be seen, because that could be a long way off yet.
-        const there = one.grows ? this.near(one) : this.open(one.tab).once.includes(one)
-        if (!there && one !== early) return true
-        const [least, most] = VISITS[one.grows ? 'again' : one.at < LATE ? 'early' : 'late']
-        asked[one.id] = Math.max(rate * least, Math.min(rate * most, baseCost(one)))
-        return false
-      }
-      if (!one.grows && !this.open(one.tab).once.includes(one)) return true
-      const seconds = one.votes
-        ? ASKS.winners
-        : one.grows
-          ? ASKS.again
-          : one.purse === 'votes'
-            ? ASKS.votes
-            : one.tab === 'farm'
-              ? ASKS.farm[+(one.at >= LATE)]
-              : ASKS.cash
-      const saved = this.purse(one) * (one.grows ? SAVED.again : SAVED.once)
-      // Whoever's a long way ahead still has something to save for.
-      const least = rate * seconds * LEAST_OF
-      asked[one.id] = Math.max(least, Math.min(baseCost(one), Math.max(rate * seconds, saved)))
-      return false
-    })
+    return this.state.asked[one.id] ?? (fixed(one) ? baseCost(one) : Infinity)
   }
 
   private listed: ReturnType<Game['makeList']> | null = null
@@ -779,8 +720,6 @@ export class Game {
       listed.done === s.done &&
       listed.owned === s.owned &&
       listed.awake === this.asked &&
-      listed.posts === s.blog.posts.length &&
-      listed.found === s.rivals.seen &&
       listed.stage === s.stage &&
       listed.phase === s.planet.phase &&
       listed.met === s.planet.met
@@ -798,17 +737,17 @@ export class Game {
       owned,
       stage,
       awake: this.asked,
-      posts: s.blog.posts.length,
-      found: s.rivals.seen,
       phase: s.planet.phase,
       met: s.planet.met,
       seen,
-      unsettled: SETTLED.filter(
-        (one) => !(one.id in s.asked) && !this.owns(one.id) && seen.has(one)
-      ),
       open: new Map<Tab, { once: Upgrade[]; again: Upgrade[] }>(),
       more: new Map<Tab, { owned: Upgrade[]; next?: Upgrade }>(),
     }
+  }
+
+  /** Something's just been given a price, so it can go on the list. */
+  relist() {
+    this.listed?.open.clear()
   }
 
   /** Whether he's asked us for any help yet. */
@@ -846,42 +785,18 @@ export class Game {
     // Nobody wants to be sold a better one of something they haven't got.
     if (BETTERS.get(one)!.some((id) => !this.count(id))) return false
     if (one.tab === 'site' && !this.asked) return false
-    if (one.posts && s.blog.posts.length < one.posts) return false
-    if (one.sites && rivals.found(this) < one.sites) return false
     return s.stage !== 'planet'
   }
 
-  private near(one: Upgrade) {
-    const { asked, lifetime } = this.state
-    if (one.purse !== 'visits' || one.id in asked) return true
-    // There's a next one of these once there's a good few of the last one. Out in the world it's
-    // sooner, and the first one's there straight away, or they could all be missed.
-    const enough = (id: string) =>
-      one.tab === 'world'
-        ? !UPGRADE[id].grows || this.count(id) >= NEXT_OUT
-        : this.count(id) >= NEXT_FROM
-    if (one.brings && one.needs?.some(enough)) return true
-    return lifetime * SEEN_FROM >= baseCost(one)
-  }
-
-  /** How long it's been since there was much to save up for. */
-  private short = 0
-  /** Whatever's next, if there hasn't been enough to buy for a while. Nobody should ever be stuck. */
-  private early(dt: number) {
-    const tab = this.has('screen') ? 'world' : 'site'
-    if (this.open(tab).once.length >= LEAST_ONCE) this.short = 0
-    else this.short += dt
-    if (this.short < SHORT) return
-    this.short = 0
-    const next = this.list().unsettled.filter(
-      (one) => one.tab === tab && one.purse === 'visits' && !one.grows && baseCost(one) < Infinity
-    )
-    return next.sort((a, b) => baseCost(a) - baseCost(b))[0]
+  /** About how many seconds it'll be before there's enough for it, going by what's coming in now. */
+  until(one: Upgrade) {
+    if (one.purse === 'mine') return Infinity
+    return Math.max(0, this.cost(one) - this.purse(one)) / this.flow.coming(one.purse)
   }
 
   /** Whether it's got a price yet. Until it has, there's no saying what it'll be. */
   priced(one: Upgrade) {
-    return !SETTLED.includes(one) || one.id in this.state.asked
+    return fixed(one) || one.id in this.state.asked
   }
 
   /**
@@ -897,35 +812,22 @@ export class Game {
         if (one.tab !== tab || one.brings || one.clicks) continue
         // That one isn't in with the rest. It's what they're all for.
         if (one.id === 'everything') continue
+        if (!this.priced(one) || this.has(one.id)) continue
         if (one.votes || this.count(one.id)) all.again.push(one)
-        else if (!this.has(one.id)) all.once.push(one)
+        else all.once.push(one)
       }
+      // They've got their hands full by then, so it's only ever the next few.
+      if (tab === 'mine') all.once = all.once.sort((a, b) => a.at - b.at).slice(0, MOST_MINE)
+      // The ones that change everything go at the top, and then it's cheapest first. There's no telling which of two is cheaper when they're paid for differently.
+      all.once.sort(
+        (a, b) =>
+          +isBig(b) - +isBig(a) ||
+          PURSES.indexOf(a.purse) - PURSES.indexOf(b.purse) ||
+          this.cost(a) - this.cost(b)
+      )
       list.open.set(tab, all)
     }
-    const { once, again } = all
-    // Cheapest first. There's no telling which of two is cheaper when they're paid for differently.
-    const order = once
-      .map((one) => ({ one, purse: PURSES.indexOf(one.purse), cost: this.cost(one) }))
-      .sort((a, b) => a.purse - b.purse || a.cost - b.cost)
-      .map(({ one }) => one)
-    // The same goes for money. If it was all there at once it'd all be bought at once.
-    const soon = PURSES.flatMap((purse) =>
-      purse === 'visits'
-        ? []
-        : once
-            .filter((one) => one.purse === purse)
-            .sort((a, b) => a.at - b.at)
-            .slice(0, MOST_EACH)
-    )
-    const near = order.filter((one, at) =>
-      one.purse === 'visits'
-        ? (at < LEAST_ONCE && one.at < SETTLES.visits) || this.near(one)
-        : leads(one) || soon.includes(one)
-    )
-    // The way on is never the thing that didn't fit, and nor is anything that's already been seen.
-    const stays = (one: Upgrade) => leads(one) || one.id in this.state.asked
-    let room = MOST_ONCE - near.filter(stays).length
-    return { once: near.filter((one) => stays(one) || room-- > 0), again }
+    return all
   }
 
   /**
@@ -987,7 +889,7 @@ export class Game {
   buy(id: string, many = 1, look = 0) {
     const s = this.state
     const one = UPGRADE[id]
-    if (!one || !this.canAfford(one, many) || !this.seen(one)) return false
+    if (!one || !this.priced(one) || !this.canAfford(one, many) || !this.seen(one)) return false
     if (!one.grows && this.has(id)) return false
     const cost = this.cost(one, many)
     if (one.purse === 'visits') s.visits = Math.max(0, s.visits - cost)
@@ -1238,7 +1140,8 @@ export class Game {
   // ————————————————————————————————————————————————— things done by hand
 
   hotness() {
-    return this.has('warm') ? 1 + this.state.heat * (HOTTEST - 1) : 1
+    if (!this.has('warm')) return 1
+    return 1 + this.state.heat * ((this.has('hotter') ? HOTTER : HOTTEST) - 1)
   }
 
   /** One press of the button. */
@@ -1249,14 +1152,17 @@ export class Game {
     if (byHand) s.clicks += 1
     if (byHand && this.has('warm')) s.heat = Math.min(1, s.heat + WARMS)
     const party = byHand || friends.perk(this, 'party')
-    const crit = party && this.has('confetti') && chance(CONFETTI.odds)
+    const crit =
+      party && this.has('confetti') && chance(CONFETTI.odds * (this.has('cannon') ? 2 : 1))
+    const tenth = byHand && this.has('tenth') && s.clicks % TENTH === 0
     const amount =
       this.rates.perClick *
       (byHand ? this.hotness() : friends.paws(this)) *
-      (crit ? CONFETTI.times : 1)
+      (crit ? CONFETTI.times : 1) *
+      (tenth ? (this.has('rockets') ? TENTHS.rockets : TENTHS.times) : 1)
     s.visits += amount
     s.lifetime += amount
-    this.emit({ type: 'click', amount, crit, byHand })
+    this.emit({ type: 'click', amount, crit, byHand, tenth })
     const line = WAKING[s.clicks]
     if (byHand && line) {
       const [text, mood] = typeof line === 'string' ? [line] : line
@@ -1294,7 +1200,7 @@ export class Game {
     world.tick(this, dt)
     boss.tick(this, dt)
     town.tick(this, dt)
-    this.settle(dt)
+    this.flow.tick(dt)
     this.shopping(dt)
     this.talk(dt)
   }

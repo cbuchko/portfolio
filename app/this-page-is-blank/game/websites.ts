@@ -338,7 +338,7 @@ export const WEBSITES: Website[] = [
     motif: 'hall',
     colours: ['#eef1f4', '#22384a', '#3c7a5e'],
     rarity: 'epic',
-    trait: { does: 'All clicks ×2', clicks: 2 },
+    trait: { does: 'All clicks ×1.5', clicks: 1.5 },
     says: 'This is where everybody goes to say they’ve been born. From now on it’s me they’ll be telling.',
   },
   {
@@ -447,8 +447,8 @@ export const COMBOS: Record<string, Combo> = {
   },
   'news+news': {
     name: 'Breaking news',
-    does: 'All clicks ×2',
-    clicks: 2,
+    does: 'All clicks ×1.5',
+    clicks: 1.5,
     says: 'It’s the same news twice, but the second one says “breaking”. People keep pressing refresh to see if it’s finished.',
   },
   'news+shops': {

@@ -17,7 +17,7 @@ export const REST = 80
  * Seconds one can be left before he stops waiting and writes it himself, and how much one of his is
  * worth next to one of theirs. Nobody should get stuck for having forgotten about it.
  */
-const LEFT = 40
+const LEFT = 60
 const HIS = 0.8
 /** The first couple come round quicker, while it's all new. */
 const EARLY = 25
@@ -57,6 +57,10 @@ export const believed = (game: Game) => {
 }
 export const lift = (game: Game) => believed(game) * game.pays('blog')
 
+/** Whether they're in the middle of something that this would only get in the way of. */
+const busy = ({ state: { sponsors, rivals } }: Game) =>
+  !!sponsors.call || !!rivals.match || !!rivals.showing
+
 /** Whether there's a post to be getting on with, and it isn't all being done by Gus. */
 export const open = (game: Game) =>
   game.has('blog') &&
@@ -74,11 +78,13 @@ export const about = (game: Game, topic: number) => {
   blog.topic = topic
 }
 
-/** Getting it out, and putting it away again. It's never out unless somebody's asked for it. */
+/** Getting it out, with something to write about already, and putting it away again. */
 export const takeOut = (game: Game) => {
   const { blog } = game.state
   if (blog.rest > 0) return
   blog.out = true
+  blog.shown = blog.made
+  blog.topic ??= blog.hot?.draft ?? blog.ideas[0]
   blog.pause = 0
   if (blog.hot) game.hint('hot', HINTS.hot)
 }
@@ -90,7 +96,8 @@ export const putAway = (game: Game) => {
   blog.topic = null
 }
 /** Seconds of visits an ordinary one's worth, for anybody deciding whether to bother. */
-export const worth = (game: Game) => game.worth('blog', BURSTS[0], 12)
+export const worth = (game: Game, hot = false) =>
+  game.worth('blog', BURSTS[0] * (hot ? HOT.brings : 1), 12)
 
 export const type = (game: Game, letters: number, byHand = true) => {
   const { blog, stage } = game.state
@@ -174,10 +181,17 @@ export const tick = (game: Game, dt: number) => {
     blog.topic ??= blog.ideas[0]
     publish(game, 0, false, true)
   }
-  // Nobody hears about any of that until they know how the rest of it goes.
-  if (!open(game) || blog.posts.length < 2 || blog.rest > 0 || blog.asked === blog.made) return
-  // It's decided once for each time round, as it comes up.
-  blog.asked = blog.made
-  if (blog.hot || !(friends.perk(game, 'tipoffs') || chance(HOT.odds))) return
-  blog.hot = { draft: pick(blog.ideas.filter((one) => one !== blog.topic)) }
+  if (!open(game) || blog.rest > 0) return
+  // It's decided once for each time round, as it comes up, and not until they know how it all goes.
+  if (blog.posts.length > 1 && blog.asked !== blog.made) {
+    blog.asked = blog.made
+    if (!blog.hot && (friends.perk(game, 'tipoffs') || chance(HOT.odds)))
+      blog.hot = { draft: pick(blog.ideas.filter((one) => one !== blog.topic)) }
+  }
+  // It comes out by itself, once each time. If Gus is doing it, or there's a planet in the way, it
+  // waits to be asked.
+  if (blog.shown === blog.made || game.state.friends.pigeon || game.state.stage !== 'site') return
+  if (busy(game)) return
+  takeOut(game)
+  game.emit({ type: 'idea' })
 }

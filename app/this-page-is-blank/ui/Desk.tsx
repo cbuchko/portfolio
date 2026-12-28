@@ -8,8 +8,9 @@ import { draft } from '../game/words'
 import { useGame, useRunner } from './runner'
 
 /**
- * Where the blog gets written. The blog itself is a long way down the page, so there's a small button
- * for it out in front when it's time for another one. The rest only comes out when that's pressed.
+ * Where the blog gets written. The blog itself is a long way down the page, so when it's time for
+ * another one it comes out here, with something to write about and somewhere to type. All anybody has
+ * to do is start.
  */
 
 const NERVE: Nerve[] = [0, 1, 2]
@@ -17,30 +18,30 @@ const NERVE: Nerve[] = [0, 1, 2]
 const TAUGHT = 3
 const percent = (part: number) => `${Math.round(part * 1000) / 10}%`
 
+/** What else it could be about, up until they've started. */
 const Ideas = () => {
   const { act } = useRunner()
   const ideas = useGame(({ state }) => state.blog.ideas)
+  const topic = useGame(({ state }) => state.blog.topic)
   const hot = useGame(({ state }) => state.blog.hot?.draft ?? -1)
   return (
-    <>
-      <p className="desk-ask">
-        <b>What’s it about?</b>
-        <button onClick={() => act((game) => blogging.putAway(game))}>Not now</button>
-      </p>
-      <div className="desk-ideas">
-        {ideas.map((one, at) => (
+    <div className="desk-ideas">
+      <span>Or write about</span>
+      {ideas
+        .filter((one) => one !== topic)
+        .map((one) => (
           <button
             key={one}
             data-hot={one === hot || undefined}
             onClick={() => act((game) => blogging.about(game, one))}
           >
-            <kbd>{at + 1}</kbd>
-            <span>{draft(one).titles[0]}</span>
-            {one === hot && <em>Popular ×{blogging.HOT.brings}</em>}
+            {draft(one).titles[0]}
           </button>
         ))}
-      </div>
-    </>
+      <button className="desk-later" onClick={() => act((game) => blogging.putAway(game))}>
+        Not now
+      </button>
+    </div>
   )
 }
 
@@ -54,11 +55,14 @@ const Typing = () => {
     ({ state }) => Math.round((1 - state.blog.pause / blogging.PAUSE) * 20) / 20
   )
   const hot = useGame((game) => blogging.isHot(game))
+  const worth = useGame((game) => short(blogging.worth(game, blogging.isHot(game))))
+  const lift = useGame((game) => percent(blogging.adds(game, 0, blogging.isHot(game))))
   if (topic === null) return null
   const { text, titles } = draft(topic)
   return (
     <div className="desk-page">
       <p className="desk-title">
+        <small>New post</small>
         <b>{titles[0]}</b>
         {hot && <em>Popular ×{blogging.HOT.brings}</em>}
       </p>
@@ -72,31 +76,35 @@ const Typing = () => {
           <i className="caret" />
           {!typed && (
             <span className="desk-hint">
-              <span className="keys">Type your post here. Any keys will do</span>
-              <span className="taps">Tap here to write your post</span>
+              <span className="keys">Type anything on your keyboard</span>
+              <span className="taps">Tap here to write it</span>
             </span>
           )}
         </span>
       </button>
-      <span className="desk-under">
-        <i className="desk-done" style={{ '--part': typed / text.length } as CSSProperties} />
-      </span>
-      <span className="desk-flow" data-lost={!flowing || undefined}>
-        {!typed
-          ? `Don’t stop for ×${blogging.FLOWS}`
-          : flowing
-            ? `Don’t stop! ×${blogging.FLOWS}`
-            : 'Keep going'}
-        {typed > 0 && flowing && <i style={{ '--part': Math.max(0, pause) } as CSSProperties} />}
-      </span>
+      <p className="desk-worth">
+        <b>+{worth}</b>
+        <span>visits, and +{lift} for good</span>
+      </p>
+      {typed ? (
+        <div className="desk-going">
+          <i className="desk-done" style={{ '--part': typed / text.length } as CSSProperties} />
+          <span className="desk-flow" data-lost={!flowing || undefined}>
+            {flowing ? `Don’t stop! ×${blogging.FLOWS}` : 'Keep going'}
+            {flowing && <i style={{ '--part': Math.max(0, pause) } as CSSProperties} />}
+          </span>
+        </div>
+      ) : (
+        <Ideas />
+      )}
     </div>
   )
 }
 
-/** All there is of it the rest of the time. It doesn't move, and it doesn't mind waiting. */
+/** All there is of it once they've said not now, or while somebody else is seeing to it. */
 const Ready = () => {
   const { act } = useRunner()
-  const worth = useGame((game) => short(blogging.worth(game)))
+  const worth = useGame((game) => short(blogging.worth(game, !!game.state.blog.hot)))
   return (
     <button className="desk-ready" onClick={() => act((game) => blogging.takeOut(game))}>
       <Pen />
@@ -185,11 +193,9 @@ export const Desk = () => {
         ? blog.last && blog.waits - blog.rest < blogging.TELLS
           ? 'result'
           : ''
-        : !blog.out
-          ? 'ready'
-          : blog.topic === null
-            ? 'ideas'
-            : 'typing'
+        : blog.out && blog.topic !== null
+          ? 'typing'
+          : 'ready'
   )
   // While they're all still reading the last one, there isn't anything here at all.
   if (!open || !now) return null
@@ -198,7 +204,6 @@ export const Desk = () => {
     <section className="desk" data-now={now} aria-label="Write a post">
       <Pen />
       <div className="desk-in" key={now}>
-        {now === 'ideas' && <Ideas />}
         {now === 'typing' && <Typing />}
         {now === 'headlines' && <Headlines />}
         {now === 'result' && <Result />}
