@@ -5,7 +5,7 @@ import type { Card, GameState, Shut } from './types'
 import { comboOf, website } from './websites'
 
 /** What the game used to be called. Changing it would lose everybody's save. */
-const KEY = 'portfolio-clicker'
+export const KEY = 'portfolio-clicker'
 
 /** What the old repeat items are now. */
 const WAS = {
@@ -185,7 +185,7 @@ export const forget = () => {
 }
 
 /** Kept apart from the game, because it's still true after they've started another one. */
-const ENDED = 'portfolio-clicker-finished'
+export const ENDED = 'portfolio-clicker-finished'
 export const finished = () => {
   try {
     return localStorage.getItem(ENDED) !== null

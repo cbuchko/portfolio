@@ -1,0 +1,143 @@
+/* It isn't part of the game, so it looks like something that's been left on top of it. */
+.cheats,
+.cheats-open {
+  position: fixed;
+  z-index: 90;
+  left: 0;
+  background: #17181b;
+  color: #f1f1ef;
+  font:
+    500 13px/1.35 var(--clicker-type),
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+}
+.cheats-open {
+  top: 42%;
+  padding: 10px 5px;
+  border: 0;
+  border-radius: 0 6px 6px 0;
+  font-size: 12px;
+  writing-mode: vertical-rl;
+  opacity: 0.55;
+}
+.cheats-open:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.cheats {
+  top: 0;
+  box-sizing: border-box;
+  width: 296px;
+  max-height: 100dvh;
+  padding: 12px 14px 14px;
+  border-radius: 0 0 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.35);
+}
+.cheats header {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 15px;
+}
+.cheats header span {
+  margin-right: auto;
+  color: #a5a6a8;
+  font-size: 13px;
+}
+.cheats h3 {
+  margin: 13px 0 5px;
+  color: #a5a6a8;
+  font-size: 12px;
+  font-weight: 500;
+}
+.cheats button {
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: #2b2d32;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.cheats button:hover:not(:disabled) {
+  background: #3b3e45;
+}
+.cheats button:focus-visible,
+.cheats-open:focus-visible {
+  outline: 2px solid #9db7ff;
+  outline-offset: 1px;
+}
+.cheats button:disabled {
+  opacity: 0.45;
+}
+.cheats button[aria-pressed='true'] {
+  background: #f1f1ef;
+  color: #17181b;
+}
+.cheats header button {
+  min-width: 30px;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+.cheats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cheats ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.cheats li button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+}
+/* The one it's on its way to is the only one worth looking at. */
+.cheats li button:has(i) {
+  opacity: 1;
+}
+
+.cheats li i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.cheats label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 13px;
+}
+.cheats p {
+  margin: 0 0 6px;
+}
+.cheats section {
+  padding: 10px;
+  border-radius: 6px;
+  margin-top: 10px;
+  background: #0f1012;
+}
+.cheats small {
+  display: block;
+  margin-top: 11px;
+  color: #a5a6a8;
+  font-size: 12px;
+}
+@media (max-width: 860px) {
+  .cheats {
+    max-height: 60dvh;
+  }
+  .cheats-open {
+    top: 22%;
+  }
+}

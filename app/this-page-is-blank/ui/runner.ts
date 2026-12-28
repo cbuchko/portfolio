@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { Game } from '../game/engine'
 import { finished, forget, load, save } from '../game/save'
-import type { GameEvent } from '../game/types'
+import type { GameEvent, GameState } from '../game/types'
 
 const DRAW_EVERY = 0.1
 const SAVE_EVERY = 5
@@ -72,12 +72,15 @@ export class Runner {
   private drawers = new Set<() => void>()
   private movers = new Set<Mover>()
 
-  /** `again` puts a new game where this one is. */
-  constructor(private again: () => void) {
-    const saved = load()
+  /** `again` puts another game where this one is: whichever it's given, or whatever's been saved. */
+  constructor(
+    private again: (state?: GameState) => void,
+    given?: GameState
+  ) {
+    const saved = given ?? load()
     this.fresh = !saved
     this.game = new Game(saved ?? undefined)
-    if (!saved) return
+    if (!saved || given) return
     this.comeBack((Date.now() - saved.savedAt) / 1000)
     this.noticeReload()
   }
@@ -234,10 +237,13 @@ export class Runner {
 
   /** It isn't a new page, it's this one with a new game on it. */
   startOver = () => {
+    forget()
+    this.replace()
+  }
+  replace(state?: GameState) {
     this.stop()
     this.over = true
-    forget()
-    this.again()
+    this.again(state)
   }
 }
 
