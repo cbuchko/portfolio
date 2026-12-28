@@ -16,12 +16,13 @@ import * as world from '../game/jobs/world'
 import { KNOWS_ALL, nextPerks, PERKS, SOLO, TOP } from '../game/perks'
 import { CAUSES, FRIEND_NAMES } from '../game/story'
 import type { Lot, Purse, Tab, Who } from '../game/types'
-import { LOOKS, UPGRADE } from '../game/upgrades'
+import { isBig, LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
+import { Big, useLanding } from './Big'
 import { Icon } from './icons'
 import { Friendly, Goods, Live } from './parts'
 import { end, pages } from './late'
-import { useGame, useGameEvent, useRunner, usePhone } from './runner'
+import { useGame, useRunner, usePhone } from './runner'
 
 /**
  * The list. It isn't part of the website, so nothing done to the website changes how it reads: same
@@ -296,11 +297,7 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
           <b>
             {title}
             {many > 1 && <em> ×{many}</em>}
-            {one.opens ? (
-              <i className="new">Unlocks {one.opens}</i>
-            ) : (
-              fresh && !owned && <i className="new">New</i>
-            )}
+            {fresh && !owned && <i className="new">New</i>}
           </b>
           <span>{gain || one.does}</span>
           {comes > 0 && <em className="comes">+{comes}% with what you’ve got</em>}
@@ -375,7 +372,13 @@ const Once = ({ ids }: { ids: string[] }) =>
   ids.length > 0 && (
     <ul className="rows">
       {ids.map((id) =>
-        UPGRADE[id].picks ? <Choose key={id} id={id} /> : <Buy key={id} id={id} />
+        isBig(UPGRADE[id]) ? (
+          <Big key={id} id={id} />
+        ) : UPGRADE[id].picks ? (
+          <Choose key={id} id={id} />
+        ) : (
+          <Buy key={id} id={id} />
+        )
       )}
     </ul>
   )
@@ -1097,6 +1100,15 @@ const WorldTab = ({ go }: { go: (tab: Tab) => void }) => {
 
 // ————————————————————————————————————————————————— all of it
 
+/** What each of them came with. */
+const OPENED: Partial<Record<Tab, string>> = {
+  shop: 'ads',
+  farm: 'farm',
+  friends: 'help',
+  rivals: 'rivals',
+  world: 'screen',
+}
+const TABS = Object.keys(OPENED) as Tab[]
 const NAMES: Record<Tab, string> = {
   site: 'Site',
   shop: 'Business',
@@ -1141,13 +1153,20 @@ const Badge = ({ tab }: { tab: Tab }) => {
     return many
   })
   const bad = useGame((game) => trouble(game, tab))
+  const big = useGame((game) =>
+    game.open(tab).once.some((one) => isBig(one) && game.canAfford(one))
+  )
   if (bad)
     return (
       <i className="badge" data-bad title="Something needs you">
         {bad}
       </i>
     )
-  return count ? <i className="badge">{count}</i> : null
+  return count ? (
+    <i className="badge" data-big={big || undefined}>
+      {count}
+    </i>
+  ) : null
 }
 
 const Foot = () => {
@@ -1249,18 +1268,8 @@ export const Panel = () => {
   const [picked, setTab] = useState<Tab>('site')
   const tab = tabs.includes(picked) ? picked : tabs[0]
   const [fresh, setFresh] = useState<Tab | null>(null)
-  useGameEvent((event) => {
-    if (event.type !== 'bought' || !event.first) return
-    const opens = (
-      { ads: 'shop', farm: 'farm', help: 'friends', rivals: 'rivals', screen: 'world' } as const
-    )[event.id as 'ads']
-    if (opens) setFresh(opens)
-  })
-  useEffect(() => {
-    if (!fresh) return
-    const timer = setTimeout(() => setFresh(null), 9000)
-    return () => clearTimeout(timer)
-  }, [fresh])
+  // It stays lit up until somebody's had a look.
+  useLanding((id) => setFresh(TABS.find((one) => OPENED[one] === id) ?? null))
   const theirs = useGame((game) => game.state.stage === 'planet' && boss.theirs(game))
   const [folded, setFolded] = useState(false)
   const shell = { folded, fold: setFolded }
@@ -1299,9 +1308,11 @@ export const Panel = () => {
                   key={one}
                   role="tab"
                   aria-selected={tab === one}
+                  data-opens={OPENED[one]}
                   data-fresh={(fresh === one && tab !== one) || undefined}
                   onClick={() => {
                     setTab(one)
+                    if (one === fresh) setFresh(null)
                     setFolded(false)
                   }}
                 >

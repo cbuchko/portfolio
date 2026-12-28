@@ -606,7 +606,7 @@ const SITE = from('site', 'visits', [
   },
   {
     id: 'rivals',
-    at: 39,
+    at: 35.4,
     title: 'Other websites',
     does: 'Collect them, a box at a time',
     needs: ['giftshop'],
@@ -2255,6 +2255,8 @@ export const MORE = UPGRADES.filter((one) => one.brings).sort((a, b) => a.at - b
 /** Everything there is to buy out in the world. */
 export const WORLDLY = UPGRADES.filter(({ tab }) => tab === 'world').map(({ id }) => id)
 export const UPGRADE = Object.fromEntries(UPGRADES.map((one) => [one.id, one]))
+/** The handful that everything's different after. They get a picture, and they go at the top. */
+export const isBig = ({ id, opens }: Upgrade) => !!opens || id === 'crown'
 export const baseCost = (one: Upgrade) => COSTS[one.id] ?? 1
 
 type Look = { name: string; does: string } & Pick<

@@ -12,7 +12,17 @@ import type {
   Who,
   Purse,
 } from './types'
-import { LOOKS, baseCost, MINE_MORE, MORE, OUT, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+import {
+  LOOKS,
+  baseCost,
+  isBig,
+  MINE_MORE,
+  MORE,
+  OUT,
+  UPGRADE,
+  UPGRADES,
+  type Upgrade,
+} from './upgrades'
 import * as ads from './jobs/ads'
 import * as blog from './jobs/blog'
 import * as queue from './jobs/queue'
@@ -778,6 +788,12 @@ export class Game {
     return s.stage !== 'planet'
   }
 
+  /** About how many seconds it'll be before there's enough for it, going by what's coming in now. */
+  until(one: Upgrade) {
+    if (one.purse === 'mine') return Infinity
+    return Math.max(0, this.cost(one) - this.purse(one)) / this.flow.coming(one.purse)
+  }
+
   /** Whether it's got a price yet. Until it has, there's no saying what it'll be. */
   priced(one: Upgrade) {
     return fixed(one) || one.id in this.state.asked
@@ -802,9 +818,12 @@ export class Game {
       }
       // They've got their hands full by then, so it's only ever the next few.
       if (tab === 'mine') all.once = all.once.sort((a, b) => a.at - b.at).slice(0, MOST_MINE)
-      // Cheapest first. There's no telling which of two is cheaper when they're paid for differently.
+      // The ones that change everything go at the top, and then it's cheapest first. There's no telling which of two is cheaper when they're paid for differently.
       all.once.sort(
-        (a, b) => PURSES.indexOf(a.purse) - PURSES.indexOf(b.purse) || this.cost(a) - this.cost(b)
+        (a, b) =>
+          +isBig(b) - +isBig(a) ||
+          PURSES.indexOf(a.purse) - PURSES.indexOf(b.purse) ||
+          this.cost(a) - this.cost(b)
       )
       list.open.set(tab, all)
     }

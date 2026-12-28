@@ -1,7 +1,7 @@
 import type { Game } from './engine'
 import * as town from './jobs/town'
 import type { Purse } from './types'
-import { UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+import { isBig, UPGRADE, UPGRADES, type Upgrade } from './upgrades'
 
 /**
  * Keeps the list full. There's always something nearly paid for, something to wait for, and something
@@ -29,6 +29,8 @@ const WINNERS = 26
 const BRINGS = 0.04
 /** The way on is never what takes the longest. */
 const LEADS = 40
+/** The big ones are worth looking forward to for a bit longer. */
+const BIG = 90
 /** What's this many seconds off is loose change, so it doesn't count as something to save for. */
 const LOOSE = 7
 /** However many of those there are, there's only so much anybody wants to read. */
@@ -46,6 +48,7 @@ const SHORT = 3
 const TURN = 0.6
 /** Minutes it takes to save up for one, so it turns up this much before it's meant to be bought. */
 const SAVES = 0.7
+const BIG_SAVES = 1.4
 /** How many of one thing there are before the next one turns up. It's more, the further along it is. */
 const enough = ({ tab, at }: Upgrade) => (tab === 'world' ? 14 : 8 + (at * at) / 28)
 /** Everybody presses it about this often. */
@@ -119,7 +122,7 @@ export class Flow {
   constructor(private game: Game) {}
 
   /** What's coming in a second. It never counts on anybody pressing very fast. */
-  private coming(purse: Lane['purse']) {
+  coming(purse: Lane['purse']) {
     const { game } = this
     if (purse === 'votes') return town.votesComing(game)
     // A lucky spell's over in a minute, so nothing's priced as if it'll last.
@@ -190,7 +193,8 @@ export class Flow {
         if (seconds > LOOSE && !leads(one)) waits.push(seconds)
       } else if (leads(one)) {
         // There's always room for the way on, as soon as it's time for it.
-        if (one === this.way && this.time(one, lane)) return this.arrives(lane, one, LEADS)
+        if (one === this.way && this.time(one, lane))
+          return this.arrives(lane, one, isBig(one) ? BIG : LEADS)
       } else if (isMore(one)) {
         // These have their own place on the list, and turn up when there's plenty of the last one.
         if (this.due(one)) return this.arrives(lane, one, one.votes ? WINNERS : MORE)
@@ -217,7 +221,11 @@ export class Flow {
   private time(one: Upgrade, lane: Lane) {
     const last = WAYS[WAYS.indexOf(one) - 1]
     const had = this.along() - this.from
-    if (had >= (one.at - (last?.at ?? 0)) * TURN && this.along() >= one.at - SAVES) return true
+    if (
+      had >= (one.at - (last?.at ?? 0)) * TURN &&
+      this.along() >= one.at - (isBig(one) ? BIG_SAVES : SAVES)
+    )
+      return true
     if (last?.tab === 'world') return this.choices() < 1 && lane.since > STUCK
     const site = this.lanes.find(({ key }) => key === 'site/visits')!
     const rest = site.all.filter(
