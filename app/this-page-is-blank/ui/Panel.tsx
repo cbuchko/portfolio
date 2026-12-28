@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { sound } from '../fx/sound'
+import { Thumb } from './Site'
 import { lastMilestone, nextMilestone, type Game } from '../game/engine'
 import { money, short } from '../game/numbers'
 import * as ads from '../game/jobs/ads'
@@ -20,7 +21,7 @@ import { GOODS_NAMES } from '../game/words'
 import { Icon } from './icons'
 import { Friendly, Goods, Live } from './parts'
 import { end, pages } from './late'
-import { useGame, useGameEvent, useRunner } from './runner'
+import { useGame, useGameEvent, useRunner, usePhone } from './runner'
 
 /**
  * The list. It isn't part of the website, so nothing done to the website changes how it reads: same
@@ -618,11 +619,13 @@ const Switch = ({ of: which }: { of: 'auto' | 'books' }) => {
 }
 
 /** Each part of the business that's up and running, under everything that'd make it any better. */
+const SHOP = 'The shop'
 const GROUPS: [group: string, has: string][] = [
   ['The treasury', 'treasury'],
-  ['The shop', 'giftshop'],
   ['The phone', 'phone'],
   ['Advertising', 'ads'],
+  // It gets longer the whole way through, so nothing goes underneath it.
+  [SHOP, 'giftshop'],
 ]
 const ShopTab = () => {
   const { once, again } = useOpen('shop')
@@ -640,10 +643,12 @@ const ShopTab = () => {
         <section key={group}>
           <div className="heading">
             <h2>{group}</h2>
-            {group === 'The shop' && kept && <Switch of="books" />}
+            {group === SHOP && kept && <Switch of="books" />}
             <Makes group={group} />
           </div>
-          {group === 'The shop' && (
+          <Once ids={again.filter((id) => UPGRADE[id].group === group)} />
+          {group === 'The treasury' && <Lots />}
+          {group === SHOP && (
             <ul className="rows">
               <NewProduct />
               {products
@@ -654,8 +659,6 @@ const ShopTab = () => {
                 ))}
             </ul>
           )}
-          <Once ids={again.filter((id) => UPGRADE[id].group === group)} />
-          {group === 'The treasury' && <Lots />}
         </section>
       ))}
     </>
@@ -917,18 +920,18 @@ const FriendsTab = () => {
 
 const RivalsTab = end.part((all) => all.RivalsTab)
 const Powers = end.part((all) => all.Powers)
-const Unbought = end.part((all) => all.Unbought)
 
 const Others = () => {
-  const { once } = useOpen('rivals')
+  const { once, again } = useOpen('rivals')
   return (
     <RivalsTab>
-      {once.length > 0 && (
+      {once.length + again.length > 0 && (
         <div className="heading">
           <h2>Better at this</h2>
         </div>
       )}
       <Once ids={once} />
+      <Once ids={again} />
     </RivalsTab>
   )
 }
@@ -1171,9 +1174,50 @@ const Foot = () => {
   )
 }
 
+/**
+ * The list, and on a phone the button as well, along the bottom where a thumb already is. The list
+ * can be put away there, because it takes up half the screen.
+ */
+const Shell = ({
+  head,
+  children,
+  folded,
+  fold,
+  button = true,
+}: {
+  head: ReactNode
+  children: ReactNode
+  folded: boolean
+  fold: (folded: boolean) => void
+  button?: boolean
+}) => {
+  const phone = usePhone()
+  const shut = phone && folded
+  return (
+    <aside className="panel" aria-label="The list" data-folded={shut || undefined}>
+      {head}
+      {!shut && children}
+      {!phone && <Foot />}
+      {phone && (
+        <div className="reach">
+          {button && <Thumb />}
+          <button className="fold" aria-expanded={!shut} onClick={() => fold(!folded)}>
+            <svg viewBox="0 0 16 16" aria-hidden>
+              <path d={shut ? 'M3 10.500 8 5.500l5 5' : 'M3 5.500l5 5 5-5'} />
+            </svg>
+            {shut ? 'Open list' : 'Hide list'}
+          </button>
+        </div>
+      )}
+    </aside>
+  )
+}
+/** Sounds and starting over. There's no room for it on a phone, so it's at the end of the list. */
+const End = () => (usePhone() ? <Foot /> : null)
+
 export const Panel = () => {
-  const planet = useGame(({ state }) => state.stage === 'planet')
-  const back = useGame(({ state }) => state.stage === 'ending')
+  // It's on its way out by the ending, and it goes just as it was.
+  const planet = useGame(({ state }) => state.stage === 'planet' || state.stage === 'ending')
   const list = useGame((game) => game.tabs().join(' '))
   const tabs = list.split(' ') as Tab[]
   const [picked, setTab] = useState<Tab>('site')
@@ -1191,54 +1235,59 @@ export const Panel = () => {
     const timer = setTimeout(() => setFresh(null), 9000)
     return () => clearTimeout(timer)
   }, [fresh])
+  const theirs = useGame((game) => game.state.stage === 'planet' && boss.theirs(game))
+  const [folded, setFolded] = useState(false)
+  const shell = { folded, fold: setFolded }
   if (planet)
     return (
-      <aside className="panel" aria-label="The list">
-        <header className="hud">
-          <Own />
-          <Powers />
-        </header>
+      <Shell
+        {...shell}
+        button={theirs}
+        head={
+          <header className="hud">
+            <Own />
+            <Powers />
+          </header>
+        }
+      >
         <div className="list">
           <MineTab />
+          <End />
         </div>
-        <Foot />
-      </aside>
-    )
-  if (back)
-    return (
-      <aside className="panel" aria-label="The list">
-        <header className="hud">
-          <Figures />
-        </header>
-        <div className="list">
-          <Unbought />
-        </div>
-        <Foot />
-      </aside>
+      </Shell>
     )
   return (
-    <aside className="panel" aria-label="The list">
-      <header className="hud">
-        <Figures />
-        <Going />
-        <Unrest />
-      </header>
-      {tabs.length > 1 && (
-        <nav className="tabs" role="tablist" data-many={tabs.length}>
-          {tabs.map((one) => (
-            <button
-              key={one}
-              role="tab"
-              aria-selected={tab === one}
-              data-fresh={(fresh === one && tab !== one) || undefined}
-              onClick={() => setTab(one)}
-            >
-              {NAMES[one]}
-              <Badge tab={one} />
-            </button>
-          ))}
-        </nav>
-      )}
+    <Shell
+      {...shell}
+      head={
+        <>
+          <header className="hud">
+            <Figures />
+            <Going />
+            <Unrest />
+          </header>
+          {tabs.length > 1 && (
+            <nav className="tabs" role="tablist" data-many={tabs.length}>
+              {tabs.map((one) => (
+                <button
+                  key={one}
+                  role="tab"
+                  aria-selected={tab === one}
+                  data-fresh={(fresh === one && tab !== one) || undefined}
+                  onClick={() => {
+                    setTab(one)
+                    setFolded(false)
+                  }}
+                >
+                  {NAMES[one]}
+                  <Badge tab={one} />
+                </button>
+              ))}
+            </nav>
+          )}
+        </>
+      }
+    >
       <div className="list" key={tab}>
         {tab === 'site' && <SiteTab go={setTab} />}
         {tab === 'shop' && <ShopTab />}
@@ -1246,8 +1295,8 @@ export const Panel = () => {
         {tab === 'friends' && <FriendsTab />}
         {tab === 'rivals' && <Others />}
         {tab === 'world' && <WorldTab go={setTab} />}
+        <End />
       </div>
-      <Foot />
-    </aside>
+    </Shell>
   )
 }

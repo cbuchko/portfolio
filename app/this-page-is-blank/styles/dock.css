@@ -732,7 +732,8 @@
     font-size: 13px;
   }
   /* There isn't room here. It can still be read back afterwards. */
-  .cards:has(.phone) .aside {
+  .cards:has(.phone) .aside,
+  .lower:has(.phone) .dock {
     display: none;
   }
   .pc .btn {

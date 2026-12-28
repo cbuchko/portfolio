@@ -114,21 +114,6 @@ export type Friend = {
   spare?: number
 }
 
-/** Somebody else's website, going to whoever wants it most. It waits until we've made a bid. */
-export type Auction = {
-  id: number
-  site: number
-  stage: 'ready' | 'live' | 'won' | 'lost'
-  price: number
-  /** Whose bid it is. The others go by where they are in `buyers`. */
-  leader: 'nobody' | 'us' | number
-  buyers: { limit: number; out: boolean }[]
-  /** Seconds since the last bid. */
-  since: number
-  /** How long until somebody else has a go. */
-  next: number
-  bids: number
-}
 /** One of somebody else's websites that's ours now, or two of them stuck together. */
 export type Card = {
   id: number
@@ -155,32 +140,54 @@ export type Pull = {
 /** Whatever's being looked at. */
 export type Showing = {
   id: number
-  sort: 'box' | 'lot' | 'prize' | 'mix'
+  sort: 'box' | 'mix'
   pulls: Pull[]
   mix?: { a: Card; b: Card; made: number; fresh: boolean }
 }
-/** The fight for who's got the most visited website in the world. */
-export type Table = {
-  /** How much of everybody she's still got, from 1 down to 0. */
-  share: number
-  /** How long until each thing can be done again. */
-  waits: Record<string, number>
-  chain: number
-  chainLeft: number
-  next: number
-  said: number
-  pushed: number
-  /** How long it's been empty. */
-  over: number
-  half: boolean
-  /** What a lorry full of mugs was going to cost when it all started. */
-  mugs: number
+/** One that's being played, whoever's it is. */
+export type Played = Pick<Card, 'site' | 'with' | 'level' | 'by'>
+/** Somebody small who'd like a go. */
+export type Foe = {
+  id: number
+  hand: Played[]
+  stays: number
+  /** Whether what they've put up used to be ours. */
+  back: boolean
+}
+export type Round = {
+  /** Which of ours it was, and how it was at the time. */
+  id: number
+  ours: Played
+  /** Which of theirs, by where it is in their hand. */
+  theirs: number
+  won: boolean
+  why: 'kind' | 'rarity' | 'level' | 'even'
+}
+/** Our websites against somebody else's, best of three. The last one in their hand's the prize. */
+export type Match = {
+  id: number
+  /** `small`, or one of the ones with a name. */
+  who: string
+  hand: Played[]
+  /** Which of ours goes if we lose. She doesn't want one. */
+  stake: number | null
+  stage: 'ready' | 'pick' | 'clash' | 'over'
+  /** What they're about to play, what it looks like they're about to play, and how often that's it. */
+  plays: number
+  leans: number
+  honest: number
+  seen: boolean
+  peeks: number
+  agains: number
+  rounds: Round[]
+  got: Pull | null
+  lost: Card | null
 }
 /** One that's ours. It's either still running, or it's been closed and everybody's been sent here. */
 export type Bought = { id: number; site: number; kept: boolean; at: number }
 
 /** Everything that waits for an answer. */
-export type Wants = 'call' | 'auction' | 'speech' | 'protest'
+export type Wants = 'call' | 'speech' | 'protest'
 
 export type Speech = { id: number; crowd: number; options: number[]; left: number }
 export type Protest = { id: number; about: string; left: number }
@@ -329,18 +336,21 @@ export type GameState = {
     /** What a box costs. It only ever goes up, and only when one's been bought. */
     base: number
     showing: Showing | null
-    /** What's up at the auction. */
-    lot: { site: number; worth: number } | null
-    nextLot: number
-    /** How many have been won there. */
-    bought: number
+    /** Who's up for a match, and how long until somebody else is. */
+    foe: Foe | null
+    nextFoe: number
+    match: Match | null
+    wins: number
+    losses: number
+    /** The ones with names, and when each of them was beaten. */
+    beaten: Record<string, number>
+    tries: Record<string, number>
+    /** Everything that's been lost, until it's been won back. */
+    taken: Played[]
     /** Cash a second, evened out over the last minute or so. */
     takings: number
     /** How much cash there'd ever been, last time that was worked out. */
     counted?: number
-    auction: Auction | null
-    table: Table | null
-    lost: number
   }
   friends: Partial<Record<Who, Friend>>
   auto: boolean
@@ -402,23 +412,14 @@ export type GameEvent =
       crop?: string
       big?: boolean
     }
-  | { type: 'bid'; ours: boolean }
-  | { type: 'dropped' }
-  | { type: 'going' }
-  | { type: 'hammer'; won: boolean }
+  | { type: 'match'; what: 'start' | 'round' | 'won' | 'lost'; won?: boolean; boss?: boolean }
+  | { type: 'cared'; id: number }
   | { type: 'box'; best: number }
   | { type: 'turned'; id: number; rank: number; fresh: boolean }
   | { type: 'kept'; id: number }
   | { type: 'shut'; id: number; amount: number }
   | { type: 'set'; kind: Kind; all: boolean }
-  | { type: 'lot' }
   | { type: 'combined'; combo: string; found: boolean; rank: number }
-  | {
-      type: 'table'
-      what: 'pushed' | 'kettle' | 'kind' | 'empty' | 'won'
-      chain?: number
-      by?: number
-    }
   | { type: 'solo'; who: Who; amount: number; purse: Purse }
   | { type: 'asleep'; who: Who }
   | { type: 'woke'; who: Who }

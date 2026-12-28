@@ -94,7 +94,7 @@ export const PERKS: Record<string, Perk> = {
     does: 'Crops sell for ×1.3',
     pays: { farm: 1.3 },
   },
-  spoon: { who: 'rabbit', tier: 3, title: 'Second helping', does: 'Machines make two at a time' },
+  spoon: { who: 'rabbit', tier: 3, title: 'Second helping', does: 'Machines work twice as fast' },
   rosette: {
     who: 'rabbit',
     tier: 3,

@@ -11,9 +11,14 @@ import { baseCost, MINE, UPGRADE, type Upgrade } from '../upgrades'
  * they've saved up, and he goes after it in a new way each time they've got the better of the last.
  */
 
-export const RISES = 12.5
+export const RISES = 16
 /** When he helps himself to the visits, and how long that takes. */
-export const HELPS_HIMSELF = 8
+export const HELPS_HIMSELF = 11.4
+/** When he stops being the raccoon in the photographs, and when he's finished stopping. */
+export const TURNS = [3.6, 7.4] as const
+/** How far through that he is, from 0 to 1. */
+export const turned = ({ phase, time }: Pick<Fight, 'phase' | 'time'>) =>
+  phase === 'rising' ? Math.max(0, Math.min(1, (time - TURNS[0]) / (TURNS[1] - TURNS[0]))) : 1
 export const EMPTIES = 2.6
 
 /** What he tries, what stops it, and what stops it for good. */
@@ -349,7 +354,7 @@ export const tick = (game: Game, dt: number) => {
   const passed = (at: number) => before < at && planet.time >= at
   if (planet.phase === 'rising') {
     for (const [at, line] of RISING) if (passed(at)) game.cryOut(line)
-    if (passed(5.4)) game.emit({ type: 'boss', what: 'landed' })
+    if (passed(TURNS[1] + 0.1)) game.emit({ type: 'boss', what: 'landed' })
     if (planet.time > RISES) go(game, 'on')
     return
   }

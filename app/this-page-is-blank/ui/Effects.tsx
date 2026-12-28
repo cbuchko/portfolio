@@ -1,3 +1,4 @@
+import * as boss from '../game/jobs/boss'
 import * as farm from '../game/jobs/farm'
 import * as friends from '../game/jobs/friends'
 import { useEffect, useRef, useState, type RefObject } from 'react'
@@ -22,6 +23,10 @@ const SHINES = [
 /** When two of them hit each other, and when what's left can be seen. The styles go by these as well. */
 const HOLDS = 1900
 const SHOWS = 2800
+/** When the two in a battle meet. */
+export const CLASHES = 620
+/** Milliseconds before the same thing's worth hearing again, when nobody did it. */
+const ONCE_EVERY = 1500
 const BITS = ['#ffd23e', '#ff5fa8', '#2f6fed', '#22b573', '#ffffff']
 
 /** A box round whatever just changed, the way a design program would show it. */
@@ -131,6 +136,7 @@ export const Effects = ({
   const sold = useRef(0)
   const quiet = useRef<Partial<Record<Who, number>>>({})
   const pressing = useRef({ amount: 0, at: 0 })
+  const heard = useRef<Record<string, number>>({})
   // The tune's played better as the page is, and then it's played by somebody else.
   const tune = useGame((now): Tune => {
     if (now.shows('crown')) return 8
@@ -208,6 +214,13 @@ export const Effects = ({
     }
     /** Whether it was them that did it, just now, and not somebody who works here. */
     const handled = () => performance.now() - pressed.current < 200
+    /** Things that happen by themselves can be heard, but never one on top of another. */
+    const now = (what: 'popup' | 'broke' | 'idea' | 'ring' | 'speaks' | 'tells' | 'asked') => {
+      const time = performance.now()
+      if (time - (heard.current[what] ?? -Infinity) < ONCE_EVERY) return
+      heard.current[what] = time
+      sound[what]()
+    }
     const flash = ({ x, y }: { x: number; y: number }) =>
       made.burst(x, y, 14, ['#ffffff', '#fff6d0'], {
         speed: 260,
@@ -262,7 +275,7 @@ export const Effects = ({
             : from === 'farm'
               ? pointer
               : at(from === 'call' ? '.phone' : `[data-ad="${from.slice(3)}"]`)
-          sound.coin()
+          if (handled()) sound.coin()
           if (spot) {
             made.say(spot.x, spot.y, `+${money(amount)}`, '#1fa34a', 24)
             made.burst(spot.x, spot.y, 12, MONEY, { speed: 240, size: 7 })
@@ -295,18 +308,17 @@ export const Effects = ({
       }
       case 'bought': {
         // Whatever gets bought for them gets bought quietly.
-        if (event.first || !UPGRADE[event.id]?.grows) sound.buy()
-        else if (handled()) sound.again()
+        if (!handled()) {
+          // Nothing.
+        } else if (event.first || !UPGRADE[event.id]?.grows) sound.buy()
+        else sound.again()
         if (event.id === 'photo' && !event.first && at('.walker[data-who="cat"]') && !handled())
           flash(at('.walker[data-who="cat"]')!)
         break
       }
       case 'farm': {
         const { what, byHand, big, crop } = event
-        if (!byHand) {
-          if (what === 'made' && made.middle('.kitchen')) sound.made()
-          break
-        }
+        if (!byHand) break
         const { x, y } = pointer
         if (what === 'pick') {
           sound.pluck(game.state.farm.picked, big)
@@ -314,7 +326,7 @@ export const Effects = ({
             x,
             y - 24,
             big
-              ? `Enormous ${farm.nameOf(crop!).toLowerCase()}! +5`
+              ? `Enormous ${farm.nameOf(crop!).toLowerCase()}! +3`
               : `+1 ${farm.nameOf(crop!).toLowerCase()}`,
             big ? '#f08a24' : '#2f8f3a',
             big ? 28 : 17
@@ -345,7 +357,7 @@ export const Effects = ({
         if (event.stage === 'planet') sound.planet()
         break
       case 'broke':
-        if (!friends.solo(game, 'mole')) sound.broke()
+        if (!friends.solo(game, 'mole')) now('broke')
         break
       case 'fixed': {
         if (event.byHand && event.lucky) sound.feature()
@@ -365,16 +377,18 @@ export const Effects = ({
         break
       }
       case 'idea':
-        sound.idea()
+        if (!friends.solo(game, 'pigeon')) now('idea')
         break
       case 'published': {
         const spot = at('.desk') ?? at('.dock')
         if (!event.worked) {
-          sound.wrong()
+          if (handled()) sound.wrong()
           if (spot) made.say(spot.x, Math.max(80, spot.y - 20), 'Nobody believed it', '#e2503f', 22)
           break
         }
-        if (event.nerve === 2) sound.feature()
+        if (!handled()) {
+          // Gus did it.
+        } else if (event.nerve === 2) sound.feature()
         else sound.good()
         if (spot)
           made.burst(spot.x, Math.max(80, spot.y), 14 + event.nerve * 22, BITS, {
@@ -389,7 +403,7 @@ export const Effects = ({
         if (event.byHand) sound.key()
         break
       case 'ringing':
-        sound.ring()
+        if (!friends.solo(game, 'parrot')) now('ring')
         break
       case 'raised': {
         sound.raise()
@@ -403,22 +417,30 @@ export const Effects = ({
         if (spot) made.burst(spot.x, spot.y, 30, MONEY, { speed: 320, up: 80, size: 7 })
         break
       }
-      case 'bid':
-        if (event.ours) sound.raise()
-        else sound.asked()
+      case 'match': {
+        if (event.what === 'round') {
+          // They've got to hit each other first.
+          setTimeout(() => {
+            sound.clash(!!event.won)
+            const spot = at('.clash')
+            if (spot && event.won)
+              made.burst(spot.x, spot.y, 34, BITS, { speed: 420, up: 90, size: 7 })
+          }, CLASHES)
+        } else if (event.what === 'won') {
+          sound.milestone()
+          const spot = at('.battle') ?? pointer
+          made.burst(spot.x, spot.y * 0.8, event.boss ? 110 : 50, BITS, {
+            speed: event.boss ? 620 : 420,
+            up: 180,
+            size: 8,
+          })
+        }
         break
-      case 'dropped':
-        sound.walk()
-        break
-      case 'going':
-        sound.impact(5)
-        break
-      case 'hammer': {
-        const spot = at('.room')
-        sound.impact(1)
-        if (!event.won) break
-        sound.milestone()
-        if (spot) made.burst(spot.x, spot.y, 46, BITS, { speed: 420, up: 150, size: 8 })
+      }
+      case 'cared': {
+        sound.raise()
+        const { x, y } = pointer
+        made.burst(x, y, 16, ['#ffd23e', '#ffffff'], { speed: 220, up: 70, size: 6 })
         break
       }
       case 'box':
@@ -480,24 +502,8 @@ export const Effects = ({
         }, SHOWS)
         break
       }
-      case 'table': {
-        const { x, y } = pointer
-        if (event.what === 'pushed') {
-          sound.streak(Math.min(8, event.chain ?? 1))
-          const many = Math.round((event.by ?? 0) * 1000) / 10
-          made.say(x, y - 26, `+${many}%`, '#ffb52e', 18 + 4 * Math.min(5, event.chain ?? 1))
-        } else if (event.what === 'kettle') sound.kettle()
-        else if (event.what === 'kind') sound.nan()
-        else if (event.what === 'empty') sound.hush(6)
-        else {
-          sound.feature()
-          const spot = at('.name') ?? { x: innerWidth / 3, y: innerHeight / 3 }
-          made.burst(spot.x, spot.y, 90, BITS, { speed: 560, up: 220, size: 9 })
-        }
-        break
-      }
       case 'hungup': {
-        sound.hangUp()
+        if (!friends.solo(game, 'parrot')) sound.hangUp()
         const spot = at('.phone')
         if (spot) made.say(spot.x, spot.y, 'They hung up', '#e2503f', 24)
         break
@@ -535,50 +541,48 @@ export const Effects = ({
       case 'said':
         // Out there he's got a voice of his own.
         if (game.state.stage === 'planet' || game.state.stage === 'ending') break
-        if (event.beat) sound.tells()
-        else sound.speaks()
-        break
-      case 'soldout':
-        if (!friends.solo(game, 'goose')) sound.asked()
-        break
-      case 'asleep':
-        sound.asked()
-        break
-      case 'woke':
-        sound.good()
+        now(event.beat ? 'tells' : 'speaks')
         break
       case 'popup':
-        if (!friends.solo(game, 'frog')) sound.popup()
+        if (!friends.solo(game, 'frog')) now('popup')
         break
+      case 'soldout':
+        if (!friends.solo(game, 'goose')) now('asked')
+        break
+      case 'asleep':
       case 'speech':
-        sound.asked()
-        break
-      case 'cheered':
-        if (event.good) sound.good()
+        now('asked')
         break
       case 'protest':
-        sound.broke()
+        now('broke')
+        break
+      case 'woke':
+        if (handled()) sound.good()
+        break
+      case 'cheered':
+        if (event.good && handled()) sound.good()
         break
       case 'settled':
-        if (event.listened) sound.good()
-        else sound.impact(3)
+        if (handled()) sound.good()
         break
       case 'boss': {
         const view = at('.view') ?? { x: innerWidth / 2, y: innerHeight / 2 }
         if (event.what === 'attack') {
+          // Not once it's being stopped for them. There'd be no end of it.
+          if (game.has(boss.TRICKS[event.sort!].always)) break
           if (event.sort === 'swipe') sound.reach()
           else if (event.sort === 'windows') sound.popup()
           else sound.roar()
         } else if (event.what === 'landed') sound.impact(0.6)
-        else if (event.what === 'shut') sound.snap()
         else if (event.what === 'slipped') sound.impact(0.8)
+        else if (event.what === 'shut') sound.snap()
         else if (event.what === 'took') {
           // It comes out of what they've got, and it goes to him.
           const from = at('.purse-main dd')
           if (from)
             made.say(Math.max(from.x, 84), from.y, `−${short(event.amount!)}`, '#ff5b3a', 26, -120)
         } else if (event.what === 'countered') {
-          sound.fixed()
+          if (handled()) sound.fixed()
           made.burst(view.x, view.y * 0.7, 40, ['#ffffff', '#8fc4ff'], {
             speed: 460,
             size: 6,

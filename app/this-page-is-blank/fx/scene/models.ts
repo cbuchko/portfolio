@@ -83,13 +83,36 @@ const raccoon = (
   }
 }
 
+/** One piece of metal, bent round, with its points cut out of the top of it. */
 const crown = (s: Shape, y: number, r: number) => {
-  s.tube(0, y, 0, r * 0.92, r, r * 0.5, GOLD, METAL, 16)
-  for (let at = 0; at < 7; at++) {
-    const turn = (at / 7) * Math.PI * 2
-    const [x, z] = [Math.sin(turn) * r * 0.92, Math.cos(turn) * r * 0.92]
-    s.tube(x, y + r * 0.45, z, r * 0.27, 0, r * 0.62, GOLD, METAL, 5)
-    s.ball(x, y + r * 1.08, z, r * 0.1, r * 0.1, r * 0.1, RED, METAL, 6)
+  const many = 8
+  const parts = many * 4
+  const wall = r * 0.07
+  const spot = (at: number, wide: number, h: number): [number, number, number] => {
+    const turn = (at / parts) * Math.PI * 2
+    return [Math.sin(turn) * wide, y + h, Math.cos(turn) * wide]
+  }
+  // It opens out as it goes up.
+  const out = (h: number) => r * 0.92 + h * 0.16
+  const top = (at: number) => r * (0.5 + 0.62 * (1 - Math.abs((at % 4) - 2) / 2) ** 1.25)
+  for (let at = 0; at < parts; at++) {
+    const [low, high] = [top(at), top(at + 1)]
+    const [a, b] = [spot(at, out(0), 0), spot(at + 1, out(0), 0)]
+    const [c, d] = [spot(at + 1, out(high), high), spot(at, out(low), low)]
+    const [e, f] = [spot(at + 1, out(high) - wall, high), spot(at, out(low) - wall, low)]
+    const [g, h] = [spot(at, out(0) - wall, 0), spot(at + 1, out(0) - wall, 0)]
+    s.face([a, b, c, d], GOLD, METAL)
+    s.face([h, g, f, e], DEEP_GOLD, METAL)
+    s.face([d, c, e, f], GOLD, METAL)
+  }
+  // The rims, top and bottom of the band.
+  s.tube(0, y - r * 0.02, 0, r * 0.98, r * 0.99, r * 0.1, GOLD, METAL, parts)
+  s.tube(0, y + r * 0.34, 0, r * 1.02, r * 1.03, r * 0.07, GOLD, METAL, parts)
+  for (let at = 0; at < many; at++) {
+    const [x, tip, z] = spot(at * 4 + 2, out(r * 1.12) - wall / 2, r * 1.14)
+    s.ball(x, tip, z, r * 0.09, r * 0.09, r * 0.09, GOLD, METAL, 8)
+    const [gx, gy, gz] = spot(at * 4 + 2, out(r * 0.2), r * 0.21)
+    s.ball(gx, gy, gz, r * 0.09, r * 0.1, r * 0.09, at % 2 ? '#2f6f9f' : RED, METAL, 8)
   }
 }
 

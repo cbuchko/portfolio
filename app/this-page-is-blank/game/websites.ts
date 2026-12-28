@@ -356,12 +356,36 @@ export const KITCHEN = WEBSITES.length - 1
 export const website = (index: number) => WEBSITES[index]
 export const rank = (index: number) => RARITIES.indexOf(WEBSITES[index].rarity)
 
-/** Who else is bidding, and what they do when they've had enough. */
-export const BUYERS = [
-  { name: 'The lady in the hat', out: 'puts her paddle in her bag' },
-  { name: 'Fernwick Petroleum', out: 'goes to make a call' },
-  { name: 'A man with two phones', out: 'shakes both of them' },
-] as const
+/** What each kind beats. It goes all the way round, so there isn't a best one. */
+export const BEATS: Record<Kind, Kind> = {
+  pictures: 'news',
+  news: 'town',
+  town: 'shops',
+  shops: 'pictures',
+}
+type One = { site: number; with?: number }
+export const kindsOf = ({ site, with: other }: One): Kind[] => [
+  ...new Set([site, other ?? site].map((one) => website(one).kind)),
+]
+/** One website beats one kind. Two of them stuck together beat two, whatever they were. */
+export const beatenBy = (one: One): Kind[] => {
+  const beats = new Set(kindsOf(one).map((kind) => BEATS[kind]))
+  if (one.with !== undefined && beats.size < 2) beats.add(BEATS[[...beats][0]])
+  return EVERY_KIND.filter((kind) => beats.has(kind))
+}
+/** And there's only ever one kind that beats it. */
+export const weakTo = (one: One): Kind => {
+  const own = kindsOf(one)
+  if (one.with === undefined) return EVERY_KIND.find((kind) => BEATS[kind] === own[0])!
+  const beats = beatenBy(one)
+  const rest = EVERY_KIND.filter((kind) => !beats.includes(kind))
+  return rest.find((kind) => !own.includes(kind)) ?? rest[rest.length - 1]
+}
+/** Whether the first of them's the one the second doesn't want to see. */
+export const trumps = (one: One, other: One) =>
+  other.with === undefined
+    ? beatenBy(one).includes(website(other.site).kind)
+    : kindsOf(one).includes(weakTo(other))
 
 /** What each thing's called when it's stuck on to something else: in front of it, and behind it. */
 const STUCK: Record<Motif, [before: string, after: string]> = {

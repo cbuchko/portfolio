@@ -5,7 +5,7 @@ import type { Card, GameState, Shut } from './types'
 import { comboOf, website } from './websites'
 
 /** What the game used to be called. Changing it would lose everybody's save. */
-const KEY = 'portfolio-clicker'
+export const KEY = 'portfolio-clicker'
 
 /** What the old repeat items are now. */
 const WAS = {
@@ -21,6 +21,8 @@ const WAS = {
   discolights: 'maze',
   course: 'camera',
   stream: 'camera',
+  paddle: 'hearing',
+  whispers: 'peek',
 }
 
 /** What they used to be: a list of websites, and which of them had been taped together. */
@@ -48,7 +50,7 @@ const collected = ({ rivals }: GameState, { sites = [], mashes = [] }: Owned) =>
     seen: {} as Record<number, number>,
     combos: {} as Record<string, number>,
     boxes: Math.ceil(sites.length / 3),
-    auction: null,
+    match: null,
     showing: null,
   }
   for (const { id, site, kept, at } of sites) {
@@ -183,7 +185,7 @@ export const forget = () => {
 }
 
 /** Kept apart from the game, because it's still true after they've started another one. */
-const ENDED = 'portfolio-clicker-finished'
+export const ENDED = 'portfolio-clicker-finished'
 export const finished = () => {
   try {
     return localStorage.getItem(ENDED) !== null

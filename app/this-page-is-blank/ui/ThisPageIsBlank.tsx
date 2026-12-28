@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import * as blogging from '../game/jobs/blog'
 import * as bugs from '../game/jobs/bugs'
 import { short } from '../game/numbers'
-import type { Nerve } from '../game/types'
+import type { GameState, Nerve } from '../game/types'
 import type { Stage } from '../fx/stage'
 import * as boss from '../game/jobs/boss'
 import { Dock } from './Dock'
@@ -25,7 +25,10 @@ const nothing = () => () => {}
 const PICKS = UPGRADES.filter(({ picks }) => picks).map(({ id }) => id)
 const BossView = late.end.part((all) => all.BossView)
 const Cards = late.end.part((all) => all.Cards)
+const Battle = late.end.part((all) => all.Battle)
 const Rewind = late.end.part((all) => all.Rewind)
+/** For trying things out. It isn't in what gets put on the internet. */
+const Cheats = process.env.NODE_ENV === 'development' ? lazy(() => import('../dev/Cheats')) : null
 
 const Welcome = () => {
   const runner = useRunner()
@@ -157,6 +160,7 @@ const Game = () => {
                 <Walkers small={small} />
                 <Pinned small={small} />
                 <Cards />
+                <Battle />
               </>
             )}
             <Dock small={small || stage === 'planet'} />
@@ -179,12 +183,15 @@ export const ThisPageIsBlank = () => {
     () => true,
     () => false
   )
-  const [go, setGo] = useState(0)
-  return here ? <Start key={go} again={() => setGo(go + 1)} /> : <div className="outside" />
+  const [now, setNow] = useState<{ go: number; given?: GameState }>({ go: 0 })
+  if (!here) return <div className="outside" />
+  const again = (given?: GameState) => setNow(({ go }) => ({ go: go + 1, given }))
+  return <Start key={now.go} again={again} given={now.given} />
 }
 
-const Start = ({ again }: { again: () => void }) => {
-  const [runner] = useState(() => new Runner(again))
+type Starts = { again: (given?: GameState) => void; given?: GameState }
+const Start = ({ again, given }: Starts) => {
+  const [runner] = useState(() => new Runner(again, given))
   const [ready, setReady] = useState(() => runner.fresh || late.isHere())
   useEffect(() => {
     if (ready) return late.fetchTheRest()
@@ -203,6 +210,11 @@ const Start = ({ again }: { again: () => void }) => {
   return (
     <RunnerContext value={runner}>
       <Game />
+      {Cheats && (
+        <Suspense>
+          <Cheats />
+        </Suspense>
+      )}
     </RunnerContext>
   )
 }

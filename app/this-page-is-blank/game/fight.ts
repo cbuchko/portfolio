@@ -10,11 +10,12 @@ import type { Sort } from './types'
 /** When he says it, in seconds from when he gets the crown. */
 export const RISING: [at: number, text: string][] = [
   [
-    3.4,
+    1.2,
     'There. Every single person down there gets up when I tell them to, and they go to bed when I tell them to.',
   ],
+  [7.8, 'That’s better. It was getting very tight in there.'],
   [
-    8,
+    11.4,
     'I’ll take those visits off you now. You’ve been a very good pair of hands, and I’ve got four billion others.',
   ],
 ]

@@ -1,13 +1,48 @@
 /*
  * The cards. They're real things, printed and cut out, so they've got a thickness and an edge, and the
- * better ones are printed on something that catches the light. Everything on one is sized by how wide
- * it is, so it's the same card in the hand, in the list and at the auction.
+ * better ones are printed on something that catches the light. What kind it is goes right across the
+ * top in its own colour, what it does is in the middle, and what it beats is along the bottom.
+ * Everything on one is sized by how wide it is.
  */
+:is(.pc, .card) [data-kind='pictures'],
+.card[data-kind='pictures'] {
+  --kind: #0b7580;
+}
+:is(.pc, .card) [data-kind='news'],
+.card[data-kind='news'] {
+  --kind: #b5341a;
+}
+:is(.pc, .card) [data-kind='shops'],
+.card[data-kind='shops'] {
+  --kind: #946000;
+}
+:is(.pc, .card) [data-kind='town'],
+.card[data-kind='town'] {
+  --kind: #3150b8;
+}
+.kind-tag {
+  display: inline-flex;
+  gap: 0.35em;
+  align-items: center;
+  padding: 0.12em 0.5em 0.16em 0.4em;
+  border-radius: 0.35em;
+  background: var(--kind);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.kind-tag:not(:has(svg + *)):is([title]) {
+  vertical-align: baseline;
+}
+.kind-sign {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
 .card {
-  --edge: #d8d2c4;
-  --edge-dark: #aaa28f;
-  --tint: #dcebea;
-  --stamp: #1d6570;
+  --edge: #cfc8b8;
   position: relative;
   display: block;
   overflow: hidden;
@@ -18,18 +53,6 @@
   line-height: 1.15;
   text-align: left;
   container-type: inline-size;
-}
-.card[data-kind='news'] {
-  --tint: #f2ded4;
-  --stamp: #97371f;
-}
-.card[data-kind='shops'] {
-  --tint: #f5e8bd;
-  --stamp: #80590a;
-}
-.card[data-kind='town'] {
-  --tint: #dde4f3;
-  --stamp: #34508f;
 }
 .card[data-rank='1'] {
   --edge: linear-gradient(125deg, #8fa9c4, #e6eef7 28%, #9db6d0 52%, #f3f8fd 72%, #87a2be);
@@ -43,78 +66,92 @@
 .card-in {
   display: flex;
   flex-direction: column;
-  height: calc(140cqi - 9cqi);
-  margin: 4.5cqi;
-  padding: 3.6cqi 4cqi 3cqi;
+  height: calc(140cqi - 8cqi);
+  margin: 4cqi;
+  overflow: hidden;
   border-radius: 3.4cqi;
-  background: linear-gradient(var(--tint), #fffdf7 78%);
+  background: #fffdf7;
   box-shadow: inset 0 0 0 0.6cqi rgb(0 0 0 / 0.22);
 }
-.card-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 3cqi;
-  align-items: end;
-  height: 17cqi;
+.card-kind {
+  display: flex;
+  flex: none;
 }
-.card-top b {
-  overflow: hidden;
-  max-height: 17cqi;
+.card-kind > span {
+  display: flex;
+  flex: 1;
+  gap: 2cqi;
+  align-items: center;
+  justify-content: center;
+  padding: 1.6cqi 2cqi 2cqi;
+  background: var(--kind);
+  color: #fff;
   font-size: 7.4cqi;
-  font-stretch: 80%;
   font-weight: 750;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-}
-.card-top em {
-  color: var(--stamp);
-  font-size: 9.6cqi;
-  font-stretch: 85%;
-  font-style: normal;
-  font-weight: 800;
 }
 .card-art {
+  position: relative;
   display: block;
-  margin-top: 2.6cqi;
-  border: 1.6cqi solid #fff;
+  margin: 3cqi 4cqi 0;
   box-shadow: 0 0 0 0.6cqi rgb(0 0 0 / 0.35);
 }
 .card .mini-site,
 .card .mashed .mini-site:nth-child(n) {
   border-radius: 0;
 }
-.card-kind {
-  display: flex;
-  gap: 1.6cqi;
-  align-items: center;
-  margin-top: 3cqi;
-  color: var(--stamp);
+.card-level {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 0.8cqi 2.4cqi 1cqi;
+  background: #1d1b22;
+  color: #fff;
   font-size: 6.4cqi;
+  font-style: normal;
+  font-weight: 750;
+}
+.card-name {
+  display: block;
+  margin: 2.6cqi 4.5cqi 0;
+  overflow: hidden;
+  font-size: 8cqi;
+  font-stretch: 82%;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.card-rank {
+  display: flex;
+  gap: 1.4cqi;
+  align-items: center;
+  margin: 1.2cqi 4.5cqi 0;
+  color: #55504f;
+  font-size: 6cqi;
   font-weight: 700;
 }
-.kind-sign {
-  width: 1.15em;
-  height: 1.15em;
-  fill: currentColor;
+.card-adds {
+  display: block;
+  margin: 0.4cqi 4.5cqi 0;
+  color: #0c6a35;
+  font-size: 7cqi;
+  font-weight: 700;
 }
-.card-kind i {
-  margin-left: auto;
-  padding: 0.6cqi 2.4cqi;
-  border-radius: 99px;
-  background: var(--stamp);
-  color: #fff;
-  font-size: 5.6cqi;
-  font-style: normal;
+.card-adds b {
+  font-size: 9.6cqi;
+  font-stretch: 85%;
+  font-weight: 800;
 }
 .card-says {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 1cqi;
+  gap: 0.6cqi;
   justify-content: center;
-  padding: 1cqi 0;
-  font-size: 6.6cqi;
-  line-height: 1.25;
+  min-height: 0;
+  margin: 0 4.5cqi;
+  font-size: 6.8cqi;
+  line-height: 1.2;
   text-wrap: balance;
 }
 .card-says > span {
@@ -123,21 +160,28 @@
 .card-says strong {
   font-weight: 750;
 }
-.card-foot {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 1.8cqi;
+.card-fights {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 2cqi;
+  margin-top: auto;
+  padding: 2cqi 4cqi 3cqi;
   border-top: 0.5cqi solid rgb(0 0 0 / 0.16);
-  color: #55504f;
-  font-size: 5.2cqi;
+  font-size: 6.2cqi;
 }
-.card-foot span:last-child {
+.card-fights > span {
   display: flex;
-  gap: 1.4cqi;
-  align-items: center;
-  font-weight: 700;
+  flex-wrap: wrap;
+  gap: 1cqi;
+}
+.card-fights small {
+  width: 100%;
+  color: #55504f;
+  font-size: 5.8cqi;
 }
 .mark {
+  flex: none;
   width: 1.1em;
   height: 1.1em;
   fill: #8f8877;
@@ -173,45 +217,48 @@
   transition: transform 0.12s linear;
 }
 
-/* In a list there's only room for the picture, the name and how good it is. */
+/* In a list it's the same things in the same places, only fewer words. */
 .card[data-small] .card-in {
   height: auto;
-  padding: 4cqi 5cqi 4.5cqi;
 }
-.card[data-small] .card-top {
-  grid-template-columns: 1fr;
-  gap: 0;
-  height: 27cqi;
+.card[data-small] .card-kind > span {
+  font-size: 11cqi;
 }
-.card[data-small] .card-top b {
-  order: 2;
-  height: 21cqi;
-  max-height: none;
-  margin-top: 1cqi;
+.card[data-small] .card-art {
+  margin: 3cqi 5cqi 0;
+}
+.card[data-small] .card-level {
+  font-size: 9.4cqi;
+}
+.card[data-small] .card-name {
+  height: 21.5cqi;
+  margin: 2.6cqi 5cqi 0;
+  font-size: 9.8cqi;
+  font-stretch: 78%;
+  line-height: 1.08;
+  text-wrap: wrap;
+}
+.card[data-small] :is(.card-adds, .card-rank) {
+  height: 14cqi;
+  margin: 1cqi 5cqi 0;
   font-size: 9.6cqi;
-  font-stretch: 75%;
+  line-height: 14cqi;
 }
-.card[data-small] .card-top em {
-  position: absolute;
-  right: 6cqi;
-  bottom: 5.5cqi;
+.card[data-small] .card-adds b {
   font-size: 13cqi;
 }
-.card[data-small] .card-kind {
-  height: 13cqi;
-  margin-top: 4cqi;
-  font-size: 12cqi;
+.card[data-small] .card-fights {
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: 1cqi;
+  padding: 1.6cqi 5cqi 3cqi;
+  font-size: 9.6cqi;
 }
-.card[data-small] .card-kind .mark {
-  order: -1;
+.card[data-small] .card-fights > span {
+  flex-wrap: wrap;
 }
-.card[data-small] .card-kind i {
-  position: absolute;
-  top: 31cqi;
-  right: 5cqi;
-  z-index: 1;
-  padding: 1cqi 3.5cqi;
-  font-size: 8.5cqi;
+.card[data-small] .card-fights small {
+  font-size: 8.6cqi;
 }
 .card[data-shut] {
   filter: saturate(0.35) brightness(0.86);
@@ -808,8 +855,8 @@
 /* ———————————————————————————————————————————————— the list */
 .pile {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
 }
 .pc .pile button {
   display: block;
@@ -825,28 +872,77 @@
   outline-offset: 1px;
 }
 .pile .gap {
-  min-height: 118px;
+  min-height: 150px;
   border: 1.5px dashed var(--bar-line);
   border-radius: 8px;
 }
+/* It stays in sight however far down the list whatever's been picked is. */
 .holding {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
   display: grid;
   gap: 10px;
   margin-top: 10px;
-  padding: 12px;
-  border-radius: 11px;
+  padding: 14px;
+  border: 1px solid var(--bar-line);
+  border-radius: 12px;
   background: var(--bar-fill);
+  box-shadow: 0 -8px 26px rgb(0 0 0 / 0.16);
   line-height: 1.3;
   animation: card-in 0.25s both;
 }
 .holding p b {
   display: block;
-  font-size: 17px;
+  margin-right: 28px;
+  font-size: 18px;
 }
-.holding p span {
+.holding p span:not(.kind-tag) {
   display: block;
   color: var(--bar-soft);
   font-size: 14px;
+}
+.pc .holding-shut {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--bar-soft);
+  font-size: 22px;
+  line-height: 1;
+}
+.pc .holding-shut:hover {
+  background: var(--bar-line);
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 12px;
+  font-size: 14px;
+}
+.facts dt {
+  color: var(--bar-soft);
+}
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  font-weight: 600;
+}
+.facts dd em + em::before {
+  content: 'and ';
+  color: var(--bar-soft);
+  font-weight: 400;
+}
+.pc .holding-do button[data-care] {
+  grid-column: 1 / -1;
+  border-color: var(--gold);
+}
+.pc .holding-do button[aria-disabled='true'] {
+  opacity: 0.55;
 }
 .holding em {
   color: var(--cash);
@@ -881,23 +977,53 @@
   font-size: 13px;
 }
 
-.pc .for-sale {
-  grid-template-columns: 84px minmax(0, 1fr) auto;
+/* ———————————————————————————————————————————————— who's up for a battle */
+.pc .foe {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
 }
-.for-sale .what small {
+.foe .what small {
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+}
+.foe-has {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 2px 0;
+  font-size: 13px;
+}
+.foe-go {
+  align-self: center;
+  padding: 8px 14px 9px;
+  border-radius: 8px;
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.foe-next {
+  padding: 10px 0 4px;
+  color: var(--bar-soft);
+}
+.circle {
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   align-items: center;
-  font-size: 13px;
-  font-weight: 600;
-}
-.for-sale mark {
-  padding: 1px 7px 2px;
-  border-radius: 5px;
-  background: var(--gold);
-  color: var(--bar);
+  margin-top: 10px;
   font-size: 12px;
-  font-weight: 700;
+}
+.circle > span:first-child {
+  width: 100%;
+  color: var(--bar-soft);
+  font-size: 13px;
+}
+.circle i {
+  margin-right: 5px;
+  color: var(--bar-soft);
+  font-style: normal;
 }
 
 .album {
@@ -951,11 +1077,34 @@
 .album ol li[data-found] {
   border: 2px solid var(--rim);
 }
+.pc .album ol button {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+.album ol li:has([aria-pressed='true']) {
+  outline: 2px solid var(--go);
+  outline-offset: 1px;
+}
+.album > li > .album-about {
+  display: block;
+  margin: 6px 0 0;
+}
+.album-about span {
+  display: block;
+}
 .album .mini-site {
   border-radius: 2px;
 }
 
 @media (max-width: 860px) {
+  /* Over the bottom of the list, where it can be got at. */
+  .pc div.holding {
+    position: fixed;
+    inset: auto 8px calc(78px + env(safe-area-inset-bottom));
+    z-index: 5;
+  }
   .opening {
     padding-bottom: 116px;
   }
@@ -982,6 +1131,6 @@
   }
 }
 /* One thing at a time. Writing and mending can wait until the cards are put away. */
-.view:has(> .opening) :is(.lower > .cards, .desk) {
+.view:has(> :is(.opening, .battle)) :is(.lower > .cards, .desk) {
   visibility: hidden;
 }

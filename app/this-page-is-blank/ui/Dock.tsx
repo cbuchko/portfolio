@@ -166,6 +166,7 @@ export const Dock = ({ small }: { small: boolean }) => {
   const mood = useGame(({ state }) => state.line.mood)
   const crowned = useGame((game) => game.shows('crown') && !game.shows('u-election'))
   const back = useGame(({ state }) => state.stage === 'ending')
+  const late = useGame(({ state }) => state.stage === 'planet' || state.stage === 'ending')
   const beat = useGame((game) => !!game.state.line.beat && game.telling())
   const [history, setHistory] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -196,11 +197,14 @@ export const Dock = ({ small }: { small: boolean }) => {
       <div className="lower">
         <div className="cards">
           <div className="cards-left">
-            <div className="broken-list">
-              <SoldOut />
-              <Asleep />
-              <Broken small={small} />
-            </div>
+            {/* It's a bit late to be putting anything right once he's got a crown on. */}
+            {!late && (
+              <div className="broken-list">
+                <SoldOut />
+                <Asleep />
+                <Broken small={small} />
+              </div>
+            )}
             <Wanted />
             {history && <History close={() => setHistory(false)} />}
           </div>

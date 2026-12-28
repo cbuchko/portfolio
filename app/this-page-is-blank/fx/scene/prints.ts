@@ -1,4 +1,5 @@
-import { drawFace, drawPhoto, drawRaccoon } from '../photos'
+import { drawPhoto } from '../photos'
+import { drawFace, drawRaccoon } from '../rummage'
 
 /** Everything that's printed on anything out there, on one big sheet. */
 

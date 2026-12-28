@@ -9,6 +9,10 @@ import { between, chance, deal, newId, pick } from '../random'
 
 const EVERY = 55
 const QUICKEST = 12
+/** How gently it goes on the offer instead, once the phone can't ring any more than it does. */
+const GENTLY = 0.4
+/** What an offer's worth when nobody had to talk to anybody to get it. */
+const ALONE = 0.25
 const SORTS = Object.keys(TEMPERS) as Temper[]
 
 type Move = 'ask' | 'flatter' | 'bluff'
@@ -41,7 +45,7 @@ export const upfront = (game: Game, offer: number) =>
   offer *
   Math.max(game.cash() * 20, shop.takes(game) * 28) *
   game.pays('sponsors') *
-  Math.max(1, QUICKEST / often(game)) *
+  Math.max(1, QUICKEST / often(game)) ** GENTLY *
   (friends.perk(game, 'upfront') ? 3 : 1)
 export const retainer = (game: Game, offer: number) =>
   offer *
@@ -135,7 +139,7 @@ const takeIt = (game: Game, call: Call) => {
   const { friends: here } = game.state
   const offer = call.offer * friends.haggles(here.parrot!.level)
   join(game, call.brand, offer)
-  const amount = upfront(game, offer)
+  const amount = upfront(game, offer) * ALONE
   game.bank('', amount)
   rest(game)
   game.work()

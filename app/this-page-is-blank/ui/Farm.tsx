@@ -206,6 +206,7 @@ const Bed = ({ at }: { at: number }) => {
 const Field = () => {
   const many = useGame(farm.beds)
   const alone = useGame(farm.runs)
+  const short = useGame(farm.short)
   const more = useGame((game) => farm.PLOTS_EACH - (game.count('plot') % farm.PLOTS_EACH))
   const tending = useTending()
   const under = ({ clientX, clientY }: PointerEvent) =>
@@ -237,7 +238,7 @@ const Field = () => {
       </div>
       <p className="farm-says">
         {alone
-          ? `${FRIEND_NAMES.rabbit} sees to all of this. You only pick what goes in.`
+          ? `${FRIEND_NAMES.rabbit} grows what your kitchen needs first${short ? ` (${farm.nameOf(short).toLowerCase()} now)` : ''}, then whatever you pick below.`
           : many < farm.MOST_BEDS
             ? `${more} more ${more === 1 ? 'plot' : 'plots'} for another bed`
             : 'Click or drag to plant, water and pick'}
@@ -314,8 +315,6 @@ const Barn = () => {
   const { act } = useRunner()
   const goods = useGame(({ state }) => farm.GOODS.filter((id) => state.farm.barn[id]).join())
   const all = useGame((game) => farm.comesTo(game))
-  const alone = useGame(farm.runs)
-  if (alone) return null
   return (
     <section>
       <div className="heading">
@@ -342,8 +341,7 @@ const Barn = () => {
 const Machine = ({ id }: { id: string }) => {
   const { act } = useRunner()
   const { name, from } = farm.RECIPE[id]
-  const on = useGame((game) => farm.isOn(game, id) || farm.runs(game))
-  const alone = useGame(farm.runs)
+  const on = useGame((game) => farm.isOn(game, id))
   const part = useGame(({ state }) => Math.round((state.farm.making[id] ?? 0) * 40) / 40)
   const pays = useGame((game) => money(farm.price(game, id)))
   return (
@@ -359,17 +357,15 @@ const Machine = ({ id }: { id: string }) => {
         </small>
         <span className="energy" style={{ '--part': part } as CSSProperties} />
       </div>
-      {!alone && (
-        <button
-          className="switch"
-          role="switch"
-          aria-checked={on}
-          aria-label={`Make ${name.toLowerCase()}`}
-          onClick={() => act((game) => farm.turn(game, id))}
-        >
-          <i />
-        </button>
-      )}
+      <button
+        className="switch"
+        role="switch"
+        aria-checked={on}
+        aria-label={`Make ${name.toLowerCase()}`}
+        onClick={() => act((game) => farm.turn(game, id))}
+      >
+        <i />
+      </button>
     </li>
   )
 }

@@ -3,10 +3,10 @@ import { HALF, pageAt, type Camera, type Sight } from '../fx/scene/camera'
 import type { Look, Owned, Thing } from '../fx/scene/town'
 import type { Giant } from '../fx/scene/giant'
 import type { World as Scene } from '../fx/scene/world'
+import * as boss from '../game/jobs/boss'
 import type { makeProwl } from '../fx/scene/prowl'
 import type { Game } from '../game/engine'
 import { UNDOING } from '../game/fight'
-import { sound } from '../fx/sound'
 import type { GameState } from '../game/types'
 import { UPGRADE, WORLDLY } from '../game/upgrades'
 import { scene as made } from './late'
@@ -119,27 +119,28 @@ const LOW = -0.2
 const towards = (from: number, to: number, part: number) => from + (to - from) * part
 
 /** How he'd be if nothing took any time. */
-const giantFor = ({ planet, stage }: GameState, undone: number): Omit<Giant, 'mood' | 'act'> => {
+const giantFor = (
+  { planet, stage }: GameState,
+  { phase, time }: ReturnType<Game['fight']>,
+  undone: number,
+  lurch: (turned: number) => number
+): Omit<Giant, 'mood' | 'act'> => {
   // On the way back it's only how much of it there is that counts.
-  if (stage === 'ending')
-    planet = {
-      ...planet,
-      phase: undone < UNDOING.length ? 'on' : 'beaten',
-      attack: null,
-      reeling: 0,
-    }
-  const { attack, phase, time } = planet
+  const back = stage === 'ending'
+  const attack = back ? null : planet.attack
   const left = 1 - undone / UNDOING.length
-  const beaten = phase === 'beaten'
-  const loose = planet.reeling > 0
+  const loose = phase === 'beaten' || (!back && planet.reeling > 0)
+  const turned = boss.turned({ phase, time })
+  const loud = attack && ['rant', 'shove', 'size'].includes(attack.sort)
   return {
     wears: undone < 7 ? 'crown' : 'tie',
-    size: beaten ? 0.42 : 1.05 + 1.15 * left + (attack?.sort === 'size' ? attack.at * 1.5 : 0),
-    up: phase === 'rising' ? Math.max(0, Math.min(1, (time - 0.9) / 4.5)) : 1,
-    sits: beaten ? 1 : 0,
-    grip: beaten || loose || (phase === 'rising' && time < 5.3) ? 0 : 1,
+    turned,
+    size: (1.05 + 1.15 * left) * lurch(turned) + (attack?.sort === 'size' ? attack.at * 1.5 : 0),
+    // He's up before he's started, so everybody gets a last look at him.
+    up: phase === 'rising' ? Math.max(0, Math.min(1, (time - 0.5) / 2.6)) : 1,
+    grip: loose || turned < 1 ? 0 : 1,
     swipe: attack?.sort === 'swipe' ? 1 - attack.left / attack.lasts : -1,
-    shake: attack && ['rant', 'shove', 'size'].includes(attack.sort) ? 0.55 : 0,
+    shake: turned > 0 && turned < 0.95 ? 0.5 : loud ? 0.55 : 0,
   }
 }
 
@@ -279,14 +280,17 @@ export const World = ({ children }: { children: ReactNode }) => {
     // Everything on this side of the screen's been paused, and that means him.
     if (!back && planet.frozen > 0) return
     const undone = UNDOING.filter((id) => game.shows(id)).length
-    const to = giantFor(game.state, undone)
+    const fight = game.fight()
+    const to = giantFor(game.state, fight, undone, made.now()!.lurch)
     const { giant: was } = one
     const part = 1 - Math.exp(-dt * 3.4)
-    one.low = towards(one.low, to.sits ? -0.05 : LOW, 1 - Math.exp(-dt * 0.8))
+    one.low = towards(one.low, LOW, 1 - Math.exp(-dt * 0.8))
     if (was) {
-      to.size = towards(was.size, to.size, part)
-      // He takes his time sitting down, but on the way back he has to be up before he's any bigger.
-      to.sits = towards(was.sits, to.sits, 1 - Math.exp(-dt * (back ? 9 : 1.3)))
+      // It's all at once while he's changing, and it shakes everything.
+      const changing = to.turned > 0 && to.turned < 1
+      if (changing && Math.abs(to.size - was.size) > 0.12 && jolt.current < 0.2 && !calm.current)
+        jolt.current = 0.9
+      to.size = towards(was.size, to.size, changing ? 1 - Math.exp(-dt * 14) : part)
       to.grip = towards(was.grip, to.grip, part)
       to.shake = towards(was.shake, to.shake, part)
       // His arm goes back the way it came.
@@ -298,8 +302,8 @@ export const World = ({ children }: { children: ReactNode }) => {
     const { face, slams, act } = prowl.current.step(
       dt,
       {
-        phase: to.sits > 0.02 ? 'beaten' : back ? 'on' : planet.phase,
-        time: planet.time,
+        ...fight,
+        turned: to.turned,
         sort: back ? null : (attack?.sort ?? null),
         part: attack ? 1 - attack.left / attack.lasts : 0,
         pull: attack ? Math.sign(attack.x) : 0,
@@ -308,13 +312,13 @@ export const World = ({ children }: { children: ReactNode }) => {
         x: seen.current[0],
         y: seen.current[1],
       },
-      calm.current || back
+      // He's only himself on the way back while he's changing.
+      calm.current || (back && fight.phase !== 'rising')
     )
     one.giant = { ...to, mood: face, act }
     jolt.current = Math.max(0, jolt.current - dt * 1.7)
     if (slams) {
       jolt.current = 0.6
-      sound.impact(0.3)
     }
     const [x, y, turn] = attack?.sort === 'shove' ? [attack.x, attack.y, attack.turn] : [0, 0, 0]
     const quick = 1 - Math.exp(-dt * 12)
@@ -366,7 +370,9 @@ export const World = ({ children }: { children: ReactNode }) => {
     const keen = back ? 1.9 : 0.95
     current.speed += ((to - current.zoom) * keen * keen - 2 * keen * current.speed) * step
     current.zoom = Math.max(0, Math.min(1, current.zoom + current.speed * step))
-    if (Math.abs(to - current.zoom) < 1e-4 && Math.abs(current.speed) < 1e-4) {
+    // The last hundredth of an inch of it isn't worth waiting for when there's more to go back through.
+    const near = back ? 8e-4 : 1e-4
+    if (Math.abs(to - current.zoom) < near && Math.abs(current.speed) < near * 2) {
       current.zoom = to
       current.speed = 0
     }
@@ -404,10 +410,13 @@ export const World = ({ children }: { children: ReactNode }) => {
       // His other faces, before he needs them.
       const { giant } = him.current
       // One at a time, and what he'll have on next as well, so that none of it's waited for.
-      if (giant)
-        [...all.picturesOf(giant), ...all.picturesOf({ ...giant, wears: 'tie' })].some((name) =>
-          scene.current!.pose(name)
+      if (giant) {
+        const over = game.fight().phase === 'beaten'
+        const next = over ? all.picturesOf({ ...giant, wears: 'crown', turned: 0 }) : []
+        ;[...all.picturesOf(giant), ...all.picturesOf({ ...giant, wears: 'tie' }), ...next].some(
+          (name) => scene.current!.pose(name)
         )
+      }
     }
     const air = airFor((town.current ??= lookFor(game)).owned)
     const ease = 1 - Math.exp(-dt * 0.7)
@@ -475,7 +484,7 @@ export const World = ({ children }: { children: ReactNode }) => {
       current.lean === current.to &&
       Math.abs(low - current.low) < 1e-5 &&
       !nudge.some((one) => Math.abs(one) > 1e-4) &&
-      !(giant && (giant.shake > 0.01 || giant.swipe >= 0 || giant.up % 1 || giant.sits % 1)) &&
+      !(giant && (giant.shake > 0.01 || giant.swipe >= 0 || giant.up % 1)) &&
       latest.current.left <= 0 &&
       !scene.current.busy(seconds)
     current.low = low

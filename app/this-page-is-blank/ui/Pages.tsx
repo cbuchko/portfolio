@@ -244,7 +244,8 @@ export const Stickers = ({ to = 100 }: { to?: number }) => {
   return (
     <div className="stickers" data-has={has} ref={box}>
       {Array.from({ length: Math.min(count, PLACES) }, (_, slot) => {
-        const latest = count - 1 - ((count - 1 - slot) % PLACES)
+        // On the way back they come off one at a time, and nothing's stuck over the top of them.
+        const latest = back ? slot : count - 1 - ((count - 1 - slot) % PLACES)
         const left = slot % 2 > 0
         const put = movable ? stuck[slot] : undefined
         const down = ((0.05 + slot * 0.618) % 1) * 100

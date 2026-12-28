@@ -28,6 +28,8 @@ export type Act = {
 export type Doing = {
   phase: 'rising' | 'on' | 'beaten'
   time: number
+  /** How far he's got with not being who he was. */
+  turned: number
   sort: Sort | null
   /** How far through that he is. */
   part: number
@@ -194,12 +196,34 @@ export const makeProwl = () => {
     let to: Partial<Act> = {}
     let slams = false
     const { phase, worry } = doing
-    if (phase === 'beaten') face = 'cross'
-    else if (phase === 'rising') {
+    if (phase === 'beaten') {
+      // It's all gone out of him, but he's still who he is.
+      face = 'rest'
+      const tired = Math.sin(clock * 0.6)
+      to = {
+        sink: 0.13 + 0.01 * tired,
+        nod: -0.07,
+        tilt: 0.12 + 0.03 * tired,
+        open: 0.6,
+        lookY: 0.7,
+      }
+      move = ''
+      order = []
+    } else if (phase === 'rising') {
       // Up he comes, and then a good look at whoever it is.
-      const near = smooth(5.8, 7.4, doing.time) * (1 - smooth(10.5, 12, doing.time))
-      face = near > 0.3 ? 'grin' : 'smile'
-      to = { loom: near, nod: -0.04 * near, tilt: 0.1 * near }
+      const { time: at, turned } = doing
+      const near = smooth(7.5, 8.2, at) * (1 - smooth(13.6, 15.4, at))
+      const roars = at < 9.6
+      face = near > 0.2 ? (roars ? 'cross' : 'grin') : 'smile'
+      // In between he's folded up small, and none of him's staying where it's put.
+      const bent = smooth(0.02, 0.2, turned) * (1 - smooth(0.76, 0.96, turned))
+      to = {
+        loom: near * (roars ? 1 : 0.7),
+        nod: -0.04 * near - 0.12 * bent,
+        sink: 0.1 * bent,
+        tilt: 0.1 * near + bent * (0.3 * Math.sin(at * 7.3) + 0.14 * Math.sin(at * 17)),
+        x: bent * 0.05 * Math.sin(at * 11),
+      }
     } else if (doing.reeling) {
       face = 'rest'
       to = { nod: -0.1, tilt: 0.2 * Math.sin(clock * 1.9), sink: 0.1, open: 0.45, lookY: 1 }
@@ -239,7 +263,7 @@ export const makeProwl = () => {
     return {
       face,
       slams,
-      act: blink < 0 && phase !== 'beaten' ? { ...now, open: 0.08 } : { ...now },
+      act: blink < 0 ? { ...now, open: 0.08 } : { ...now },
     }
   }
   return { step }

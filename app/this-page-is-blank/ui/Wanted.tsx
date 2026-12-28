@@ -9,12 +9,11 @@ import type { Wants } from '../game/types'
 import { TEMPERS } from '../game/words'
 import { company, Logo } from './parts'
 import { useGame, useRunner } from './runner'
-import { end } from './late'
 
 /**
  * Everything that wants an answer, one at a time. Each of them is a different object, so it's plain
- * which one it is before anything on it has been read: a phone, an auction room, some placards, and a
- * stage with a microphone on it.
+ * which one it is before anything on it has been read: a phone, some placards, and a stage
+ *  with a microphone on it.
  */
 
 const Left = ({ part }: { part: number }) => (
@@ -257,14 +256,6 @@ const Protest = () => {
 
 const SIGNS: Record<Wants, { says: string; draws: ReactNode }> = {
   call: { says: 'Phone', draws: <Handset /> },
-  auction: {
-    says: 'Auction',
-    draws: (
-      <svg viewBox="0 0 24 24" aria-hidden>
-        <path d="M13.500 3.500l7 7-2 2-7-7zM8 9l7 7-2 2-7-7zM10.500 8.500l3-3M15.500 13.500l3-3M10 13l-7 7 1.500 1.500 7-7" />
-      </svg>
-    ),
-  },
   speech: {
     says: 'Speech',
     draws: (
@@ -305,9 +296,6 @@ const Waiting = () => {
   )
 }
 
-const Bidding = end.part((all) => all.Bidding)
-const Table = end.part((all) => all.Table)
-
 export const Wanted = () => {
   const what = useGame((game) => queue.front(game))
   return (
@@ -316,8 +304,6 @@ export const Wanted = () => {
       {what === 'call' && <PhoneCall />}
       {what === 'speech' && <Speech />}
       {what === 'protest' && <Protest />}
-      {what === 'auction' && <Bidding />}
-      {!what && <Table />}
     </>
   )
 }
