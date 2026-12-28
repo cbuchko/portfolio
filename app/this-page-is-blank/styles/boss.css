@@ -639,7 +639,7 @@
   }
 }
 
-/* Everything that's going past while it's all going back. */
+/* The dark round the edges while it's all going back. */
 .timewarp {
   position: absolute;
   inset: 0;
