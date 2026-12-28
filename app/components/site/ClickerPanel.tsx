@@ -1,16 +1,16 @@
 'use client'
 
-import { CSSProperties, useEffect, useRef, useState } from 'react'
+import { CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import styles from './clickerPanel.module.css'
 import { Panel } from './Panel'
 
-// The game's own first upgrades. Buying one does to this panel what it says.
+// Buying one does to this panel what it says. Most of them are from the game.
 const UPGRADES = [
-  { title: 'Center Align', cost: 5 },
-  { title: 'Body Text', cost: 25 },
-  { title: 'Clicker Upgrade', cost: 50 },
-  { title: 'Update Title', cost: 100 },
-  { title: 'Make It Pop', cost: 250 },
+  { title: 'Centered page', cost: 5 },
+  { title: 'Body text', cost: 25 },
+  { title: 'Coloured button', cost: 50 },
+  { title: 'Proper typeface', cost: 100 },
+  { title: 'Colour scheme', cost: 250 },
 ]
 // What a click is worth with that many upgrades bought: about five clicks to the next one.
 const POWER = [1, 4, 5, 10, 30, 40]
@@ -20,6 +20,20 @@ const CLICK_MS = 380
 const IDLE_CLICK_MS = 800
 const PER_SECOND = 30
 const CAP = 1000
+
+/** The game leaves this behind once somebody's got to the end of it. */
+const ENDED = 'portfolio-clicker-finished'
+const hasEnded = () => {
+  try {
+    return localStorage.getItem(ENDED) !== null
+  } catch {
+    return false
+  }
+}
+const onStorage = (changed: () => void) => {
+  window.addEventListener('storage', changed)
+  return () => window.removeEventListener('storage', changed)
+}
 
 type Play = { clicks: number; score: number; bought: number }
 
@@ -36,7 +50,10 @@ const click = ({ clicks, score, bought }: Play): Play => {
   }
 }
 
-/** Portfolio Clicker in one panel: it starts as a bare web page and gets clicked into shape. */
+/**
+ * The game in one panel: it starts as a bare web page and gets clicked into shape. Once it's done,
+ * the raccoon whose page it is comes up from the bottom, with the number on his head.
+ */
 export const ClickerPanel = () => {
   const art = useRef<HTMLDivElement>(null)
   const pointer = useRef<HTMLSpanElement>(null)
@@ -44,6 +61,7 @@ export const ClickerPanel = () => {
   const [playing, setPlaying] = useState(false)
   const { clicks, score, bought } = play
   const upgrade = UPGRADES[bought]
+  const ended = useSyncExternalStore(onStorage, hasEnded, () => false)
 
   // It waits, unbuilt, until it reaches the middle of the screen, however small that is.
   useEffect(() => {
@@ -91,9 +109,17 @@ export const ClickerPanel = () => {
     <Panel
       look="clicker"
       stage={bought}
-      title="Portfolio Clicker"
+      title={
+        ended ? (
+          <>
+            This Page Is <span className={styles.sticker}>Intentionally</span> Blank
+          </>
+        ) : (
+          'This Page Is Blank'
+        )
+      }
       line="An idle game where every upgrade builds the page you’re on."
-      href="/idle_game"
+      href="/this-page-is-blank"
       button={
         <>
           Start clicking
@@ -115,11 +141,11 @@ export const ClickerPanel = () => {
           </span>
         </>
       }
-      phoneNote="Needs a computer."
     >
       <div
         ref={art}
         className={styles.score}
+        data-built={built || undefined}
         style={{ '--digits': Math.max(count.length, 6) } as CSSProperties}
         aria-hidden
       >
@@ -136,6 +162,7 @@ export const ClickerPanel = () => {
           )}
         </span>
         <strong>{count}</strong>
+        <span className={styles.rummage} />
       </div>
     </Panel>
   )

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LocalAttachmentMap } from '../attachments/localFiles'
 import { ChatMessage } from '../parse/types'
 import { WrappedStats } from '../stats/types'
@@ -33,6 +33,7 @@ import { Look, Looks } from './people'
 import { useRemoteKeys } from './remote'
 import { PackRecap } from './SaveRecap'
 import { SlangSection } from './SlangSection'
+import { SlideBoundary } from './SlideBoundary'
 import { SearchSection } from './SearchSection'
 import { ShareCards } from './ShareCards'
 import { ThreadFocusProvider } from './ThreadFocus'
@@ -118,6 +119,9 @@ export function RecapPage({
 }: RecapPageProps) {
   const sections = useMemo(() => buildSections(stats, chatTitle), [stats, chatTitle])
   const pageRef = useRef<HTMLDivElement>(null)
+  // How many slides went wrong and were left out, so the rest are counted again.
+  const [broken, setBroken] = useState(0)
+  const leaveOut = useCallback(() => setBroken((count) => count + 1), [])
   const socialTotal = stats.socialMessageCount || stats.messageCount
   const memeHits = useMemo(
     () => (memesReady ? freshFirst(stats.memeHits, stats) : NO_MEMES),
@@ -141,9 +145,163 @@ export function RecapPage({
     )
     nodes.forEach((node) => observer.observe(node))
     return () => observer.disconnect()
-  }, [onProgress, sections])
+  }, [broken, onProgress, sections])
 
   useRemoteKeys(pageRef)
+
+  const slide = (section: (typeof sections)[number]) => {
+      if (section.kind === 'intro') {
+      return (
+        <IntroSlide
+          title={section.title}
+          body={section.body}
+          stats={stats}
+          photo={stats.introPhotoPath ? photoUrls[stats.introPhotoPath] : undefined}
+          onChangePhoto={onChangePhoto}
+          onPackForLater={onPackForLater}
+          onSaved={onSaved}
+        />
+      )
+    }
+
+    if (section.kind === 'ending') {
+      return (
+        <EndingSlide
+          section={section}
+          stats={stats}
+          photo={endingPhotoPath ? photoUrls[endingPhotoPath] : undefined}
+        />
+      )
+    }
+
+    if (section.kind === 'share') {
+      return (
+        <section id={section.id} className="gcw-section gcw-share-section">
+          <ShareCards
+            section={section}
+            stats={stats}
+            photoUrls={photoUrls}
+            chatTitle={chatTitle}
+            sent={sent}
+            onPack={onPack}
+            onReset={onReset}
+          />
+        </section>
+      )
+    }
+
+    return (
+      <section id={section.id} className={`gcw-section gcw-section-${section.kind}`}>
+        {section.kind === 'leaderboard' ? (
+          <LeaderboardSection section={section} stats={stats} socialTotal={socialTotal} />
+        ) : section.kind === 'photos' ? (
+          <PhotosSection
+            section={section}
+            stats={stats}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'videos' ? (
+          <VideosSection
+            section={section}
+            stats={stats}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'hours' ? (
+          <HoursSection
+            section={section}
+            stats={stats}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'busiest-day' ? (
+          <DaySky
+            section={section}
+            days={stats.busiestDays}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'orbit' && stats.orbit ? (
+          <Orbit section={section} orbit={stats.orbit} compact={compact} />
+        ) : section.kind === 'replay' && stats.replay ? (
+          <InstantReplay
+            section={section}
+            replay={stats.replay}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+          />
+        ) : section.kind === 'jokes' && stats.jokes ? (
+          <InsideJokes
+            section={section}
+            stats={stats.jokes}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'who-said' && stats.whoSaid ? (
+          <WhoSaidIt section={section} stats={stats.whoSaid} photoUrls={photoUrls} />
+        ) : section.kind === 'emojis' ? (
+          <EmojiSection
+            section={section}
+            stats={stats}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'moments' ? (
+          <MomentsSection section={section} stats={stats} photoUrls={photoUrls} compact={compact} />
+        ) : section.kind === 'reactions' ? (
+          <ReactionsSection
+            section={section}
+            stats={stats}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'slang' ? (
+          <SlangSection
+            section={section}
+            stats={stats}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'superlatives' ? (
+          <BonusStars
+            title={section.title}
+            awards={stats.awards}
+            photoUrls={photoUrls}
+            photosExpected={photosExpected}
+            compact={compact}
+          />
+        ) : section.kind === 'search' ? (
+          <SearchSection section={section} messages={messages} names={names} compact={compact} />
+        ) : section.kind === 'games' && stats.gameStats ? (
+          <GamesSection section={section} stats={stats.gameStats} />
+        ) : section.kind === 'shares' ? (
+          <SharesSection section={section} stats={stats} photoUrls={photoUrls} compact={compact} />
+        ) : (
+          <>
+            <SectionHead section={section} />
+
+            {section.kind === 'totals' && <Totals stats={stats} />}
+
+            {section.kind === 'heatmap' && <ActivityHeatmap days={stats.dayActivity} compact={compact} />}
+
+            {section.kind === 'phrase' && <PhraseField phrases={stats.topPhrases} />}
+
+            {section.kind === 'memes' && (
+              <MemeCollage items={memeHits} photoUrls={photoUrls} photosExpected={photosExpected} />
+            )}
+          </>
+        )}
+      </section>
+    )
+  }
 
   return (
     <Looks.Provider value={looks}>
@@ -156,161 +314,11 @@ export function RecapPage({
         compact={compact}
       >
       <div className="gcw-recap-page" ref={pageRef}>
-        {sections.map((section) => {
-          if (section.kind === 'intro') {
-            return (
-              <IntroSlide
-                key={section.id}
-                title={section.title}
-                body={section.body}
-                stats={stats}
-                photo={stats.introPhotoPath ? photoUrls[stats.introPhotoPath] : undefined}
-                onChangePhoto={onChangePhoto}
-                onPackForLater={onPackForLater}
-                onSaved={onSaved}
-              />
-            )
-          }
-
-          if (section.kind === 'ending') {
-            return (
-              <EndingSlide
-                key={section.id}
-                section={section}
-                stats={stats}
-                photo={endingPhotoPath ? photoUrls[endingPhotoPath] : undefined}
-              />
-            )
-          }
-
-          if (section.kind === 'share') {
-            return (
-              <section key={section.id} id={section.id} className="gcw-section gcw-share-section">
-                <ShareCards
-                  section={section}
-                  stats={stats}
-                  photoUrls={photoUrls}
-                  chatTitle={chatTitle}
-                  sent={sent}
-                  onPack={onPack}
-                  onReset={onReset}
-                />
-              </section>
-            )
-          }
-
-          return (
-            <section key={section.id} id={section.id} className={`gcw-section gcw-section-${section.kind}`}>
-              {section.kind === 'leaderboard' ? (
-                <LeaderboardSection section={section} stats={stats} socialTotal={socialTotal} />
-              ) : section.kind === 'photos' ? (
-                <PhotosSection
-                  section={section}
-                  stats={stats}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'videos' ? (
-                <VideosSection
-                  section={section}
-                  stats={stats}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'hours' ? (
-                <HoursSection
-                  section={section}
-                  stats={stats}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'busiest-day' ? (
-                <DaySky
-                  section={section}
-                  days={stats.busiestDays}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'orbit' && stats.orbit ? (
-                <Orbit section={section} orbit={stats.orbit} compact={compact} />
-              ) : section.kind === 'replay' && stats.replay ? (
-                <InstantReplay
-                  section={section}
-                  replay={stats.replay}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                />
-              ) : section.kind === 'jokes' && stats.jokes ? (
-                <InsideJokes
-                  section={section}
-                  stats={stats.jokes}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'who-said' && stats.whoSaid ? (
-                <WhoSaidIt section={section} stats={stats.whoSaid} photoUrls={photoUrls} />
-              ) : section.kind === 'emojis' ? (
-                <EmojiSection
-                  section={section}
-                  stats={stats}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'moments' ? (
-                <MomentsSection section={section} stats={stats} photoUrls={photoUrls} compact={compact} />
-              ) : section.kind === 'reactions' ? (
-                <ReactionsSection
-                  section={section}
-                  stats={stats}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'slang' ? (
-                <SlangSection
-                  section={section}
-                  stats={stats}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'superlatives' ? (
-                <BonusStars
-                  title={section.title}
-                  awards={stats.awards}
-                  photoUrls={photoUrls}
-                  photosExpected={photosExpected}
-                  compact={compact}
-                />
-              ) : section.kind === 'search' ? (
-                <SearchSection section={section} messages={messages} names={names} compact={compact} />
-              ) : section.kind === 'games' && stats.gameStats ? (
-                <GamesSection section={section} stats={stats.gameStats} />
-              ) : section.kind === 'shares' ? (
-                <SharesSection section={section} stats={stats} photoUrls={photoUrls} compact={compact} />
-              ) : (
-                <>
-                  <SectionHead section={section} />
-
-                  {section.kind === 'totals' && <Totals stats={stats} />}
-
-                  {section.kind === 'heatmap' && <ActivityHeatmap days={stats.dayActivity} compact={compact} />}
-
-                  {section.kind === 'phrase' && <PhraseField phrases={stats.topPhrases} />}
-
-                  {section.kind === 'memes' && (
-                    <MemeCollage items={memeHits} photoUrls={photoUrls} photosExpected={photosExpected} />
-                  )}
-                </>
-              )}
-            </section>
-          )
-        })}
+        {sections.map((section) => (
+          <SlideBoundary key={section.id} onBroken={leaveOut}>
+            {slide(section)}
+          </SlideBoundary>
+        ))}
       </div>
       </ThreadFocusProvider>
     </VideoMediaProvider>

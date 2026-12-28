@@ -14,7 +14,7 @@ export type GameSite = {
  * Set `host` only for a game that has its own domain.
  */
 export const GAMES: GameSite[] = [
-  { path: '/idle_game' },
+  { path: '/this-page-is-blank' },
   { path: '/group-chat-replay' },
   {
     path: '/thirty-factor-authentication',

@@ -1,0 +1,1071 @@
+/* These are told what they are so that one colour can turn into another. */
+@property --ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #fff;
+}
+@property --deep {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #fff;
+}
+@property --wall {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #eee;
+}
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+@property --soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #555;
+}
+@property --pop {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #00e;
+}
+.pc:not([data-stage='ending']) {
+  transition: 0.9s;
+  transition-property: --ground, --deep, --wall, --ink, --soft, --pop;
+}
+
+/*
+ * The website. It starts out as text on a white page, and every part of it gets better by itself:
+ * `data-page` and `data-type` on the outside, and `data-care` on each section.
+ */
+
+/* ———————————————————————————————————————————————— its colours */
+.pc {
+  --ground: #ffffff;
+  --ink: #000000;
+  --soft: #333333;
+  --pop: #0000ee;
+  --pop-ink: #ffffff;
+  --text: 'Times New Roman', Times, serif;
+  --display: 'Times New Roman', Times, serif;
+}
+/* Picked out by him, for people standing far away. */
+.pc[data-page='1'] {
+  --ground: #ffee00;
+}
+.pc[data-page='1'][data-loud~='dots'] {
+  --ink: #1b00c8;
+  --soft: #d4006e;
+  --pop: #e0008f;
+  --pop-ink: #ffff66;
+}
+.pc[data-page='2'] {
+  --ground: #e4edf2;
+  --ink: #2c3b49;
+  --soft: #54677a;
+  --pop: #3f7391;
+}
+/* Two colours, and nothing but. */
+.pc[data-page='3'] {
+  --ground: #ffe08a;
+  --ink: #1d2a52;
+  --soft: #3b4668;
+  --pop: #1d2a52;
+  --pop-ink: #ffe08a;
+}
+.pc[data-page='3'][data-look='1'] {
+  --ground: #ffc9d1;
+  --ink: #17463a;
+  --soft: #33594f;
+  --pop: #17463a;
+  --pop-ink: #ffc9d1;
+}
+.pc[data-page='3'][data-look='2'] {
+  --ground: #b3efd5;
+  --ink: #4a2352;
+  --soft: #654070;
+  --pop: #4a2352;
+  --pop-ink: #b3efd5;
+}
+.pc[data-page='4'] {
+  --ground: #0d0906;
+  --deep: #070403;
+  --wall: #23170f;
+  --ink: #f8ecda;
+  --soft: #bfae97;
+  --pop: #f3a64c;
+  --pop-ink: #1a0f04;
+  --glow: 255 176 92;
+}
+.pc[data-page='4'][data-dark='1'] {
+  --ground: #060a13;
+  --deep: #03050b;
+  --wall: #101c33;
+  --ink: #ebf1fd;
+  --soft: #a0b0cc;
+  --pop: #8dbaff;
+  --pop-ink: #061022;
+  --glow: 130 178 255;
+}
+.pc[data-page='4'][data-dark='2'] {
+  --ground: #110508;
+  --deep: #080203;
+  --wall: #330d14;
+  --ink: #fdebe7;
+  --soft: #cfa6a3;
+  --pop: #ff6464;
+  --pop-ink: #200305;
+  --glow: 255 110 96;
+}
+.pc[data-type='1'] {
+  --text: Verdana, Geneva, sans-serif;
+  --display: Verdana, Geneva, sans-serif;
+}
+.pc:is([data-type='2'], [data-type='3']) {
+  --text: var(--sans);
+  --display: var(--sans);
+}
+.pc[data-type='3'] {
+  --display: var(--clicker-display), 'Bodoni 72', Didot, serif;
+}
+
+.site,
+.throwing {
+  color: var(--ink);
+  font: 400 16px/1.45 var(--text);
+}
+.site {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden auto;
+  background: var(--ground);
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in srgb, var(--ink) 40%, transparent) transparent;
+  scrollbar-width: thin;
+  transition: background-color 0.9s;
+}
+.page {
+  position: relative;
+  min-height: 100%;
+  padding: 8px 8px 190px;
+}
+.pc[data-page='1'][data-loud~='dots'] .page {
+  background-image: radial-gradient(#ff00a8 16%, transparent 17%);
+  background-size: 26px 26px;
+}
+/* It stays as long as it was, so nothing that's stuck on it moves. There's nowhere to scroll to. */
+.pc[data-stage='ending'] .site {
+  overflow: hidden;
+}
+.pc[data-stage='ending'] .page {
+  min-height: 6000px;
+}
+/* Whatever's scrolled out of sight isn't laid out or painted, and nothing in it moves. */
+.part {
+  position: relative;
+  margin-top: 26px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 700px;
+  overflow-clip-margin: 60px;
+}
+.hero.part {
+  margin-top: 0;
+}
+.part h2 {
+  font: 700 1.5em/1.15 var(--display);
+}
+.part h3 {
+  font: 700 1.17em/1.2 var(--display);
+}
+.site a {
+  color: var(--pop);
+  text-decoration: underline;
+}
+.pc[data-page='1'][data-loud~='borders'] .part-in {
+  padding: 10px;
+  border: 5px ridge #00d5ff;
+  background: #fff36b;
+}
+.pc:is([data-page='0'], [data-page='1'])[data-loud~='headings'] .part :is(h1, h2) {
+  color: #ff00a8;
+}
+.pc[data-page='1'][data-loud~='borders'] .part :is(h1, h2) {
+  text-shadow: 2px 2px 0 #00d5ff;
+}
+/* From here on there's a measure, and everything lines up with it. */
+.pc:is([data-page='2'], [data-page='3']) .part {
+  margin-top: 0;
+  padding: 40px 5cqw;
+}
+.pc:is([data-page='2'], [data-page='3']) .page {
+  padding-inline: 0;
+}
+.pc[data-page='2'] .part:nth-of-type(even) {
+  background: #f1f6f9;
+}
+.pc[data-page='3'] .part:nth-of-type(even) {
+  background: var(--ink);
+  color: var(--ground);
+  --soft: color-mix(in srgb, var(--ground) 78%, var(--ink));
+  --pop: var(--ground);
+}
+.pc:is([data-type='1'], [data-type='2']) .part h2 {
+  margin-bottom: 16px;
+}
+.pc[data-type='2'] .part h2 {
+  font-size: 44px;
+  font-stretch: 88%;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  margin-bottom: 24px;
+}
+.pc[data-type='2'] .part h3 {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+/* ———————————————————————————————————————————————— the sign, the counter and the button */
+.sign {
+  position: relative;
+  color: #a8261c;
+  font:
+    700 clamp(14px, 4.4cqw, 23px) / 1.4 var(--clicker-stencil),
+    'Stardos Stencil',
+    serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Exactly as much room as the word takes up, so that putting it back doesn't move the rest. */
+.worn {
+  position: relative;
+  display: inline-block;
+  width: 8.357em;
+  height: 1.4em;
+  vertical-align: bottom;
+  user-select: none;
+}
+.smudge {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+}
+.smudge text {
+  font-size: 23px;
+  letter-spacing: 0.04em;
+}
+.count {
+  margin: 12px 0;
+}
+.count {
+  transition: opacity 0.5s;
+}
+.count[data-nobody] {
+  opacity: 0;
+}
+.count b {
+  font-variant-numeric: tabular-nums;
+}
+.pc :is(.site, .pinned, .before) .refresh {
+  position: relative;
+  padding: 2px 8px;
+  border: 2px outset #ddd;
+  background: #efefef;
+  color: #000;
+  font:
+    14px/1.3 Arial,
+    sans-serif;
+  user-select: none;
+}
+.pc :is(.site, .pinned) .refresh:active {
+  border-style: inset;
+}
+.pc:not([data-page='0'], [data-page='1']) :is(.site, .pinned) .refresh {
+  padding: 9px 22px;
+  font-size: 18px;
+}
+.pc[data-button='1'] :is(.site, .pinned) .refresh {
+  border: 0;
+  border-radius: 5px;
+  background: var(--pop);
+  color: var(--pop-ink);
+  font: 700 19px/1.2 var(--text);
+}
+.pc[data-page='3'] .part:nth-of-type(even) .refresh {
+  color: var(--ink);
+}
+.pc[data-button='2'] :is(.site, .pinned) .refresh {
+  padding: 15px 34px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(color-mix(in srgb, var(--pop) 82%, #fff), var(--pop));
+  color: var(--pop-ink);
+  font: 700 20px/1.2 var(--text);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 6px 0 color-mix(in srgb, var(--pop) 62%, #000),
+    0 14px 22px rgb(0 0 0 / 0.28);
+  transition:
+    transform 0.06s,
+    box-shadow 0.06s;
+}
+.pc[data-button='2'] :is(.site, .pinned) .refresh:active {
+  transform: translateY(5px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 1px 0 color-mix(in srgb, var(--pop) 62%, #000),
+    0 4px 8px rgb(0 0 0 / 0.3);
+}
+/* It warms up. Only how strong the light is ever changes, never the colour of anything. */
+.pc .refresh::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 26px 8px var(--pop);
+  opacity: calc(var(--heat, 0) * 0.75);
+  pointer-events: none;
+}
+.pc .refresh {
+  isolation: isolate;
+}
+/* Where the button goes once the one on the page is out of sight. */
+.pinned {
+  position: absolute;
+  inset: 14px 0 auto;
+  z-index: 27;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.pc .pinned .refresh {
+  outline: 3px solid var(--pop-ink);
+  pointer-events: auto;
+}
+.pc:is([data-button='0'], [data-button='1']) .pinned .refresh {
+  padding: 11px 28px;
+  font-size: 18px;
+}
+.view[data-small] .land {
+  cursor: pointer;
+}
+.view[data-small] .screen {
+  pointer-events: none;
+}
+/* One button's plenty. */
+.pc:not([data-stage='ending']) .view[data-small] .site .refresh {
+  visibility: hidden;
+}
+
+/* ———————————————————————————————————————————————— the top */
+.name {
+  font: 700 2em/1.1 var(--display);
+}
+.me .photo {
+  width: 130px;
+}
+.centered {
+  text-align: center;
+}
+.centered .me .photo {
+  margin: 8px auto;
+}
+.hero[data-care='0'] .name {
+  margin: 8px 0;
+}
+.pc:not([data-page='0'], [data-page='1']) .hero[data-care='0'] .me .photo {
+  width: 190px;
+}
+.hero[data-care='1'] .part-in {
+  display: flex;
+  gap: 36px;
+  align-items: center;
+  justify-content: center;
+  text-align: left;
+}
+.hero[data-care='1'] .me .photo {
+  width: 230px;
+}
+.hero[data-care='1'] .name {
+  font-size: 44px;
+}
+.hero[data-care='1'] .tagline {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 18px;
+}
+.hero[data-care='2'] .part-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 5cqw;
+  align-items: center;
+  min-height: 62cqh;
+  text-align: left;
+}
+.hero[data-care='2'] .me {
+  order: 2;
+}
+.hero[data-care='2'] .me .photo {
+  width: min(100%, 52cqh);
+  margin: 0 0 0 auto;
+}
+.hero[data-care='2'] .name {
+  font-size: clamp(38px, 8.6cqw, 120px);
+  font-stretch: 84%;
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  line-height: 0.92;
+}
+.hero[data-care='2'] .name span {
+  display: block;
+}
+.hero[data-care='2'] .tagline {
+  max-width: 24em;
+  margin: 20px 0 22px;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.hero[data-care='2'] .count {
+  color: var(--soft);
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  align-items: baseline;
+  padding: 20px 5cqw 0;
+}
+.nav b {
+  margin-right: auto;
+  font: 800 24px/1 var(--display);
+}
+.site .nav a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.site .nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.nav i {
+  color: var(--soft);
+  font-style: normal;
+}
+
+/* ———————————————————————————————————————————————— photos: a pile, and then not a pile */
+.photos[data-care='0'] .wall,
+.photos[data-care='1'] .wall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  padding: 10px 0 6px;
+}
+.photos:is([data-care='0'], [data-care='1']) figure {
+  width: calc(104px * var(--size));
+  margin: -4px 4px 6px -6px;
+  rotate: var(--lean);
+}
+.photos[data-care='1'] figure {
+  margin: 0 12px 12px 0;
+}
+.photos[data-care='1'] figcaption {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.photos figcaption b {
+  font-weight: inherit;
+}
+.photos[data-care='2'] .wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 24px 18px;
+}
+.photos:is([data-care='2'], [data-care='3']) figcaption {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.photos[data-care='3'] .wall {
+  display: grid;
+  grid-template-columns: 2.2fr 1fr 1fr;
+  gap: 24px;
+}
+.photos[data-care='3'] figure:first-child {
+  grid-row: span 2;
+}
+.photos[data-care='3'] figure:first-child figcaption {
+  font-size: 22px;
+  font-weight: 600;
+}
+.photos[data-care='3'] figure:nth-child(6) {
+  display: none;
+}
+.photos[data-care='3'] .frame .photo {
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.every {
+  margin-top: 26px;
+}
+.every h3 {
+  margin-bottom: 12px;
+}
+.sheet {
+  display: block;
+  width: 100%;
+}
+
+/* ———————————————————————————————————————————————— films, before the velvet */
+.films[data-care='0'] .theatre {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 26px;
+  align-items: end;
+}
+.reel {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+.pc .reel .photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  opacity: 0;
+  animation: reel 18s infinite;
+}
+.reel .photo:nth-child(2) {
+  animation-delay: 6s;
+}
+.reel .photo:nth-child(3) {
+  animation-delay: 12s;
+}
+@keyframes reel {
+  0% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+  4%,
+  33% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 0;
+    transform: scale(1.22) translateY(2%);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.theatre p b {
+  display: block;
+  font: 700 30px/1.1 var(--display);
+}
+.theatre p small {
+  display: block;
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.posters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.posters figure {
+  position: relative;
+  overflow: hidden;
+  max-width: 180px;
+  aspect-ratio: 2 / 3;
+  background: hsl(var(--hue) 60% 24%);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+}
+.pc .posters .photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.posters figure::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 34%, hsl(var(--hue) 64% 15%) 76%);
+  content: '';
+}
+.reel .subtitles {
+  position: absolute;
+  inset: auto 0 7%;
+  z-index: 2;
+  margin: 0;
+  color: #fff;
+  font:
+    600 clamp(14px, 2.2cqw, 24px) / 1.3 Archivo,
+    sans-serif;
+  text-align: center;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 8px #000;
+}
+.reel .subtitles span {
+  position: absolute;
+  inset: auto 8% 0;
+  opacity: 0;
+  animation: subtitle 18s infinite;
+}
+.reel .subtitles span:nth-child(2) {
+  animation-delay: 6s;
+}
+.reel .subtitles span:nth-child(3) {
+  animation-delay: 12s;
+}
+@keyframes subtitle {
+  0%,
+  3% {
+    opacity: 0;
+  }
+  5%,
+  26% {
+    opacity: 1;
+  }
+  28%,
+  100% {
+    opacity: 0;
+  }
+}
+.posters figcaption {
+  position: absolute;
+  inset: auto 8px 9px;
+  z-index: 1;
+  color: #fff;
+  text-align: center;
+}
+.posters figcaption b {
+  display: block;
+  font: 800 16px/1.05 var(--display);
+}
+.posters figcaption small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+/* ———————————————————————————————————————————————— the blog */
+.pc .writing {
+  display: block;
+  width: 100%;
+  min-height: 3.4em;
+  margin: 10px 0 14px;
+  padding: 8px 10px;
+  border: 1px dashed currentColor;
+  text-align: left;
+  cursor: text;
+}
+.writing .empty {
+  opacity: 0.72;
+}
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin: 0 2px;
+  background: currentColor;
+  vertical-align: -0.18em;
+  animation: caret 1s steps(2) infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+.blog .by {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+}
+.blog .lead {
+  max-width: 44em;
+}
+.blog .lead p {
+  margin-top: 4px;
+}
+.blog .near {
+  margin-top: 14px;
+}
+.blog:is([data-care='0'], [data-care='1']) .near li {
+  padding: 6px 0;
+}
+.near li[data-flop] > b,
+.near li[data-flop] > p {
+  opacity: 0.55;
+}
+.archive {
+  margin-top: 18px;
+}
+.archive ol {
+  margin-top: 6px;
+  columns: 260px;
+  column-gap: 28px;
+  font-size: 13px;
+}
+.archive li {
+  padding: 2px 0;
+  break-inside: avoid;
+}
+.archive li i {
+  display: inline-block;
+  min-width: 2.2em;
+  color: var(--soft);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.blog:is([data-care='2'], [data-care='3']) .lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 34px;
+  align-items: center;
+  max-width: none;
+  margin-top: 18px;
+}
+.lead-photo {
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+.lead-photo .photo {
+  height: 100%;
+  object-fit: cover;
+}
+.blog[data-care='2'] .lead h3 {
+  font-size: clamp(28px, 4.6cqw, 54px);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.blog[data-care='2'] .lead .by {
+  margin: 12px 0;
+}
+.blog[data-care='2'] .lead p {
+  font-size: 18px;
+}
+.blog[data-care='2'] .near {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 34px;
+  margin-top: 30px;
+}
+.blog[data-care='2'] .near li {
+  padding: 16px 0;
+  border-top: 2px solid currentColor;
+}
+.blog[data-care='2'] .near b {
+  font-size: 19px;
+  line-height: 1.2;
+}
+.blog .near p {
+  margin-top: 5px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+/* ———————————————————————————————————————————————— the shop */
+.shop .shelf {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.shop[data-care='0'] li {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.shop[data-care='0'] .goods {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+.shop li small {
+  color: var(--soft);
+}
+.shop li[data-out] .stand {
+  opacity: 0.3;
+}
+.shop:is([data-care='1'], [data-care='2']) .shelf {
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  gap: 26px 0;
+}
+.shop:is([data-care='1'], [data-care='2']) li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0;
+  text-align: center;
+}
+.shop:is([data-care='1'], [data-care='2']) .stand {
+  display: grid;
+  width: 100%;
+  margin-bottom: 9px;
+  padding: 0 14px;
+  /* The shelf, and the shadow under it. */
+  border-bottom: 9px solid #9a6b3f;
+  box-shadow: 0 9px 10px -6px rgb(0 0 0 / 0.4);
+}
+.shop .goods {
+  display: block;
+  width: min(100%, 104px);
+  height: auto;
+  margin: 0 auto;
+}
+.shop:is([data-care='1'], [data-care='2']) .price {
+  font-weight: 700;
+}
+/* A window, with a light on and something over it to keep the rain off. */
+.shop[data-care='2'] .shelf {
+  position: relative;
+  margin-top: 0;
+  padding: 74px 18px 24px;
+  border: 12px solid #3d2516;
+  border-top: 0;
+  background:
+    radial-gradient(60% 70% at 50% 0, rgb(255 225 150 / 0.95), transparent),
+    linear-gradient(#e8b46a, #a86c38);
+  color: #2a1609;
+  --soft: #4d2c14;
+}
+.shop[data-care='2'] .shelf::before {
+  content: '';
+  position: absolute;
+  inset: 0 -24px auto;
+  height: 44px;
+  background: linear-gradient(90deg, #b3261e 50%, #fff4e2 0) 0 0 / 68px 100% round;
+  filter: drop-shadow(0 5px 4px rgb(0 0 0 / 0.35));
+}
+.shop[data-care='2'] .shelf::before {
+  mask:
+    linear-gradient(#000 0 0) top / 100% 27px no-repeat,
+    radial-gradient(50% 17px at 50% 26px, #000 98%, #0000) 0 0 / 34px 100% round;
+}
+.shop[data-care='2'] .stand {
+  border-color: #5a361d;
+}
+.shop[data-care='2'] .goods {
+  filter: drop-shadow(0 5px 5px rgb(60 25 0 / 0.45));
+}
+.shop[data-care='2'] .price {
+  margin-top: 3px;
+  padding: 1px 9px;
+  background: #fff4e2;
+  rotate: -2deg;
+}
+
+/* ———————————————————————————————————————————————— sponsors */
+.sponsors[data-care='0'] p {
+  line-height: 2.1;
+}
+.sponsors[data-care='0'] .logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+.sponsors[data-care='1'] .part-in > p {
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+.strip {
+  display: flex;
+  overflow: hidden;
+  mask: linear-gradient(90deg, transparent, #000 6% 94%, transparent);
+}
+.strip > div {
+  display: flex;
+  flex: none;
+  gap: 30px;
+  justify-content: space-around;
+  min-width: 100%;
+  padding-right: 30px;
+  animation: strip calc(var(--many) * 2.6s + 8s) linear infinite;
+}
+@keyframes strip {
+  to {
+    transform: translateX(-100%);
+  }
+}
+.foot {
+  padding: 26px 5cqw 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+/* ———————————————————————————————————————————————— when you point at things */
+.pc[data-motion]:not([data-motion='0']) :is(.wall figure, .posters figure, .shelf li) {
+  transition: transform 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@media (hover: hover) {
+  .pc[data-motion]:not([data-motion='0']) :is(.wall figure, .posters figure, .shelf li):hover {
+    transform: translateY(-8px) rotate(-1.2deg);
+  }
+  .pc[data-motion]:not([data-motion='0']) .near li:hover > b {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+/* ———————————————————————————————————————————————— when it goes wrong */
+.part[data-broken]:not([data-broken='lucky']) .part-in {
+  filter: grayscale(0.85) contrast(0.85);
+}
+.part[data-broken='tilt'] .part-in {
+  transform: rotate(-3.5deg) translateX(-10px);
+  transform-origin: 0 40%;
+}
+.part[data-broken='mirror'] .part-in {
+  transform: scaleX(-1);
+}
+.part[data-broken='slump'] .part-in {
+  transform: translateY(26px) skewY(4deg);
+}
+.part[data-broken='slump'] :is(h1, h2, h3) {
+  rotate: 7deg;
+  transform-origin: 0 0;
+}
+.part[data-broken='scramble'] .part-in {
+  transform: skewX(-9deg) scaleY(0.94);
+}
+.part[data-broken='scramble'] :is(h1, h2, h3, b, figcaption, li):nth-child(odd) {
+  letter-spacing: 0.24em;
+  rotate: -2.5deg;
+}
+.part[data-broken] .part-in {
+  animation: snap 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes snap {
+  from {
+    transform: none;
+    filter: none;
+  }
+}
+.pc .mend {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 80px 20px 40px;
+  border: 14px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #15171c 0 15px, #ffd21f 15px 30px) 14;
+  color: #15171c;
+  pointer-events: none;
+}
+.pc .mend[data-lucky] {
+  border-image: linear-gradient(120deg, #ffb52e, #fff3b8, #ffb52e, #fff3b8, #ffb52e) 14;
+}
+.mend span {
+  position: sticky;
+  top: 110px;
+  display: inline-grid;
+  overflow: hidden;
+  padding: 11px 22px 12px;
+  border: 3px solid #15171c;
+  border-radius: 8px;
+  background: #ffd21f;
+  font: 700 18px/1.25 var(--sans);
+  text-align: center;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  pointer-events: auto;
+}
+.mend[data-lucky] span {
+  background: linear-gradient(100deg, #ffe27a, #ffc23d);
+  animation: lucky 0.7s infinite alternate;
+}
+@keyframes lucky {
+  to {
+    transform: scale(1.05);
+  }
+}
+/* The glow's always there and only fades, so that nothing has to be painted again. */
+.mend[data-lucky] span {
+  overflow: visible;
+}
+.mend[data-lucky] span::before {
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: 8px;
+  box-shadow: 0 0 44px #ffc23d;
+  opacity: 0;
+  animation: glow 0.7s infinite alternate;
+  content: '';
+}
+@keyframes glow {
+  to {
+    opacity: 1;
+  }
+}
+.mend small {
+  font-size: 13px;
+  font-weight: 500;
+}
+.mend span i {
+  position: absolute;
+  inset: auto 0 0;
+  width: 0;
+  height: 5px;
+  background: #15171c;
+}
+.hero .mend {
+  padding-top: 24px;
+}
+.hero .mend span {
+  top: 24px;
+}
+
+@container (max-width: 620px) {
+  .hero[data-care='1'] .part-in {
+    gap: 16px;
+  }
+  .hero[data-care='1'] .me .photo {
+    width: 130px;
+  }
+  .hero[data-care='1'] .name {
+    font-size: 28px;
+  }
+  .hero[data-care='2'] .part-in {
+    gap: 14px;
+    min-height: 0;
+  }
+  .hero[data-care='2'] .tagline {
+    margin: 10px 0;
+    font-size: 15px;
+  }
+  .photos[data-care='2'] .wall {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px 10px;
+  }
+  .photos[data-care='3'] .wall {
+    gap: 12px;
+  }
+  .films[data-care='0'] .theatre,
+  .blog:is([data-care='2'], [data-care='3']) .lead,
+  .blog[data-care='2'] .near {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .nav i {
+    display: none;
+  }
+  .nav {
+    gap: 6px 14px;
+    font-size: 13px;
+  }
+  .shop:is([data-care='1'], [data-care='2']) .shelf {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

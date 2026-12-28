@@ -1,0 +1,640 @@
+/* The end of it. What's over the planet is his, and what's in the panel is theirs. */
+.boss {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+}
+.view:has(.boss-big) .land {
+  filter: grayscale(1) contrast(1.1) brightness(0.8);
+}
+.boss-window {
+  position: absolute;
+  width: 168px;
+  border: 2px solid #15171c;
+  background: #fff;
+  color: #15171c;
+  box-shadow: 0 12px 34px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  animation: boss-now 0.2s both;
+}
+.boss-window .popup-bar button {
+  min-width: 34px;
+  background: #fff;
+  color: #15171c;
+  font-size: 20px;
+  line-height: 24px;
+}
+.boss-window .photo {
+  display: block;
+  width: 100%;
+  height: 128px;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.pc .boss-ok {
+  display: block;
+  margin: 8px auto;
+  padding: 4px 20px;
+  border: 1px solid #15171c;
+  background: #e8e8e8;
+  font-size: 14px;
+}
+.boss-handle {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.boss-handle:active {
+  cursor: grabbing;
+}
+.boss-frame {
+  position: absolute;
+  inset: 12%;
+  border: 3px dashed rgb(255 255 255 / 0.55);
+  border-radius: 14px;
+}
+.boss-frame-loose {
+  inset: 0;
+  margin: 12%;
+  margin-block: 12%;
+  border: 3px solid #ffcf5a;
+}
+.boss-big {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  display: flex;
+  gap: 26px;
+  transform: translate(-50%, -50%);
+}
+.boss-big i {
+  width: 38px;
+  height: 128px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 6px 30px rgb(0 0 0 / 0.5);
+}
+@keyframes boss-now {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+.boss-frame .sign-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 92px;
+  color: #fff;
+  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 0.7));
+  transform: translate(-50%, -50%);
+}
+
+/* Shouting, going outwards from him. */
+.boss-shout i {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: 300px;
+  height: 300px;
+  border: 5px solid #ff6a45;
+  border-radius: 50%;
+  opacity: 0;
+  animation: boss-shout 1.5s linear infinite;
+}
+.boss-shout i:nth-child(2) {
+  animation-delay: -0.5s;
+}
+.boss-shout i:nth-child(3) {
+  animation-delay: -1s;
+}
+@keyframes boss-shout {
+  from {
+    opacity: 0.75;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.4);
+  }
+}
+
+/* What comes up when they press it, and which keys that was. */
+.pc .boss-menu {
+  position: absolute;
+  z-index: 3;
+  width: 168px;
+  padding: 5px;
+  border: 1px solid #9aa0ab;
+  border-radius: 6px;
+  background: #f4f5f7;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.45);
+  color: #15171c;
+  font:
+    14px/1.2 Arial,
+    sans-serif;
+  list-style: none;
+  opacity: 0;
+}
+.boss-menu li {
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+.boss-menu li[data-on] {
+  background: #2f6fed;
+  color: #fff;
+}
+.boss-keys {
+  position: absolute;
+  bottom: 178px;
+  left: 74%;
+  display: flex;
+  gap: 6px;
+  font:
+    700 17px/1 Arial,
+    sans-serif;
+}
+.boss-keys span {
+  padding: 12px 13px;
+  border-radius: 7px;
+  background: #f1f2f5;
+  box-shadow:
+    0 5px 0 #a9aebb,
+    0 9px 16px rgb(0 0 0 / 0.5);
+  color: #15171c;
+}
+
+/* What one of their extensions makes of him. */
+.inspect {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border: 1px dashed #59a6ff;
+  background: rgb(60 140 255 / 0.1);
+  pointer-events: none;
+}
+.inspect b {
+  position: absolute;
+  bottom: 100%;
+  left: -1px;
+  padding: 3px 8px;
+  background: #2f6fed;
+  color: #fff;
+  font:
+    13px/1.2 ui-monospace,
+    Menlo,
+    monospace;
+}
+
+/* Theirs, all the way round. */
+.cursors i {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 21px;
+  rotate: var(--turn);
+  animation: cursor-in 0.5s both cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.cursors svg {
+  display: block;
+  fill: #fff;
+  stroke: #15171c;
+  stroke-linejoin: round;
+  stroke-width: 1.3;
+}
+.cursors b {
+  display: block;
+  animation: cursor-press 1.6s var(--wait) infinite;
+}
+.cursors[data-quick] b {
+  animation-duration: 0.8s;
+}
+@keyframes cursor-in {
+  from {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
+@keyframes cursor-press {
+  0%,
+  72%,
+  100% {
+    transform: none;
+  }
+  84% {
+    transform: translate(-7px, -8px);
+  }
+}
+
+/* What they've got. */
+.sign-icon {
+  display: block;
+  width: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.powers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.pc .power {
+  display: flex;
+  flex: 1 1 40%;
+  gap: 9px;
+  align-items: center;
+  min-height: 50px;
+  padding: 8px 13px;
+  border: 2px solid var(--bar-line);
+  border-radius: 9px;
+  font-size: 18px;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.power kbd {
+  margin-left: auto;
+  color: var(--bar-soft);
+  font: 600 14px/1 var(--sans);
+}
+.pc button.power:hover {
+  border-color: var(--bar-soft);
+}
+.pc button.power:active {
+  transform: translateY(2px);
+}
+.pc .power[data-now] {
+  border-color: var(--bar-ink);
+}
+.pc .power[data-first] {
+  position: relative;
+  border-color: var(--go);
+}
+.pc .power[data-first]::after {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--go) 35%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: glow 0.7s ease-in-out infinite alternate;
+  content: '';
+}
+.pc .power[data-always] {
+  border-color: transparent;
+  background: var(--go);
+  color: var(--go-ink);
+}
+.power[data-always] kbd {
+  display: none;
+}
+.power-size {
+  flex-basis: 100%;
+}
+.power-size input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  accent-color: #ff6a3d;
+  touch-action: none;
+}
+.power-size[data-always] input {
+  accent-color: var(--go-ink);
+}
+
+/* It has to be read from further off than the rest of the game, so it starts out bigger. */
+.pc[data-stage='planet'] .hud {
+  padding: 18px 20px 16px;
+}
+.pc[data-stage='planet'] .figure dt {
+  font-size: 17px;
+}
+.pc[data-stage='planet'] .figure dd {
+  font-size: 25px;
+}
+.pc[data-stage='planet'] .purse-main dd {
+  font-size: 46px;
+}
+.pc[data-stage='planet'] .figure:not(.purse-main) {
+  grid-column: span 1;
+}
+.pc[data-stage='planet'] .figures {
+  grid-template-columns: 1fr 1fr;
+}
+.pc[data-stage='planet'] .what b {
+  font-size: 20px;
+}
+.pc[data-stage='planet'] .what span {
+  font-size: 16px;
+}
+.pc[data-stage='planet'] .buy {
+  padding-block: 13px;
+}
+.pc[data-stage='planet'] .price-tag {
+  font-size: 18px;
+}
+.pc[data-stage='planet'] :is(.price-tag small, .doubles small, .panel-foot) {
+  font-size: 14px;
+}
+.pc[data-stage='planet'] .heading h2 {
+  font-size: 18px;
+}
+.pc[data-stage='planet'] .segments button {
+  font-size: 15px;
+}
+.pc[data-stage='planet'] .dock {
+  height: 138px;
+}
+.pc[data-stage='planet'] .words {
+  font-size: 21px;
+}
+.pc[data-stage='planet'] .dock-name {
+  font-size: 18px;
+}
+.figures[data-taking] .purse-main dd {
+  color: var(--bad);
+}
+.figure[data-double] dd {
+  color: var(--cash);
+}
+.pc .everything {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0 0 14px;
+  border-style: dashed;
+}
+.pc .everything[data-known] {
+  border-style: solid;
+  border-color: var(--bar-soft);
+}
+.pc .everything[data-can] {
+  border-color: var(--go);
+}
+
+.pc[data-stage='planet'] .pinned {
+  top: auto;
+  bottom: 172px;
+}
+
+/* His go over the top of it, because that's what they're for. */
+.pc:has(.boss-window) .pinned {
+  z-index: 25;
+}
+
+@media (max-width: 860px) {
+  .boss-keys {
+    display: none;
+  }
+  .pc[data-stage='planet'] .pinned {
+    bottom: 128px;
+  }
+  .boss-window {
+    width: 118px;
+  }
+  .boss-window .photo {
+    height: 74px;
+  }
+  .pc .boss-ok {
+    margin: 4px auto;
+    padding: 2px 14px;
+  }
+  .cursors i {
+    width: 15px;
+  }
+  .powers {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .pc .power {
+    flex: 1 1 auto;
+    gap: 6px;
+    min-height: 44px;
+    padding: 5px 9px;
+    font-size: 15px;
+  }
+  .power kbd {
+    display: none;
+  }
+  .power .sign-icon {
+    width: 21px;
+  }
+  .pc[data-stage='planet'] .hud {
+    padding: 8px 14px 9px;
+  }
+  .pc[data-stage='planet'] .figures {
+    display: flex;
+  }
+  .pc[data-stage='planet'] .figure dt {
+    font-size: 14px;
+  }
+  .pc[data-stage='planet'] .figure dd {
+    font-size: 17px;
+  }
+  .pc[data-stage='planet'] .purse-main dd {
+    font-size: 27px;
+  }
+  .pc[data-stage='planet'] .what b {
+    font-size: 17px;
+  }
+  .pc[data-stage='planet'] .what span {
+    font-size: 14.5px;
+  }
+  .pc[data-stage='planet'] .buy {
+    padding-block: 9px;
+  }
+  .pc[data-stage='planet'] .dock {
+    height: 112px;
+  }
+  .pc[data-stage='planet'] .words {
+    font-size: 15px;
+  }
+}
+
+/* Things go from above what's being looked at, and the browser would jump about to make up for it. */
+.pc:has(.rewind) {
+  /* It's what's behind it when it jumps. */
+  background: #0b0b1a;
+}
+.pc:has(.rewind) .site {
+  overflow-anchor: none;
+}
+.lower {
+  transition: opacity 0.6s;
+}
+.pc:has(.rewind[data-last]) .lower {
+  opacity: 0;
+}
+
+/* Going back. It's the same sort of sign as the other controls, because it's one of theirs. */
+.rewind {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 9px 15px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+  transition: opacity 0.7s;
+  animation: rewind 0.6s both;
+}
+.rewind[data-gone] {
+  opacity: 0;
+}
+@keyframes rewind {
+  from {
+    opacity: 0;
+  }
+}
+.unbought li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--bar-line);
+}
+.unbought b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.unbought small {
+  color: var(--bar-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Before any of it. There's nothing else in the room but the one word. */
+.before {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  color: #000;
+}
+/* Not until it's got what was there to put in its place. */
+.before[data-here] {
+  background: #fff;
+}
+.before-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.before-printed {
+  position: absolute;
+  white-space: nowrap;
+}
+.pc .before .sign {
+  margin: 0;
+  font-size: inherit;
+}
+.pc .before .refresh {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  text-align: center;
+}
+/* It comes off the way it went on, last bit first. */
+.rubs path {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  stroke-width: 7;
+  stroke-opacity: 0.7;
+}
+.rubs path + path {
+  stroke-width: 18;
+  stroke-opacity: 1;
+}
+.smudge .rest {
+  opacity: 0;
+}
+.before[data-clearing] {
+  & .rest {
+    opacity: 1;
+    transition: opacity 1.2s 7.8s;
+  }
+  & .rubs path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 3.9s linear;
+  }
+  & .rubs path + path {
+    transition: stroke-dashoffset 4.4s 4.1s linear;
+  }
+  /* What's left round the edges. */
+  & .paint {
+    opacity: 0;
+    transition: opacity 1.2s 7.8s;
+  }
+}
+.pc:has(.before) .panel {
+  display: none;
+}
+/* There's no list on the first page, so there's none on the last one. */
+.pc:has(.rewind[data-last]) .panel {
+  margin-right: calc(-1 * var(--wide));
+  transition: margin 1.4s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+/* Everything that's going past while it's all going back. */
+.timewarp {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rewind [data-hands] path {
+  transform-origin: 12px 12px;
+  animation: unwind 0.5s linear infinite;
+}
+.rewind [data-hands] path:first-of-type {
+  animation-duration: 3s;
+}
+.rewind [data-hands='slow'] path {
+  animation-duration: 6s;
+}
+.rewind [data-hands='slow'] path:first-of-type {
+  animation-duration: 36s;
+}
+@keyframes unwind {
+  to {
+    transform: rotate(-1turn);
+  }
+}
+@media (max-width: 860px) {
+  .pc:has(.rewind[data-last]) .panel {
+    margin-right: 0;
+    margin-bottom: -46dvh;
+  }
+  /* It'd be on top of what it's about. */
+  .rewind[data-last],
+  .before .rewind {
+    top: auto;
+    bottom: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rewind [data-hands] path {
+    animation: none;
+  }
+}

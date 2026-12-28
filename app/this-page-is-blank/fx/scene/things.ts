@@ -1,0 +1,385 @@
+import { HALF, type Camera } from './camera'
+import { EDGE } from './land'
+import { cornersOf, DETAILS, meshOf, type Reach } from './meshes'
+import { MODELS, type Model } from './models'
+import type { Move, Thing } from './town'
+
+/**
+ * Everything that's out there, and which of it's worth drawing. Whatever stays where it's put is only
+ * looked through again when the camera's gone somewhere, and what can't be seen isn't drawn: it's off
+ * the side, or it's behind the page, or it's round the other side of the world.
+ */
+
+/** 12 to each thing: where, which way, how big, what's on it, and when it came and went. */
+const EACH = 12
+/** How big on the screen, in dots from the middle of it, something has to be to be worth the detail. */
+const WORTH = [110, 36, 11]
+/** Any smaller than this and it isn't there. */
+const SPECK = 0.35
+/** How much more than the screen is kept ready, so that not every little move means looking again. */
+const SPARE = 1.1
+
+/** A lot of numbers, with room for more. */
+type Pile = { data: Float32Array; many: number }
+const pile = (): Pile => ({ data: new Float32Array(EACH * 8), many: 0 })
+const grow = (one: Pile, room: number) => {
+  if (one.data.length >= room * EACH) return
+  const { data } = one
+  one.data = new Float32Array(Math.ceil(room * 1.5) * EACH)
+  one.data.set(data)
+}
+
+/** The bit of a buffer that's all one shape, and what the graphics card has been told about it. */
+type Drawn = { array: WebGLVertexArrayObject; from: number }
+type Shaped = { points: WebGLBuffer; faces: WebGLBuffer; count: number; sort: number }
+type Kind = {
+  model: Model
+  shapes: (Shaped | undefined)[]
+  reach: Reach
+  /** Whatever stays where it's put. */
+  still: Pile
+  /** Whatever doesn't, with the ones that can be seen at the front and the rest at the back. */
+  loose: Pile
+  seen: number
+  detail: number
+  /** Where in the buffer the loose ones start, and how much room they've got. */
+  from: number
+  room: number
+}
+/** Some of one shape, one after another in a buffer. */
+type Run = { kind: Kind; detail: number; from: number; many: number }
+type List = { buffer: WebGLBuffer; runs: Run[]; arrays: Map<string, Drawn>; data: Float32Array }
+
+/** Whether something can be seen, and how big it is if it can, in dots. Nothing if it can't. */
+type Seen = (x: number, y: number, z: number, wide: number) => number
+
+/** Where the page is on the screen. Nothing behind it can be seen. */
+export type Hole = { left: number; right: number; low: number; high: number } | null
+
+export const makeThings = (gl: WebGL2RenderingContext) => {
+  const kinds = new Map<Model, Kind>()
+  const listed = (): List => ({
+    buffer: gl.createBuffer()!,
+    runs: [],
+    arrays: new Map(),
+    data: new Float32Array(0),
+  })
+  const inView = listed()
+  const inLight = listed()
+  const loose = listed()
+  let relaid = true
+
+  const shapeOf = (kind: Kind, detail: number) => {
+    const before = kind.shapes[detail]
+    if (before) return before
+    const { points, faces, reach } = meshOf(kind.model, DETAILS[detail])
+    if (!detail) kind.reach = reach
+    const made: Shaped = {
+      points: gl.createBuffer()!,
+      faces: gl.createBuffer()!,
+      count: faces.length,
+      sort: faces instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT,
+    }
+    gl.bindVertexArray(null)
+    gl.bindBuffer(gl.ARRAY_BUFFER, made.points)
+    gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, made.faces)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW)
+    kind.shapes[detail] = made
+    return made
+  }
+  const kindOf = (model: Model) => {
+    const before = kinds.get(model)
+    if (before) return before
+    const made: Kind = {
+      model,
+      shapes: [],
+      reach: { wide: 0, low: 0, high: 0 },
+      still: pile(),
+      loose: pile(),
+      seen: 0,
+      detail: 0,
+      from: 0,
+      room: 0,
+    }
+    kinds.set(model, made)
+    shapeOf(made, 0)
+    return made
+  }
+
+  const draw = (list: List, kind: Kind, detail: number, from: number, many: number) => {
+    if (!many) return
+    const shape = shapeOf(kind, detail)
+    const name = `${kind.model}${detail}`
+    let drawn = list.arrays.get(name)
+    if (!drawn) {
+      list.arrays.set(name, (drawn = { array: gl.createVertexArray()!, from: -1 }))
+      gl.bindVertexArray(drawn.array)
+      gl.bindBuffer(gl.ARRAY_BUFFER, shape.points)
+      cornersOf(gl)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, shape.faces)
+      for (const at of [4, 5, 6]) {
+        gl.enableVertexAttribArray(at)
+        gl.vertexAttribDivisor(at, 1)
+      }
+    } else gl.bindVertexArray(drawn.array)
+    if (drawn.from !== from) {
+      drawn.from = from
+      gl.bindBuffer(gl.ARRAY_BUFFER, list.buffer)
+      for (const at of [0, 1, 2])
+        gl.vertexAttribPointer(4 + at, 4, gl.FLOAT, false, EACH * 4, from * EACH * 4 + at * 16)
+    }
+    gl.drawElementsInstanced(gl.TRIANGLES, shape.count, shape.sort, 0, many)
+  }
+
+  // ————————————————————————————— what can be seen
+  const spot = { x: 0, y: 0, z: 0 }
+  /** The same bending the graphics card does, for the middle of something. */
+  const bend = ({ curl, spread }: Camera, x: number, y: number, z: number) => {
+    const d = Math.hypot(x, z) || 1e-6
+    const part = Math.max(0, Math.min(1, (d - 55) / (EDGE - 55)))
+    const far = part * part * (3 - 2 * part)
+    const turn = (d + spread * far * Math.sqrt(far)) * curl
+    const s = Math.sin(turn)
+    const half = Math.sin(turn / 2)
+    const out = (s * (1 / curl + y)) / d
+    spot.x = x * out
+    spot.y = y * Math.cos(turn) - (2 / curl) * half * half
+    spot.z = z * out
+  }
+
+  const looker = (camera: Camera, aspect: number, tall: number, spare: number, hole: Hole) => {
+    const { view: v, eye, curl } = camera
+    // The world's a bit smaller than it is, to be sure, because some of it's under the sea.
+    const round = 1 / curl
+    const inner = round - 3
+    const [ex, ey, ez] = [eye[0], eye[1] + round, eye[2]]
+    const away = Math.hypot(ex, ey, ez)
+    const over = Math.acos(Math.min(1, inner / away))
+    const reachX = 1 / (HALF * aspect) + 1
+    const reachY = 1 / HALF + 1
+    const dots = tall / 2 / HALF
+    const seen: Seen = (x, y, z, wide) => {
+      const w = v[3] * x + v[7] * y + v[11] * z + v[15]
+      if (w < -wide) return 0
+      const near = Math.max(w, 0.01)
+      const size = (wide * dots) / near
+      if (size < SPECK) return 0
+      const px = v[0] * x + v[4] * y + v[8] * z + v[12]
+      if (Math.abs(px) > near * spare + wide * reachX) return 0
+      const py = v[1] * x + v[5] * y + v[9] * z + v[13]
+      if (Math.abs(py) > near * spare + wide * reachY) return 0
+      if (hole) {
+        const [a, b] = [wide * reachX, wide * reachY]
+        if (
+          px - a > hole.left * near &&
+          px + a < hole.right * near &&
+          py - b > hole.low * near &&
+          py + b < hole.high * near
+        )
+          return 0
+      }
+      const high = Math.hypot(x, y + round, z)
+      const lean = (x * ex + (y + round) * ey + z * ez) / (high * away)
+      if (lean < inner / away) {
+        const past = Math.acos(Math.max(-1, lean))
+        if (past > over + Math.acos(Math.min(1, inner / (high + wide))) + 0.02) return 0
+      }
+      return size
+    }
+    return seen
+  }
+
+  const detailFor = (size: number) => {
+    let detail = 0
+    while (detail < WORTH.length && size < WORTH[detail]) detail++
+    return detail
+  }
+
+  /** Puts everything that stays put into a list, sorted by what shape it is, and sends it over. */
+  const sort = (list: List, camera: Camera, seen: Seen) => {
+    list.runs = []
+    let many = 0
+    for (const kind of kinds.values()) many += kind.still.many
+    if (list.data.length < many * EACH) list.data = new Float32Array(many * EACH)
+    let next = 0
+    const groups: number[][] = DETAILS.map(() => [])
+    for (const kind of kinds.values()) {
+      const { still, reach } = kind
+      if (!still.many) continue
+      for (const group of groups) group.length = 0
+      for (let one = 0; one < still.many; one++) {
+        const at = one * EACH
+        const size = still.data[at + 4]
+        const tall = still.data[at + 5]
+        bend(
+          camera,
+          still.data[at],
+          still.data[at + 1] + ((reach.low + reach.high) / 2) * tall,
+          still.data[at + 2]
+        )
+        // Things spring up a bit further than they're going to stay.
+        const wide = Math.hypot(reach.wide * size, ((reach.high - reach.low) / 2) * tall) * 1.15
+        const dots = seen(spot.x, spot.y, spot.z, wide)
+        if (dots) groups[detailFor(dots)].push(at)
+      }
+      groups.forEach((group, detail) => {
+        if (!group.length) return
+        list.runs.push({ kind, detail, from: next, many: group.length })
+        for (const at of group) list.data.set(still.data.subarray(at, at + EACH), next++ * EACH)
+      })
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, list.buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, list.data, gl.DYNAMIC_DRAW, 0, next * EACH)
+  }
+
+  const write = (
+    data: Float32Array,
+    at: number,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    size: number,
+    tall: number,
+    cell: number,
+    roll: number,
+    born: number,
+    died: number
+  ) => {
+    data[at] = x
+    data[at + 1] = y
+    data[at + 2] = z
+    data[at + 3] = yaw
+    data[at + 4] = size
+    data[at + 5] = tall
+    data[at + 6] = cell
+    data[at + 7] = (Math.abs(x * 7 + z * 13) % 10) / 10
+    data[at + 8] = roll
+    data[at + 9] = born
+    data[at + 10] = died
+    data[at + 11] = 0
+  }
+
+  return {
+    /** Makes one more thing that's going to be wanted, and says whether that was the last. */
+    ready: () => {
+      for (const model of Object.keys(MODELS) as Model[]) {
+        if (!kinds.has(model)) return void kindOf(model)
+        const kind = kinds.get(model)!
+        const next = DETAILS.findIndex((_, detail) => !kind.shapes[detail])
+        if (next >= 0) return void shapeOf(kind, next)
+      }
+      return true
+    },
+    /** Everything that stays put, all over again. Only when something's come or gone. */
+    clear: () => {
+      for (const kind of kinds.values()) kind.still.many = 0
+    },
+    stand: (thing: Thing, born: number, died: number) => {
+      const { still } = kindOf(thing.model)
+      grow(still, still.many + 1)
+      const { x, y, z, yaw = 0, size = 1, tall = size, roll = 0, cell = 0 } = thing
+      write(still.data, still.many++ * EACH, x, y, z, yaw, size, tall, cell, roll, born, died)
+    },
+    /** Goes through everything that stays put, for what the camera can see. */
+    look: (camera: Camera, aspect: number, tall: number, hole: Hole) =>
+      sort(inView, camera, looker(camera, aspect, tall, SPARE, hole)),
+    /** And for what's in the light, which is a square `reach` each way with `dots` across it. */
+    light: (camera: Camera, shade: Float32Array, reach: number, dots: number) =>
+      sort(inLight, camera, (x, y, z, wide) => {
+        const across = shade[0] * x + shade[4] * y + shade[8] * z + shade[12]
+        const up = shade[1] * x + shade[5] * y + shade[9] * z + shade[13]
+        const edge = 1.06 + wide / reach
+        return Math.abs(across) < edge && Math.abs(up) < edge ? (wide / reach) * (dots / 2) : 0
+      }),
+    /** Starts everything that moves off again, and gives back what to add them with. */
+    begin: (): Move => {
+      for (const kind of kinds.values()) kind.loose.many = 0
+      return (model, x, y, z, yaw = 0, size = 1, tall = size, roll = 0, cell = 0) => {
+        const { loose } = kindOf(model)
+        grow(loose, loose.many + 1)
+        write(loose.data, loose.many++ * EACH, x, y, z, yaw, size, tall, cell, roll, -100, 0)
+      }
+    },
+    /** Sends everything that moves, all in one go. */
+    send: (camera: Camera, aspect: number, tall: number, hole: Hole) => {
+      let room = 0
+      for (const kind of kinds.values()) {
+        if (kind.loose.many > kind.room) {
+          kind.room = Math.ceil(kind.loose.many * 1.5)
+          relaid = true
+        }
+        kind.from = room
+        room += kind.room
+      }
+      if (loose.data.length < room * EACH) loose.data = new Float32Array(room * EACH)
+      const seen = looker(camera, aspect, tall, 1, hole)
+      loose.runs.length = 0
+      for (const kind of kinds.values()) {
+        const { loose: moved, reach, from } = kind
+        if (!moved.many) continue
+        let front = from
+        let back = from + moved.many - 1
+        let most = 0
+        for (let one = 0; one < moved.many; one++) {
+          const at = one * EACH
+          const [size, tall] = [moved.data[at + 4], moved.data[at + 5]]
+          bend(
+            camera,
+            moved.data[at],
+            moved.data[at + 1] + ((reach.low + reach.high) / 2) * tall,
+            moved.data[at + 2]
+          )
+          // They roll about, so there's no telling which way up any of it is.
+          const long = Math.max(Math.abs(reach.low), Math.abs(reach.high)) * tall
+          const dots = seen(spot.x, spot.y, spot.z, Math.hypot(reach.wide * size, long))
+          most = Math.max(most, dots)
+          const to = (dots ? front++ : back--) * EACH
+          for (let part = 0; part < EACH; part++) loose.data[to + part] = moved.data[at + part]
+        }
+        kind.seen = front - from
+        kind.detail = detailFor(most)
+        loose.runs.push({ kind, detail: kind.detail, from, many: moved.many })
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, loose.buffer)
+      if (relaid) gl.bufferData(gl.ARRAY_BUFFER, loose.data, gl.DYNAMIC_DRAW)
+      else gl.bufferSubData(gl.ARRAY_BUFFER, 0, loose.data, 0, room * EACH)
+      relaid = false
+    },
+    /** Where something is on the screen, from -1 to 1, and how big. Nothing if it's round the back. */
+    where: (
+      camera: Camera,
+      aspect: number,
+      tall: number,
+      at: [number, number, number],
+      wide: number
+    ) => {
+      bend(camera, ...at)
+      const { x, y, z } = spot
+      const { view: v } = camera
+      if (!looker(camera, aspect, tall, 0.96, null)(x, y, z, wide)) return null
+      const w = Math.max(0.01, v[3] * x + v[7] * y + v[11] * z + v[15])
+      return {
+        x: (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
+        y: (v[1] * x + v[5] * y + v[9] * z + v[13]) / w,
+        size: wide / HALF / w,
+      }
+    },
+    drawStill: (which: 'view' | 'light') => {
+      const list = which === 'view' ? inView : inLight
+      for (const { kind, detail, from, many } of list.runs) draw(list, kind, detail, from, many)
+    },
+    /** For the shade it's all of them, because something out of sight can still have a shadow. */
+    drawLoose: (which: 'view' | 'light') => {
+      for (const { kind, detail, from, many } of loose.runs)
+        if (which === 'view') draw(loose, kind, detail, from, kind.seen)
+        else draw(loose, kind, Math.max(1, detail), from, many)
+    },
+    count: () => {
+      const corners = ({ kind, detail, many }: Run) => (kind.shapes[detail]?.count ?? 0) * many
+      return [...inView.runs, ...loose.runs].reduce((sum, run) => sum + corners(run), 0) / 3
+    },
+  }
+}
+export type Things = ReturnType<typeof makeThings>

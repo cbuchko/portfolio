@@ -675,8 +675,12 @@ export default function GroupChatReplay({ sent = false }: { sent?: boolean }) {
         </p>
         {step === 'story' && (
           <p className="gcw-privacy">
-            {chatTitle}
-            {recapProgress ? ` · ${recapProgress}` : ''}
+            {/* The count comes first, so a long name is what goes when there isn't room for both. */}
+            {recapProgress && <span>{recapProgress}</span>}
+            <span>
+              {chatTitle}
+              {recapProgress ? ' ·' : ''}
+            </span>
           </p>
         )}
       </header>

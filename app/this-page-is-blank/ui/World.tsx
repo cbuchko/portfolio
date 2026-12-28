@@ -1,0 +1,500 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { HALF, pageAt, type Camera, type Sight } from '../fx/scene/camera'
+import type { Look, Owned, Thing } from '../fx/scene/town'
+import type { Giant } from '../fx/scene/giant'
+import type { World as Scene } from '../fx/scene/world'
+import type { makeProwl } from '../fx/scene/prowl'
+import type { Game } from '../game/engine'
+import { UNDOING } from '../game/fight'
+import { sound } from '../fx/sound'
+import type { GameState } from '../game/types'
+import { UPGRADE, WORLDLY } from '../game/upgrades'
+import { scene as made } from './late'
+import { settle, useFrame, useGame, useGameEvent, usePointer, useRunner } from './runner'
+
+/** How big the site's drawn, for how far back the camera is. */
+export const scaleFor = (zoom: number) => (zoom ? Math.exp(-2.3 * zoom - 0.9 * zoom ** 3) : 1)
+
+/** What gets taken down with each thing that's put right. */
+const GOES_WITH: Record<string, string[]> = {
+  'u-ads': ['compulsory', 'mast', 'morebars', 'horns', 'rally'],
+  'u-wells': ['oil', 'well', 'overseas', 'weather', 'forest'],
+  'u-sponsors': ['techco', 'envelope', 'island', 'lunch', 'satellite', 'spaceads', 'beams'],
+  'u-friends': ['drones', 'neighbours', 'holiday'],
+  'u-posts': ['papers', 'schoolbooks', 'park', 'coaster', 'nightshow'],
+  'u-sites': ['selloff', 'president'],
+  'u-election': ['mayor', 'treasury', 'tax', 'ballots', 'judges', 'election', 'rename', 'crown'],
+  'u-photos': ['statue', 'goldplate', 'plinths', 'parade'],
+}
+
+const SPREAD = WORLDLY.filter((id) => !UPGRADE[id].boosts).length + 4
+
+/** Everything that's out there, going by what he's bought and hasn't had taken off him. */
+const lookFor = (game: Game): Look => {
+  const gone = new Set(UNDOING.filter((id) => game.shows(id)).flatMap((id) => GOES_WITH[id] ?? []))
+  const owned: Owned = {}
+  let had = 0
+  let extra = 0
+  for (const id of WORLDLY) {
+    if (!game.shows(id)) continue
+    const many = UPGRADE[id].grows ? game.many(id) : 1
+    if (gone.has(id)) continue
+    owned[id] = many
+    // Making something better doesn't make the town any bigger.
+    if (UPGRADE[id].boosts) continue
+    had += 1
+    extra += Math.min(12, many - 1)
+  }
+  const left = 1 - UNDOING.filter((id) => game.shows(id)).length / UNDOING.length
+  const on = (id: string) => +game.shows(id)
+  const { protest, speech } = game.state.world
+  return {
+    owned,
+    growth: +(Math.min(1, (had + extra * 0.12) / SPREAD) * (0.25 + 0.75 * left)).toFixed(3),
+    takeover: +(
+      (on('overseas') * 0.12 +
+        on('holiday') * 0.05 +
+        on('president') * 0.13 +
+        on('satellite') * 0.1 +
+        on('judges') * 0.08 +
+        on('neighbours') * 0.24 +
+        on('election') * 0.16 +
+        on('crown') * 0.12) *
+      left
+    ).toFixed(3),
+    crowd: Math.min(
+      1,
+      on('mayor') * 0.12 +
+        (protest ? 0.5 : 0) +
+        (speech ? 0.3 : 0) +
+        (owned.compulsory ? 0.6 : 0) +
+        Math.min(0.3, (game.many('rally') + game.many('parade')) * 0.04)
+    ),
+    sold: game.state.town.sold,
+  }
+}
+
+/** The things that change a bit at a time, rather than being there or not. */
+const airFor = (owned: Owned) => ({
+  smog: Math.min(
+    1,
+    (owned.techco ? 0.06 : 0) +
+      (owned.overseas ? 0.1 : 0) +
+      (owned.oil ? 0.16 : 0) +
+      Math.min(0.24, (owned.well ?? 0) * 0.02) +
+      (owned.forest ? 0.14 : 0) +
+      (owned.neighbours ? 0.2 : 0)
+  ),
+  bare: owned.forest ? 1 : 0,
+  oil: owned.oil ? 1 : 0,
+})
+
+/** The ones that are always on the move, and what to look out for. */
+const CHASED: Record<string, string> = {
+  drones: 'drone',
+  neighbours: 'tank',
+  satellite: 'satellite',
+  spaceads: 'spacead',
+  beams: 'beam',
+  coaster: 'coaster',
+  overseas: 'ship',
+}
+/** Seconds that whatever's just gone up gets pointed at. */
+const POINTS = 2.2
+
+/** About as fast as anything out there goes, and how many dots it can move before anybody'd notice. */
+const FASTEST = 8
+const JUMPS = 1
+/**
+ * Seconds until anything will have moved enough to see. From right up in space that's hardly ever, so
+ * there's no sense in drawing it all again for every frame. It's never less than thirty a second.
+ */
+const restFor = (far: number, tall: number) => {
+  const rest = (JUMPS * 2 * HALF * far) / (tall * FASTEST)
+  return rest < 0.024 ? 0 : Math.min(0.0333, rest)
+}
+
+/** How far down the planet goes, to leave room for him over the top of it. */
+const LOW = -0.2
+const towards = (from: number, to: number, part: number) => from + (to - from) * part
+
+/** How he'd be if nothing took any time. */
+const giantFor = ({ planet, stage }: GameState, undone: number): Omit<Giant, 'mood' | 'act'> => {
+  // On the way back it's only how much of it there is that counts.
+  if (stage === 'ending')
+    planet = {
+      ...planet,
+      phase: undone < UNDOING.length ? 'on' : 'beaten',
+      attack: null,
+      reeling: 0,
+    }
+  const { attack, phase, time } = planet
+  const left = 1 - undone / UNDOING.length
+  const beaten = phase === 'beaten'
+  const loose = planet.reeling > 0
+  return {
+    wears: undone < 7 ? 'crown' : 'tie',
+    size: beaten ? 0.42 : 1.05 + 1.15 * left + (attack?.sort === 'size' ? attack.at * 1.5 : 0),
+    up: phase === 'rising' ? Math.max(0, Math.min(1, (time - 0.9) / 4.5)) : 1,
+    sits: beaten ? 1 : 0,
+    grip: beaten || loose || (phase === 'rising' && time < 5.3) ? 0 : 1,
+    swipe: attack?.sort === 'swipe' ? 1 - attack.left / attack.lasts : -1,
+    shake: attack && ['rant', 'shove', 'size'].includes(attack.sort) ? 0.55 : 0,
+  }
+}
+
+/** Below this the page is only a picture of the page. Nobody could tell, and it's a lot less to draw. */
+const PAGE_TO = 0.17
+const PAGE_FROM = 0.11
+
+/**
+ * The website, and whatever's round it. To begin with that's nothing at all, because the website is
+ * the whole view. As the camera goes back it turns out to be one screen on one hill, and it never
+ * cuts: it's the same page and the same world, getting smaller, until you can see all of it.
+ */
+export const World = ({ children }: { children: ReactNode }) => {
+  const runner = useRunner()
+  const { game } = runner
+  const land = useRef<HTMLCanvasElement>(null)
+  const page = useRef<HTMLDivElement>(null)
+  const scene = useRef<Scene>(null)
+  const at = useRef({
+    zoom: -1,
+    speed: 0,
+    lean: 0,
+    to: 0,
+    smog: 0,
+    bare: 0,
+    oil: 0,
+    checked: 0,
+    where: '',
+    faint: '',
+    rest: 0,
+    low: 0,
+  })
+  const him = useRef<{ giant: Giant | null; nudge: [number, number, number]; low: number }>({
+    giant: null,
+    nudge: [0, 0, 0],
+    low: 0,
+  })
+  const prowl = useRef<ReturnType<typeof makeProwl>>(null)
+  const seen = useRef([0, 0])
+  const jolt = useRef(0)
+  /** One of their extensions has him down as part of the page, which he is. */
+  const inspect = useRef<HTMLDivElement>(null)
+  const inspects = useGame((one) => one.state.stage === 'planet' && one.many('m-extension') > 0)
+  /** What's just been bought out there, so that it can have a box put round it. */
+  const mark = useRef<HTMLDivElement>(null)
+  const latest = useRef<{ id: string; left: number; things: Thing[] }>({
+    id: '',
+    left: 0,
+    things: [],
+  })
+  const clock = useRef(0)
+  const drift = useRef(0)
+  const calm = useRef(false)
+  /** How big it is on the screen. It's told, because asking means laying the whole page out. */
+  const size = useRef({ wide: 0, tall: 0 })
+  const town = useRef<Look | null>(null)
+  /** Whatever's been stopped on the page until it's near enough to see. */
+  const waiting = useRef<Animation[]>([])
+  const wake = () => {
+    for (const one of waiting.current) one.play()
+    waiting.current = []
+  }
+  useEffect(() => {
+    calm.current = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const canvas = land.current!
+    const measure = () => {
+      size.current = { wide: canvas.clientWidth, tall: canvas.clientHeight }
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(canvas)
+    return () => watch.disconnect()
+  }, [])
+  useEffect(() => {
+    const box = page.current!
+    const gone = (event: Event) => {
+      if ((event as ContentVisibilityAutoStateChangeEvent).skipped) settle(event.target as Element)
+    }
+    const began = ({ target }: Event) => {
+      if (!(target as Element).checkVisibility({ contentVisibilityAuto: true }))
+        settle(target as Element)
+    }
+    box.addEventListener('contentvisibilityautostatechange', gone)
+    box.addEventListener('animationstart', began)
+    return () => {
+      box.removeEventListener('contentvisibilityautostatechange', gone)
+      box.removeEventListener('animationstart', began)
+    }
+  }, [])
+  useGameEvent((event) => {
+    if (event.type === 'bought' && event.first)
+      latest.current = { id: event.id, left: POINTS, things: [] }
+    if (event.type !== 'boss' || calm.current) return
+    if (event.what === 'landed' || event.what === 'slipped') jolt.current = 1
+    if (event.what === 'undone') jolt.current = 0.7
+  })
+  // It's all made ready a bit before it's wanted, while there's nothing much else going on.
+  const soon = useGame((one) => one.has('screen') || one.has('sequence') || one.has('dark'))
+
+  usePointer((x, y) => {
+    at.current.to = (x / innerWidth) * 2 - 1
+    seen.current = [at.current.to, (y / innerHeight) * 2 - 1]
+  })
+
+  useEffect(() => {
+    if (!soon || !land.current) return
+    let waiting = 0
+    const more = () => {
+      if (!land.current) return
+      const all = made.now()
+      if (!all) void made.load()
+      else scene.current ??= all.makeWorld(land.current)
+      if (!scene.current?.ready()) waiting = window.setTimeout(more, 90)
+    }
+    waiting = window.setTimeout(more, 600)
+    return () => clearTimeout(waiting)
+  }, [soon])
+  useEffect(() => () => scene.current?.stop(), [])
+
+  /** Him, getting to wherever he's going. Nothing about him changes all at once except his face. */
+  const pose = (dt: number) => {
+    const { current: one } = him
+    const { stage, planet } = game.state
+    const back = stage === 'ending'
+    if (back && one.giant && !game.shows('crown') && one.giant.up > 0) {
+      // Down he goes, the way he came up.
+      one.giant = { ...one.giant, up: Math.max(0, one.giant.up - dt * 0.7), grip: 0 }
+      one.low = towards(one.low, 0, Math.min(1, dt * 1.2))
+      return
+    }
+    if (stage !== 'planet' && !(back && game.shows('crown'))) {
+      one.giant = null
+      one.nudge = [0, 0, 0]
+      one.low = towards(one.low, 0, Math.min(1, dt * 1.2))
+      return
+    }
+    // Everything on this side of the screen's been paused, and that means him.
+    if (!back && planet.frozen > 0) return
+    const undone = UNDOING.filter((id) => game.shows(id)).length
+    const to = giantFor(game.state, undone)
+    const { giant: was } = one
+    const part = 1 - Math.exp(-dt * 3.4)
+    one.low = towards(one.low, to.sits ? -0.05 : LOW, 1 - Math.exp(-dt * 0.8))
+    if (was) {
+      to.size = towards(was.size, to.size, part)
+      // He takes his time sitting down, but on the way back he has to be up before he's any bigger.
+      to.sits = towards(was.sits, to.sits, 1 - Math.exp(-dt * (back ? 9 : 1.3)))
+      to.grip = towards(was.grip, to.grip, part)
+      to.shake = towards(was.shake, to.shake, part)
+      // His arm goes back the way it came.
+      if (to.swipe < 0 && was.swipe >= 0) to.swipe = was.swipe > 0.05 ? was.swipe - dt * 1.7 : -1
+    }
+    if (calm.current) to.shake = 0
+    const { attack } = planet
+    prowl.current ??= made.now()!.makeProwl()
+    const { face, slams, act } = prowl.current.step(
+      dt,
+      {
+        phase: to.sits > 0.02 ? 'beaten' : back ? 'on' : planet.phase,
+        time: planet.time,
+        sort: back ? null : (attack?.sort ?? null),
+        part: attack ? 1 - attack.left / attack.lasts : 0,
+        pull: attack ? Math.sign(attack.x) : 0,
+        reeling: !back && planet.reeling > 0,
+        worry: undone / UNDOING.length,
+        x: seen.current[0],
+        y: seen.current[1],
+      },
+      calm.current || back
+    )
+    one.giant = { ...to, mood: face, act }
+    jolt.current = Math.max(0, jolt.current - dt * 1.7)
+    if (slams) {
+      jolt.current = 0.6
+      sound.impact(0.3)
+    }
+    const [x, y, turn] = attack?.sort === 'shove' ? [attack.x, attack.y, attack.turn] : [0, 0, 0]
+    const quick = 1 - Math.exp(-dt * 12)
+    const rattle = jolt.current ** 2 * 0.045
+    const wobble = (rate: number) => Math.sin(clock.current * rate) * rattle
+    const [a, b, c] = one.nudge
+    one.nudge = [
+      towards(a, x * 2, quick) + wobble(71),
+      towards(b, -y * 2, quick) + wobble(83),
+      towards(c, (-turn * Math.PI) / 180 + act.twist, quick),
+    ]
+  }
+
+  const point = (dt: number, camera: Camera) => {
+    const { current: one } = latest
+    const { current: box } = mark
+    if (one.left <= 0 || !box || !scene.current) return
+    one.left -= dt
+    const { wide, tall } = size.current
+    const chased = CHASED[one.id] && scene.current.chase(CHASED[one.id])
+    let best: { x: number; y: number; size: number } | null = null
+    for (const thing of chased ? [chased] : one.things) {
+      const there = scene.current.where(camera, wide, tall, thing)
+      if (there && (!best || there.size > best.size)) best = there
+    }
+    if (one.left <= 0) scene.current.chase('')
+    if (!best) return void (box.style.width = '0')
+    const across = Math.max(44, Math.min(tall * 0.7, best.size * tall))
+    box.style.width = box.style.height = `${across}px`
+    box.style.transform = `translate(${((best.x + 1) * wide - across) / 2}px, ${((1 - best.y) * tall - across) / 2}px)`
+  }
+
+  useFrame((dt) => {
+    const { current } = at
+    const { current: canvas } = land
+    const { current: box } = page
+    if (!canvas || !box) return
+    const back = game.state.stage === 'ending'
+    const to = game.zoom()
+    const all = made.now()
+    // It stays where it is until there's a world for it to be in.
+    if (!all) {
+      if (to) void made.load()
+      return 0.1
+    }
+    if (current.zoom < 0) current.zoom = to
+    // It gets going slowly and it stops slowly. There's never a moment when it sets off.
+    const step = Math.min(dt, 0.05)
+    const keen = back ? 1.9 : 0.95
+    current.speed += ((to - current.zoom) * keen * keen - 2 * keen * current.speed) * step
+    current.zoom = Math.max(0, Math.min(1, current.zoom + current.speed * step))
+    if (Math.abs(to - current.zoom) < 1e-4 && Math.abs(current.speed) < 1e-4) {
+      current.zoom = to
+      current.speed = 0
+    }
+    current.lean += (current.to - current.lean) * Math.min(1, dt * 1.6)
+    // Once it's as good as there it's there, and then the page doesn't have to be moved any more.
+    if (Math.abs(current.to - current.lean) < 5e-4) current.lean = current.to
+
+    if (!current.zoom) {
+      if (current.where)
+        box.style.transform = box.style.opacity = current.where = current.faint = ''
+      if (box.dataset.far) {
+        delete box.dataset.far
+        wake()
+      }
+      runner.settle(0)
+      if (canvas.style.visibility !== 'hidden') canvas.style.visibility = 'hidden'
+      // There's no world yet, so all there is to do is keep an eye out for one.
+      return to ? 0 : 0.1
+    }
+    if (canvas.style.visibility) canvas.style.visibility = ''
+    scene.current ??= all.makeWorld(canvas)
+    if (process.env.NODE_ENV === 'development') Object.assign(window, { scene: scene.current })
+
+    pose(dt)
+    // Everything out there goes by this, so that it can be stopped.
+    if (!(game.state.stage === 'planet' && game.state.planet.frozen > 0)) clock.current += dt
+    // Whatever's going anywhere goes there backwards.
+    if (back) drift.current -= dt * 5
+    const seconds = clock.current
+    if (seconds > current.checked) {
+      current.checked = seconds + 0.2
+      town.current = lookFor(game)
+      const arrived = scene.current.settle(town.current, seconds)
+      if (arrived.length && latest.current.left > 0) latest.current.things = arrived
+      // His other faces, before he needs them.
+      const { giant } = him.current
+      // One at a time, and what he'll have on next as well, so that none of it's waited for.
+      if (giant)
+        [...all.picturesOf(giant), ...all.picturesOf({ ...giant, wears: 'tie' })].some((name) =>
+          scene.current!.pose(name)
+        )
+    }
+    const air = airFor((town.current ??= lookFor(game)).owned)
+    const ease = 1 - Math.exp(-dt * 0.7)
+    for (const key of ['smog', 'bare', 'oil'] as const)
+      current[key] += (air[key] - current[key]) * ease
+
+    const scale = scaleFor(current.zoom)
+    const shown = Math.max(0, Math.min(1, (scale - PAGE_FROM) / (PAGE_TO - PAGE_FROM)))
+    const { zoom, lean, smog, bare, oil } = current
+    const sight: Sight = {
+      zoom,
+      lean,
+      smog,
+      bare,
+      oil,
+      flag: Math.max(0, game.picked('flag')),
+      scale,
+      page: shown < 1 ? 1 : 0,
+      drift: drift.current,
+      ...him.current,
+    }
+    const { wide, tall } = size.current
+    const camera = scene.current.draw(
+      seconds,
+      dt - Math.max(0, current.rest - 1 / 60),
+      sight,
+      wide,
+      tall
+    )
+    if (!camera) return
+    point(dt, camera)
+    if (inspect.current) {
+      // His face, without all the air there is round the outside of him.
+      const { x, y, size: high } = scene.current.face()
+      const [w, h] = [((high * tall) / 2) * 0.78, ((high * tall) / 2) * 0.62]
+      const [left, top] = [((x + 1) * wide - w) / 2, ((1 - y) * tall - h * 1.62) / 2]
+      inspect.current.style.width = `${w.toFixed(1)}px`
+      inspect.current.style.height = `${h.toFixed(1)}px`
+      inspect.current.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
+    }
+    // It's all still there, but nothing on it gets worked out unless somebody can see it.
+    const far = !shown ? 'gone' : scale < 0.72 ? 'off' : undefined
+    runner.settle(far === 'gone' ? Infinity : far ? 0.16 : 0)
+    if (box.dataset.far !== far) {
+      if (far === 'gone') settle(box)
+      if (far) box.dataset.far = far
+      else delete box.dataset.far
+      // From a long way off there's no telling whether anything on it's moving. Whatever goes on for
+      // ever can wait. Things that only happen the once still do.
+      if (!far) wake()
+      else if (!waiting.current.length) {
+        waiting.current = box
+          .getAnimations({ subtree: true })
+          .filter(({ effect }) => effect?.getTiming().iterations === Infinity)
+        for (const one of waiting.current) one.pause()
+      }
+    }
+    const faint = shown < 1 ? String(shown) : ''
+    if (faint !== current.faint) box.style.opacity = current.faint = faint
+    const where = shown ? pageAt(camera, wide, tall) : current.where
+    if (where !== current.where) box.style.transform = current.where = where
+    const { nudge, giant, low } = him.current
+    const still =
+      !current.speed &&
+      current.lean === current.to &&
+      Math.abs(low - current.low) < 1e-5 &&
+      !nudge.some((one) => Math.abs(one) > 1e-4) &&
+      !(giant && (giant.shake > 0.01 || giant.swipe >= 0 || giant.up % 1 || giant.sits % 1)) &&
+      latest.current.left <= 0 &&
+      !scene.current.busy(seconds)
+    current.low = low
+    current.rest = still ? restFor(camera.far, tall) : 0
+    return current.rest
+  })
+
+  return (
+    <>
+      <canvas className="land" ref={land} aria-hidden />
+      <div className="spot" ref={mark} aria-hidden />
+      {inspects && (
+        <div className="inspect" ref={inspect} aria-hidden>
+          <b>raccoon.king</b>
+        </div>
+      )}
+      <div className="screen" ref={page}>
+        {children}
+      </div>
+    </>
+  )
+}

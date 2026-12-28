@@ -1,0 +1,987 @@
+/*
+ * The cards. They're real things, printed and cut out, so they've got a thickness and an edge, and the
+ * better ones are printed on something that catches the light. Everything on one is sized by how wide
+ * it is, so it's the same card in the hand, in the list and at the auction.
+ */
+.card {
+  --edge: #d8d2c4;
+  --edge-dark: #aaa28f;
+  --tint: #dcebea;
+  --stamp: #1d6570;
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 7% / 5%;
+  background: var(--edge);
+  color: #1d1b22;
+  font-family: var(--sans);
+  line-height: 1.15;
+  text-align: left;
+  container-type: inline-size;
+}
+.card[data-kind='news'] {
+  --tint: #f2ded4;
+  --stamp: #97371f;
+}
+.card[data-kind='shops'] {
+  --tint: #f5e8bd;
+  --stamp: #80590a;
+}
+.card[data-kind='town'] {
+  --tint: #dde4f3;
+  --stamp: #34508f;
+}
+.card[data-rank='1'] {
+  --edge: linear-gradient(125deg, #8fa9c4, #e6eef7 28%, #9db6d0 52%, #f3f8fd 72%, #87a2be);
+}
+.card[data-rank='2'] {
+  --edge: linear-gradient(125deg, #6a3cc0, #c9a5f7 26%, #8250d6 50%, #f0b3ea 74%, #6236b8);
+}
+.card[data-rank='3'] {
+  --edge: linear-gradient(125deg, #b47a10, #ffe68c 26%, #d99a1d 48%, #fff6cf 70%, #b97f14);
+}
+.card-in {
+  display: flex;
+  flex-direction: column;
+  height: calc(140cqi - 9cqi);
+  margin: 4.5cqi;
+  padding: 3.6cqi 4cqi 3cqi;
+  border-radius: 3.4cqi;
+  background: linear-gradient(var(--tint), #fffdf7 78%);
+  box-shadow: inset 0 0 0 0.6cqi rgb(0 0 0 / 0.22);
+}
+.card-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3cqi;
+  align-items: end;
+  height: 17cqi;
+}
+.card-top b {
+  overflow: hidden;
+  max-height: 17cqi;
+  font-size: 7.4cqi;
+  font-stretch: 80%;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.card-top em {
+  color: var(--stamp);
+  font-size: 9.6cqi;
+  font-stretch: 85%;
+  font-style: normal;
+  font-weight: 800;
+}
+.card-art {
+  display: block;
+  margin-top: 2.6cqi;
+  border: 1.6cqi solid #fff;
+  box-shadow: 0 0 0 0.6cqi rgb(0 0 0 / 0.35);
+}
+.card .mini-site,
+.card .mashed .mini-site:nth-child(n) {
+  border-radius: 0;
+}
+.card-kind {
+  display: flex;
+  gap: 1.6cqi;
+  align-items: center;
+  margin-top: 3cqi;
+  color: var(--stamp);
+  font-size: 6.4cqi;
+  font-weight: 700;
+}
+.kind-sign {
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+}
+.card-kind i {
+  margin-left: auto;
+  padding: 0.6cqi 2.4cqi;
+  border-radius: 99px;
+  background: var(--stamp);
+  color: #fff;
+  font-size: 5.6cqi;
+  font-style: normal;
+}
+.card-says {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1cqi;
+  justify-content: center;
+  padding: 1cqi 0;
+  font-size: 6.6cqi;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.card-says > span {
+  color: #55504f;
+}
+.card-says strong {
+  font-weight: 750;
+}
+.card-foot {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 1.8cqi;
+  border-top: 0.5cqi solid rgb(0 0 0 / 0.16);
+  color: #55504f;
+  font-size: 5.2cqi;
+}
+.card-foot span:last-child {
+  display: flex;
+  gap: 1.4cqi;
+  align-items: center;
+  font-weight: 700;
+}
+.mark {
+  width: 1.1em;
+  height: 1.1em;
+  fill: #8f8877;
+}
+.mark[data-rank='1'] {
+  fill: #4f81b3;
+}
+.mark[data-rank='2'] {
+  fill: #8a4fe0;
+}
+.mark[data-rank='3'] {
+  fill: #d79213;
+}
+
+/* Foil. It's only on the good ones, and it moves when they do. */
+.card:is([data-rank='2'], [data-rank='3'])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgb(255 120 200 / 0.42) 41%,
+    rgb(255 240 150 / 0.5) 47%,
+    rgb(130 255 220 / 0.46) 53%,
+    rgb(130 160 255 / 0.42) 59%,
+    transparent 68%
+  );
+  opacity: 0.55;
+  mix-blend-mode: hard-light;
+  pointer-events: none;
+  transform: translate(calc(var(--x, 0.1) * 120%), calc(var(--y, 0) * 60%)) scale(2);
+  transition: transform 0.12s linear;
+}
+
+/* In a list there's only room for the picture, the name and how good it is. */
+.card[data-small] .card-in {
+  height: auto;
+  padding: 4cqi 5cqi 4.5cqi;
+}
+.card[data-small] .card-top {
+  grid-template-columns: 1fr;
+  gap: 0;
+  height: 27cqi;
+}
+.card[data-small] .card-top b {
+  order: 2;
+  height: 21cqi;
+  max-height: none;
+  margin-top: 1cqi;
+  font-size: 9.6cqi;
+  font-stretch: 75%;
+}
+.card[data-small] .card-top em {
+  position: absolute;
+  right: 6cqi;
+  bottom: 5.5cqi;
+  font-size: 13cqi;
+}
+.card[data-small] .card-kind {
+  height: 13cqi;
+  margin-top: 4cqi;
+  font-size: 12cqi;
+}
+.card[data-small] .card-kind .mark {
+  order: -1;
+}
+.card[data-small] .card-kind i {
+  position: absolute;
+  top: 31cqi;
+  right: 5cqi;
+  z-index: 1;
+  padding: 1cqi 3.5cqi;
+  font-size: 8.5cqi;
+}
+.card[data-shut] {
+  filter: saturate(0.35) brightness(0.86);
+}
+
+.card-back {
+  display: grid;
+  place-items: center;
+  border: 3px solid #f3e7cf;
+  border-radius: 7% / 5%;
+  background: repeating-linear-gradient(45deg, #8f2f27 0 9px, #842a23 0 18px);
+  box-shadow: inset 0 0 0 3px #6d211b;
+}
+.card-back svg {
+  width: 46%;
+  fill: #f3e7cf;
+}
+
+/* ———————————————————————————————————————————————— the box */
+.box {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 52px;
+}
+.box-front {
+  position: absolute;
+  inset: 24% 0 0;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  background:
+    linear-gradient(rgb(255 236 190 / 0.5), rgb(255 236 190 / 0.5)) 50% 0 / 20% 100% no-repeat,
+    linear-gradient(#c99558, #b27f45);
+}
+.box-front svg {
+  width: 34%;
+  fill: #6d4520;
+}
+.box-front b {
+  display: none;
+}
+.box-flap {
+  position: absolute;
+  top: 6%;
+  width: 50%;
+  height: 20%;
+  background: #dcab6c;
+}
+.box-flap:nth-child(1) {
+  left: 0;
+  transform-origin: 0 100%;
+  transform: skewX(-24deg);
+}
+.box-flap:nth-child(2) {
+  right: 0;
+  background: #cf9c5c;
+  transform-origin: 100% 100%;
+  transform: skewX(24deg);
+}
+.pc .box-buy {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+.box-buy[data-can]:hover .box {
+  animation: rattle 0.45s;
+}
+@keyframes rattle {
+  20%,
+  60% {
+    rotate: -5deg;
+  }
+  40%,
+  80% {
+    rotate: 5deg;
+  }
+}
+
+/* ———————————————————————————————————————————————— opening one */
+.opening {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 16px 146px;
+  background: radial-gradient(80% 70% at 50% 42%, rgb(44 30 60 / 0.9), rgb(10 8 16 / 0.95));
+  color: #fff;
+  font-family: var(--sans);
+  animation: opening 0.25s both;
+}
+@keyframes opening {
+  from {
+    opacity: 0;
+  }
+}
+.opening h2 {
+  margin: 0;
+  color: #fff;
+  font: 800 30px/1.1 var(--sans);
+  letter-spacing: -0.02em;
+  animation: card-in 0.3s both;
+}
+.opening[data-sort='box'] h2 {
+  animation-delay: 1s;
+}
+.unboxing {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  z-index: 2;
+  margin: -90px 0 0 -110px;
+  pointer-events: none;
+  animation: box-goes 1.35s both;
+}
+.unboxing .box {
+  width: 220px;
+  height: 180px;
+  transform-origin: 50% 100%;
+  animation: box-shakes 0.42s 0.45s 1;
+}
+.unboxing .box-front b {
+  display: block;
+  color: #6d4520;
+  font: 800 15px/1 var(--sans);
+}
+.unboxing .box-flap:nth-child(1) {
+  animation: flap-left 0.28s 0.86s cubic-bezier(0.2, 1.6, 0.5, 1) forwards;
+}
+.unboxing .box-flap:nth-child(2) {
+  animation: flap-right 0.28s 0.86s cubic-bezier(0.2, 1.6, 0.5, 1) forwards;
+}
+.unboxing::before {
+  content: '';
+  position: absolute;
+  inset: -190px -60px 74%;
+  background: linear-gradient(transparent, rgb(255 246 214 / 0.95));
+  clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
+  transform-origin: 50% 100%;
+  animation: box-light 0.6s 0.88s both;
+}
+.unboxing[data-best='2']::before {
+  background: linear-gradient(transparent, #b98cf0);
+}
+.unboxing[data-best='3']::before {
+  background: linear-gradient(transparent, #ffd34d);
+}
+@keyframes box-goes {
+  0% {
+    opacity: 0;
+    translate: 0 -320px;
+  }
+  18% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  23% {
+    translate: 0 -16px;
+  }
+  28%,
+  84% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 170px;
+  }
+}
+@keyframes box-shakes {
+  15%,
+  45%,
+  75% {
+    transform: rotate(-5deg) scale(1.04, 0.98);
+  }
+  30%,
+  60%,
+  90% {
+    transform: rotate(5deg) scale(0.98, 1.05);
+  }
+}
+@keyframes flap-left {
+  to {
+    transform: skewX(-24deg) translate(-40%, -30%) rotate(-140deg);
+  }
+}
+@keyframes flap-right {
+  to {
+    transform: skewX(24deg) translate(40%, -30%) rotate(140deg);
+  }
+}
+@keyframes box-light {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  45% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.hand {
+  --wide: min(200px, 30cqw, 40cqh);
+  display: flex;
+  gap: min(22px, 2.4cqw);
+  justify-content: center;
+}
+.hand[data-many='1'] {
+  --wide: min(236px, 60cqw, 46cqh);
+}
+.hand[data-many='4'] {
+  --wide: min(190px, 22.6cqw, 40cqh);
+}
+.hand > li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: var(--wide);
+  min-height: calc(var(--wide) * 1.4 + 124px);
+}
+.opening[data-sort='box'] .hand > li {
+  animation: dealt 0.5s calc(1s + var(--at) * 0.09s) cubic-bezier(0.2, 1.1, 0.35, 1) both;
+}
+@keyframes dealt {
+  from {
+    opacity: 0;
+    transform: translate(calc((var(--many, 1) - var(--at)) * 60%), 90px) rotate(14deg) scale(0.4);
+  }
+}
+.pc .turning {
+  position: relative;
+  display: block;
+  width: 100%;
+  perspective: 900px;
+  transition: translate 0.18s;
+}
+.pc .turning:not([data-turned]):hover {
+  translate: 0 -8px;
+}
+.turning-in {
+  position: relative;
+  display: block;
+  aspect-ratio: 5 / 7;
+  transform: rotateY(180deg);
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.turning[data-rank='3'] .turning-in {
+  transition: transform 0.95s cubic-bezier(0.5, 0, 0.2, 1.1);
+}
+.turning[data-turned] .turning-in {
+  transform: rotateX(calc(var(--y, 0) * -14deg)) rotateY(calc(var(--x, 0) * 18deg));
+}
+.turning-in > * {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.turning-in > .card-back {
+  transform: rotateY(180deg);
+}
+.turning .card {
+  box-shadow: 0 16px 34px rgb(0 0 0 / 0.5);
+}
+/* The good ones can't keep it to themselves. */
+.turning[data-rank='1']:not([data-turned]) .card-back {
+  box-shadow:
+    inset 0 0 0 3px #6d211b,
+    0 0 16px 3px rgb(140 190 240 / 0.75);
+}
+.turning[data-rank='2']:not([data-turned]) .card-back {
+  box-shadow:
+    inset 0 0 0 3px #6d211b,
+    0 0 26px 7px rgb(168 104 255 / 0.9);
+}
+.turning[data-rank='3']:not([data-turned]) .card-back {
+  box-shadow:
+    inset 0 0 0 3px #6d211b,
+    0 0 40px 13px rgb(255 200 60 / 0.95);
+}
+.turning:is([data-rank='2'], [data-rank='3']):not([data-turned]) .turning-in {
+  animation: itching 1.1s 1.7s infinite;
+}
+@keyframes itching {
+  0%,
+  60%,
+  100% {
+    rotate: 0deg;
+  }
+  70%,
+  90% {
+    rotate: -2.5deg;
+  }
+  80% {
+    rotate: 2.5deg;
+  }
+}
+.rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 330%;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(var(--ray) 0 7deg, transparent 7deg 20deg);
+  opacity: 0;
+  pointer-events: none;
+  translate: -50% -50%;
+  -webkit-mask: radial-gradient(closest-side, #000 22%, transparent);
+  mask: radial-gradient(closest-side, #000 22%, transparent);
+}
+[data-rank='2'] > .rays {
+  --ray: rgb(176 120 255 / 0.55);
+}
+[data-rank='3'] > .rays {
+  --ray: rgb(255 208 80 / 0.7);
+}
+.turning[data-turned]:is([data-rank='2'], [data-rank='3']) > .rays {
+  animation: rays 2.6s 0.2s ease-out both;
+}
+@keyframes rays {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1) rotate(50deg);
+  }
+}
+.hand li:has([data-turned][data-rank='3']) {
+  z-index: 1;
+}
+.turning mark {
+  position: absolute;
+  top: -11px;
+  right: -9px;
+  padding: 3px 11px 4px;
+  border-radius: 7px;
+  background: #ffd21f;
+  color: #15171c;
+  font: 800 16px/1.1 var(--sans);
+  rotate: 6deg;
+  animation: stamp 0.28s 0.42s cubic-bezier(0.6, 0, 1, 0.6) both;
+}
+.turning mark[data-up] {
+  background: #58d68d;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+.choice {
+  display: grid;
+  gap: 6px;
+  animation: card-in 0.3s 0.45s both;
+}
+.pc .choice button {
+  display: grid;
+  padding: 6px 10px 8px;
+  border-radius: 8px;
+  background: #fff;
+  color: #17151c;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
+}
+.pc .choice button[data-shut] {
+  background: #2d2536;
+  box-shadow: inset 0 0 0 1.5px #7a6b8d;
+  color: #fff;
+}
+.pc .choice button:hover {
+  filter: brightness(1.12);
+}
+.choice b {
+  font-size: 15px;
+}
+.choice em {
+  color: #137a3f;
+  font-style: normal;
+  font-weight: 700;
+}
+.choice [data-shut] em {
+  color: #7fe3a8;
+}
+.choice small {
+  color: #6b6670;
+  font-size: 12px;
+}
+.chosen {
+  color: #cfc7da;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  animation: card-in 0.3s 0.3s both;
+}
+.chosen b {
+  display: block;
+  color: #fff;
+  font-size: 16px;
+}
+.opening-do {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.opening[data-sort='box'] .opening-do {
+  animation: card-in 0.3s 1.3s both;
+}
+.pc .opening-do .btn {
+  min-width: 118px;
+  color: var(--bar-ink);
+}
+.pc .opening-do .btn.go {
+  color: var(--go-ink);
+}
+
+/* ———————————————————————————————————————————————— two into one. Effects.tsx goes by the same times */
+.mixer {
+  --wide: min(216px, 32cqw, 40cqh);
+  position: relative;
+  width: var(--wide);
+  aspect-ratio: 5 / 7;
+}
+.mixer > span {
+  position: absolute;
+  inset: 0;
+}
+.mix-a {
+  animation: mix-a 1.95s both;
+}
+.mix-b {
+  animation: mix-b 1.95s both;
+}
+@keyframes mix-a {
+  0% {
+    transform: translateX(-160%) rotate(-12deg);
+  }
+  30% {
+    transform: translateX(-62%) rotate(-5deg);
+  }
+  36% {
+    transform: translateX(-57%) rotate(-3deg);
+  }
+  72% {
+    filter: none;
+  }
+  95% {
+    filter: brightness(2.6) saturate(0.4);
+    opacity: 1;
+    transform: translateX(-9%) rotate(1deg);
+  }
+  100% {
+    filter: brightness(6);
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes mix-b {
+  0% {
+    transform: translateX(160%) rotate(12deg);
+  }
+  30% {
+    transform: translateX(62%) rotate(5deg);
+  }
+  36% {
+    transform: translateX(57%) rotate(3deg);
+  }
+  72% {
+    filter: none;
+  }
+  95% {
+    filter: brightness(2.6) saturate(0.4);
+    opacity: 1;
+    transform: translateX(9%) rotate(-1deg);
+  }
+  100% {
+    filter: brightness(6);
+    opacity: 0;
+    transform: none;
+  }
+}
+.mixer {
+  animation: mix-shake 0.09s 0.7s 13 alternate;
+}
+@keyframes mix-shake {
+  from {
+    translate: -3px 1px;
+  }
+  to {
+    translate: 4px -2px;
+  }
+}
+.mix-flash {
+  position: absolute;
+  inset: -60%;
+  background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0.7) 40%, transparent);
+  pointer-events: none;
+  animation: mix-flash 0.75s 1.75s both;
+}
+@keyframes mix-flash {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1.5);
+  }
+}
+/* First there's only the shape of it, going round, and then you can see what it is. */
+.mix-made {
+  perspective: 900px;
+}
+.mix-made .card {
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
+  animation: mix-made 1.15s 1.9s both;
+}
+@keyframes mix-made {
+  0% {
+    opacity: 0;
+    filter: brightness(0);
+    transform: scale(0.5) rotateY(-540deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  74% {
+    filter: brightness(0);
+  }
+  80% {
+    filter: brightness(3);
+    transform: scale(1.16) rotateY(0);
+  }
+  100% {
+    filter: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+.mixer > .rays {
+  --ray: rgb(200 220 245 / 0.5);
+  animation: mix-rays 14s 1.9s linear infinite both;
+}
+@keyframes mix-rays {
+  0% {
+    opacity: 0;
+    transform: rotate(0);
+  }
+  6%,
+  100% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+.mix-says {
+  position: relative;
+  text-align: center;
+  animation: card-in 0.35s 3s both;
+}
+.mix-says small {
+  color: #ffd34d;
+  font-size: 16px;
+  font-weight: 700;
+}
+.opening .mix-says h2 {
+  font-size: 40px;
+  animation: stamp 0.3s 3s cubic-bezier(0.6, 0, 1, 0.6) both;
+}
+.mix-says p {
+  margin-top: 4px;
+  font-size: 18px;
+}
+.opening[data-sort='mix'] .opening-do {
+  position: relative;
+  animation: card-in 0.3s 3.3s both;
+}
+
+/* ———————————————————————————————————————————————— the list */
+.pile {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.pc .pile button {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  transition: translate 0.15s;
+}
+.pc .pile button:hover {
+  translate: 0 -3px;
+}
+.pc .pile button[aria-pressed='true'] {
+  outline: 3px solid var(--go);
+  outline-offset: 1px;
+}
+.pile .gap {
+  min-height: 118px;
+  border: 1.5px dashed var(--bar-line);
+  border-radius: 8px;
+}
+.holding {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 11px;
+  background: var(--bar-fill);
+  line-height: 1.3;
+  animation: card-in 0.25s both;
+}
+.holding p b {
+  display: block;
+  font-size: 17px;
+}
+.holding p span {
+  display: block;
+  color: var(--bar-soft);
+  font-size: 14px;
+}
+.holding em {
+  color: var(--cash);
+  font-style: normal;
+  font-weight: 700;
+}
+.holding-do {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pc .holding-do button {
+  align-content: start;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--bar-line);
+  border-radius: 8px;
+  background: var(--bar);
+  text-align: left;
+}
+.pc .holding-do button:hover {
+  border-color: var(--bar-soft);
+}
+.holding-do b,
+.holding-do span {
+  display: block;
+}
+.holding-do b {
+  font-size: 15px;
+}
+.holding-do span {
+  color: var(--bar-soft);
+  font-size: 13px;
+}
+
+.pc .for-sale {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+}
+.for-sale .what small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.for-sale mark {
+  padding: 1px 7px 2px;
+  border-radius: 5px;
+  background: var(--gold);
+  color: var(--bar);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.album {
+  display: grid;
+  gap: 14px;
+}
+.album > li > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+.album p b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.album p span {
+  color: var(--bar-soft);
+  font-size: 13.5px;
+}
+.album p span[data-on] {
+  color: var(--cash);
+}
+.album ol {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+.album ol li {
+  --rim: var(--bar-line);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border: 1.5px dashed var(--rim);
+  border-radius: 5px;
+  font-size: 13px;
+}
+.album ol li[data-rank='1'] {
+  --rim: #7fa4c9;
+}
+.album ol li[data-rank='2'] {
+  --rim: #9c6be8;
+}
+.album ol li[data-rank='3'] {
+  --rim: #dfa32a;
+}
+.album ol li[data-found] {
+  border: 2px solid var(--rim);
+}
+.album .mini-site {
+  border-radius: 2px;
+}
+
+@media (max-width: 860px) {
+  .opening {
+    padding-bottom: 116px;
+  }
+  .hand {
+    --wide: min(150px, 29cqw, 30cqh);
+  }
+  .choice span,
+  .choice small {
+    display: none;
+  }
+  .hand > li {
+    min-height: calc(var(--wide) * 1.4 + 84px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening *,
+  .mixer {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .rays {
+    display: none;
+  }
+}
+/* One thing at a time. Writing and mending can wait until the cards are put away. */
+.view:has(> .opening) :is(.lower > .cards, .desk) {
+  visibility: hidden;
+}

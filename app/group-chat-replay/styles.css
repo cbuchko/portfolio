@@ -5761,3 +5761,47 @@
     scale: none !important;
   }
 }
+
+/* A chat this old has each year next to its days, so all of them still fit. */
+.gcw .gcw-section:not(.gcw-hero) > .gcw-heatmap.is-many {
+  --lines: var(--years);
+  display: grid;
+  gap: 1.2cqh 0;
+}
+
+.gcw:is(.gcw-mobile, :not(.gcw-mobile)) .gcw-section .is-many .gcw-heatmap-year {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gcw .gcw-section .is-many .gcw-heatmap-label {
+  flex: 0 0 auto;
+  font-size: min(0.78rem, calc((100cqh - 50px) / var(--lines) - 1.2cqh));
+  line-height: 1;
+}
+
+.gcw:is(.gcw-mobile, :not(.gcw-mobile)) .gcw-section .is-many .gcw-heatmap-grid {
+  --between: clamp(1px, 0.3cqh, 2px);
+  --day: clamp(
+    1.5px,
+    calc(((100cqh - 50px) / var(--lines) - 1.2cqh - 6 * var(--between) - 4px) / 7),
+    14px
+  );
+  gap: var(--between);
+  margin: 0;
+  padding: 1px;
+}
+
+/* A phone on its side has the width for two years next to each other. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .gcw .gcw-section:not(.gcw-hero) > .gcw-heatmap.is-many {
+    --lines: var(--half);
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .is-many .gcw-heatmap-legend {
+    grid-column: 1 / -1;
+  }
+}

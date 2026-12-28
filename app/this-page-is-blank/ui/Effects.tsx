@@ -1,0 +1,605 @@
+import * as farm from '../game/jobs/farm'
+import * as friends from '../game/jobs/friends'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { money, short } from '../game/numbers'
+import type { Who } from '../game/types'
+import { UPGRADE } from '../game/upgrades'
+import { GOODS_NAMES } from '../game/words'
+import { KINDS } from '../game/websites'
+import { sound, type Tune } from '../fx/sound'
+import { Stage } from '../fx/stage'
+import { morph } from './morph'
+import { useFrame, useGame, useGameEvent, useRunner } from './runner'
+
+const MONEY = ['#2fbf5f', '#d8f5c8', '#1c7a3a']
+/** What comes off a card, going by how good it is. */
+const SHINES = [
+  ['#d9d4c8'],
+  ['#bcd4ea', '#ffffff', '#7fa9cf'],
+  ['#b98cf0', '#ffffff', '#7c48d0', '#ff9ae0'],
+  ['#ffd34d', '#ffffff', '#f29a1f', '#fff2b8'],
+]
+/** When two of them hit each other, and when what's left can be seen. The styles go by these as well. */
+const HOLDS = 1900
+const SHOWS = 2800
+const BITS = ['#ffd23e', '#ff5fa8', '#2f6fed', '#22b573', '#ffffff']
+
+/** A box round whatever just changed, the way a design program would show it. */
+export const Changed = ({ root }: { root: RefObject<HTMLDivElement | null> }) => {
+  const box = useRef<HTMLDivElement>(null)
+  const { game } = useRunner()
+  const [shown, setShown] = useState<{ key: number; selector: string; tag: string }>()
+  const count = useRef(0)
+  useGameEvent((event) => {
+    if (event.type !== 'bought' || !event.first || game.state.stage === 'planet') return
+    const one = UPGRADE[event.id]
+    const product = event.id.startsWith('product-') ? +event.id.slice(8) : -1
+    const site = root.current?.querySelector('.site')
+    const far = game.zoom() > 0
+    if (site && !far && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const change = morph(site)
+      requestAnimationFrame(change)
+    }
+    // Out there it's whatever's just gone up that gets pointed at.
+    const shows = far ? '.spot' : product >= 0 ? `[data-product='${product}']` : one?.shows
+    if (!shows) return
+    const title = one?.title ?? GOODS_NAMES[product][0]
+    count.current += 1
+    const key = count.current
+    // It has to be on the page before it can be pointed at.
+    setTimeout(() => {
+      const inside = shows.startsWith('.purse') || shows === '.amounts' ? '' : '.view '
+      const selector = shows === '.page' ? '.view' : inside + shows
+      setShown({ key, selector, tag: title })
+      if (!inside || shows === '.page' || far) return
+      const element = root.current?.querySelector(selector)
+      const view = root.current?.querySelector('.view')?.getBoundingClientRect()
+      const dock = root.current?.querySelector('.dock')?.getBoundingClientRect()
+      // He's always in view. There's nowhere to scroll to.
+      if (!element || !view || shows === '.dock') return
+      const { top, bottom, height } = element.getBoundingClientRect()
+      const floor = dock?.top ?? view.bottom
+      if (top >= view.top && bottom <= floor) return
+      const words = root.current?.querySelector('.site .plain')?.getBoundingClientRect()
+      // Until he's got his box, neither he nor the button gets scrolled out of sight.
+      if (words && top > words.top)
+        root.current?.querySelector('.site')?.scrollBy({
+          behavior: 'smooth',
+          top: words.top - view.top - 12,
+        })
+      else
+        element.scrollIntoView({
+          behavior: 'smooth',
+          block: height > (floor - view.top) * 0.7 ? 'start' : 'center',
+        })
+    }, 60)
+    setTimeout(() => setShown((now) => (now?.key === key ? undefined : now)), 2100)
+  })
+  const wake = useFrame(() => {
+    if (!shown || !box.current) return Infinity
+    const target = root.current?.querySelector(shown.selector)?.getBoundingClientRect()
+    const view = root.current?.querySelector('.view')?.getBoundingClientRect()
+    if (!target?.width || !view || root.current?.querySelector('.opening')) {
+      box.current.style.opacity = '0'
+      return
+    }
+    const whole = shown.selector === '.view'
+    const edge = whole ? -7 : 5
+    // It stops at the edge of the page, the way the page does.
+    const top = Math.max(view.top + 5, target.top - edge)
+    const left = Math.max(whole ? 0 : 4, target.left - edge)
+    const inPanel = !shown.selector.startsWith('.view')
+    const right = Math.min(inPanel ? innerWidth - 4 : view.right - 5, target.right + edge)
+    // Whatever's on the page goes behind his box, so this does too.
+    const dock =
+      !inPanel && shown.selector !== '.view .dock' && root.current?.querySelector('.lower')
+    const floor = dock ? dock.getBoundingClientRect().top + 3 : innerHeight
+    const bottom = Math.min(floor - 5, target.bottom + edge)
+    box.current.style.opacity = bottom - top > 14 ? '' : '0'
+    box.current.style.transform = `translate(${left}px, ${top}px)`
+    box.current.style.width = `${right - left}px`
+    box.current.style.height = `${bottom - top}px`
+  })
+  useEffect(wake, [shown, wake])
+  if (!shown) return null
+  return (
+    <div key={shown.key} ref={box} className="changed" aria-hidden>
+      <span>{shown.tag}</span>
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
+  )
+}
+
+/** Turns what happens in the game into things to see and hear. */
+export const Effects = ({
+  root,
+  stageRef,
+}: {
+  root: RefObject<HTMLDivElement | null>
+  stageRef: RefObject<Stage | null>
+}) => {
+  const glass = useRef<HTMLDivElement>(null)
+  /** Which side of the button the last number went to. */
+  const side = useRef(1)
+  const runner = useRunner()
+  const { game } = runner
+  const pressed = useRef(0)
+  const wake = useFrame((dt) => (stageRef.current?.frame(dt) ? 0 : Infinity))
+  const sold = useRef(0)
+  const quiet = useRef<Partial<Record<Who, number>>>({})
+  const pressing = useRef({ amount: 0, at: 0 })
+  // The tune's played better as the page is, and then it's played by somebody else.
+  const tune = useGame((now): Tune => {
+    if (now.shows('crown')) return 8
+    const anthem = now.picked('anthem')
+    if (anthem >= 0) return ([7, 6, 5] as const)[anthem]
+    // Whoever they picked gets a better set of instruments once the lights are down.
+    const late = +(now.care().page > 3)
+    return (
+      [
+        [1, 3],
+        [2, 4],
+        [5, 5],
+      ] as const
+    )[Math.max(0, now.picked('music'))][late]
+  })
+  const musical = useGame(
+    (now) =>
+      now.shows('music') && (now.state.stage === 'ending' || now.state.planet.phase !== 'beaten')
+  )
+
+  useEffect(() => {
+    if (!glass.current || !root.current) return
+    const made = new Stage(glass.current, root.current, wake)
+    stageRef.current = made
+    made.calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const fit = () => made.fit()
+    const press = () => {
+      pressed.current = performance.now()
+      sound.wake()
+    }
+    const hidden = () => (document.hidden ? sound.sleep() : sound.wake())
+    window.addEventListener('resize', fit)
+    window.addEventListener('pointerdown', press)
+    // A slow press only counts when it's let go of, and that's when things get bought.
+    window.addEventListener('click', press, true)
+    window.addEventListener('keydown', press)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      window.removeEventListener('resize', fit)
+      window.removeEventListener('pointerdown', press)
+      window.removeEventListener('click', press, true)
+      window.removeEventListener('keydown', press)
+      document.removeEventListener('visibilitychange', hidden)
+      sound.stop()
+      made.stop()
+      stageRef.current = null
+    }
+  }, [root, stageRef, wake])
+
+  const back = useGame(({ state }) => state.stage === 'ending')
+
+  useEffect(() => sound.play(tune, musical, back), [tune, musical, back])
+
+  useGameEvent((event) => {
+    const made = stageRef.current
+    if (!made) return
+    const { page, type, button: buttoned } = game.care()
+    const { pointer } = runner
+    made.wear(page, type)
+    const at = (selector: string) => made.middle(selector)
+    /** The pointer if it is what did it, or else the button. */
+    const hand = () => {
+      const { x, y, at: when } = pointer
+      const button = document.activeElement?.matches('.refresh')
+        ? document.activeElement.getBoundingClientRect()
+        : null
+      if (
+        performance.now() - when < 4000 &&
+        (!button || (x > button.left && x < button.right && y > button.top && y < button.bottom))
+      )
+        return { x, y }
+      return button?.width
+        ? { x: button.left + button.width / 2, y: button.top + 6 }
+        : (at('.pinned .refresh') ?? at('.refresh') ?? { x, y })
+    }
+    /** Whether it was them that did it, just now, and not somebody who works here. */
+    const handled = () => performance.now() - pressed.current < 200
+    const flash = ({ x, y }: { x: number; y: number }) =>
+      made.burst(x, y, 14, ['#ffffff', '#fff6d0'], {
+        speed: 260,
+        fall: 0,
+        size: 9,
+        life: 0.35,
+        round: true,
+      })
+    switch (event.type) {
+      case 'click': {
+        if (!event.byHand) {
+          // Biscuit's are added up, or there'd be nothing else to look at.
+          const sum = pressing.current
+          sum.amount += event.amount
+          if (performance.now() - sum.at < 1700) break
+          const spot = at('.walker[data-who="dog"]')
+          if (spot) made.say(spot.x + 26, spot.y - 20, `+${short(sum.amount)}`, made.ink, 14, 30)
+          pressing.current = { amount: 0, at: performance.now() }
+          break
+        }
+        const { x, y } = hand()
+        const flies = game.state.stage === 'planet' ? -1 : game.picked('mouse')
+        sound.click((buttoned + 1) as Tune, event.crit)
+        // Out to the sides, because the number it's adding to is just above.
+        side.current = x < 110 ? 1 : -side.current
+        made.say(
+          x + side.current * 26,
+          y - 4,
+          `+${short(event.amount)}`,
+          event.crit ? '#ff5b3a' : made.ink,
+          event.crit ? 32 : 17,
+          side.current * (70 + Math.random() * 60)
+        )
+        if (event.crit) made.burst(x, y, 26, BITS, { speed: 320, up: 90 })
+        else if (flies >= 0)
+          made.burst(x, y, 2, [made.ink], {
+            speed: 170,
+            up: 150,
+            size: 19,
+            life: 0.9,
+            look: flies,
+          })
+        else if (page > 1)
+          made.burst(x, y, 4, [made.ink, '#ffd23e'], { speed: 140, size: 4, life: 0.5 })
+        break
+      }
+      case 'gain': {
+        const { from, amount, purse } = event
+        if (purse === 'cash') {
+          const spot = from.startsWith('lot-')
+            ? pointer
+            : from === 'farm'
+              ? pointer
+              : at(from === 'call' ? '.phone' : `[data-ad="${from.slice(3)}"]`)
+          sound.coin()
+          if (spot) {
+            made.say(spot.x, spot.y, `+${money(amount)}`, '#1fa34a', 24)
+            made.burst(spot.x, spot.y, 12, MONEY, { speed: 240, size: 7 })
+          }
+          break
+        }
+        if (purse === 'votes') {
+          const { x, y } = pointer
+          made.say(x, y - 20, `+${short(amount)} votes`, '#4a7bff', 26)
+          break
+        }
+        const spot = at(
+          from === 'protest'
+            ? '.march'
+            : from === 'blog'
+              ? '.desk'
+              : from === 'speech'
+                ? '.podium'
+                : `.site .${from.replace('part-', '')}`
+        )
+        if (spot && amount >= 1)
+          made.say(
+            spot.x,
+            Math.max(60, Math.min(innerHeight - 220, spot.y)),
+            `+${short(amount)}`,
+            made.ink,
+            28
+          )
+        break
+      }
+      case 'bought': {
+        // Whatever gets bought for them gets bought quietly.
+        if (event.first || !UPGRADE[event.id]?.grows) sound.buy()
+        else if (handled()) sound.again()
+        if (event.id === 'photo' && !event.first && at('.walker[data-who="cat"]') && !handled())
+          flash(at('.walker[data-who="cat"]')!)
+        break
+      }
+      case 'farm': {
+        const { what, byHand, big, crop } = event
+        if (!byHand) {
+          if (what === 'made' && made.middle('.kitchen')) sound.made()
+          break
+        }
+        const { x, y } = pointer
+        if (what === 'pick') {
+          sound.pluck(game.state.farm.picked, big)
+          made.say(
+            x,
+            y - 24,
+            big
+              ? `Enormous ${farm.nameOf(crop!).toLowerCase()}! +5`
+              : `+1 ${farm.nameOf(crop!).toLowerCase()}`,
+            big ? '#f08a24' : '#2f8f3a',
+            big ? 28 : 17
+          )
+          made.burst(x, y, big ? 40 : 9, ['#8b5d38', '#6d4629', '#7cc04c'], {
+            speed: big ? 380 : 190,
+            size: 6,
+            life: 0.6,
+          })
+        } else if (what === 'water') {
+          sound.pour()
+          made.burst(x, y - 12, 10, ['#6ec1ff', '#bfe4ff', '#2f8fe0'], {
+            speed: 130,
+            size: 5,
+            life: 0.5,
+          })
+        } else sound.dig()
+        break
+      }
+      case 'milestone': {
+        if (handled()) sound.milestone()
+        const { x, y } = pointer
+        made.burst(x, y, 26, BITS, { speed: 320, up: 120 })
+        made.say(x, y - 30, `${UPGRADE[event.id].title}: all worth ×2!`, '#ffb52e', 26)
+        break
+      }
+      case 'stage':
+        if (event.stage === 'planet') sound.planet()
+        break
+      case 'broke':
+        if (!friends.solo(game, 'mole')) sound.broke()
+        break
+      case 'fixed': {
+        if (event.byHand && event.lucky) sound.feature()
+        else if (event.byHand) sound.fixed()
+        const { x, y } = event.byHand
+          ? pointer
+          : (at(`.walker[data-who="${event.lucky ? 'magpie' : 'mole'}"]`) ?? pointer)
+        if (event.lucky) {
+          made.say(x, y - 10, 'Lucky! ×5', '#f0a800', 34)
+          made.burst(x, y, 60, ['#ffd23e', '#fff2a8', '#f08a24'], {
+            speed: 460,
+            size: 8,
+            life: 1.3,
+          })
+        } else
+          made.burst(x, y, 16, [made.ink, '#ffffff', '#ffcf3d'], { speed: 240, size: 6, life: 0.6 })
+        break
+      }
+      case 'idea':
+        sound.idea()
+        break
+      case 'published': {
+        const spot = at('.desk') ?? at('.dock')
+        if (!event.worked) {
+          sound.wrong()
+          if (spot) made.say(spot.x, Math.max(80, spot.y - 20), 'Nobody believed it', '#e2503f', 22)
+          break
+        }
+        if (event.nerve === 2) sound.feature()
+        else sound.good()
+        if (spot)
+          made.burst(spot.x, Math.max(80, spot.y), 14 + event.nerve * 22, BITS, {
+            speed: 240 + event.nerve * 90,
+            up: 140,
+            size: 8,
+          })
+        break
+      }
+      case 'typed':
+        // Gus never stops, and nobody could listen to that.
+        if (event.byHand) sound.key()
+        break
+      case 'ringing':
+        sound.ring()
+        break
+      case 'raised': {
+        sound.raise()
+        const spot = at('.offer')
+        if (spot) made.burst(spot.x, spot.y, 10, MONEY, { speed: 180, size: 6 })
+        break
+      }
+      case 'signed': {
+        sound.milestone()
+        const spot = at('.phone')
+        if (spot) made.burst(spot.x, spot.y, 30, MONEY, { speed: 320, up: 80, size: 7 })
+        break
+      }
+      case 'bid':
+        if (event.ours) sound.raise()
+        else sound.asked()
+        break
+      case 'dropped':
+        sound.walk()
+        break
+      case 'going':
+        sound.impact(5)
+        break
+      case 'hammer': {
+        const spot = at('.room')
+        sound.impact(1)
+        if (!event.won) break
+        sound.milestone()
+        if (spot) made.burst(spot.x, spot.y, 46, BITS, { speed: 420, up: 150, size: 8 })
+        break
+      }
+      case 'box':
+        sound.rip(event.best)
+        break
+      case 'turned': {
+        sound.turned(event.rank)
+        const spot = at(`[data-pull="${event.id}"]`)
+        if (!spot || !event.rank) break
+        const colours = SHINES[event.rank]
+        setTimeout(
+          () =>
+            made.burst(spot.x, spot.y, 14 + event.rank * 26, colours, {
+              speed: 260 + event.rank * 90,
+              up: 60 + event.rank * 40,
+              size: 5 + event.rank,
+            }),
+          220
+        )
+        break
+      }
+      case 'kept':
+        sound.good()
+        break
+      case 'shut': {
+        sound.impact(3)
+        const { x, y } = pointer
+        made.say(x, y - 30, `+${short(event.amount)}`, '#ffb52e', 26)
+        made.burst(x, y, 30, BITS, { speed: 340, up: 120, size: 7 })
+        break
+      }
+      case 'set': {
+        const { does, more, name } = KINDS[event.kind]
+        // It lets whatever finished it have its moment first.
+        setTimeout(() => {
+          sound.feature()
+          const spot = at('.opening h2') ?? pointer
+          made.say(
+            spot.x,
+            spot.y - 34,
+            event.all ? `Every one! ${more}` : `${name}: ${does}`,
+            '#ffb52e',
+            26
+          )
+          made.burst(spot.x, spot.y, event.all ? 90 : 40, BITS, { speed: 460, up: 160, size: 8 })
+        }, 900)
+        break
+      }
+      case 'combined': {
+        sound.fuse(event.rank, HOLDS / 1000, SHOWS / 1000)
+        setTimeout(() => {
+          const spot = at('.mixer')
+          if (spot)
+            made.burst(spot.x, spot.y, 40 + event.rank * 30, SHINES[event.rank], {
+              speed: 560,
+              up: 160,
+              size: 9,
+            })
+        }, SHOWS)
+        break
+      }
+      case 'table': {
+        const { x, y } = pointer
+        if (event.what === 'pushed') {
+          sound.streak(Math.min(8, event.chain ?? 1))
+          const many = Math.round((event.by ?? 0) * 1000) / 10
+          made.say(x, y - 26, `+${many}%`, '#ffb52e', 18 + 4 * Math.min(5, event.chain ?? 1))
+        } else if (event.what === 'kettle') sound.kettle()
+        else if (event.what === 'kind') sound.nan()
+        else if (event.what === 'empty') sound.hush(6)
+        else {
+          sound.feature()
+          const spot = at('.name') ?? { x: innerWidth / 3, y: innerHeight / 3 }
+          made.burst(spot.x, spot.y, 90, BITS, { speed: 560, up: 220, size: 9 })
+        }
+        break
+      }
+      case 'hungup': {
+        sound.hangUp()
+        const spot = at('.phone')
+        if (spot) made.say(spot.x, spot.y, 'They hung up', '#e2503f', 24)
+        break
+      }
+      case 'sold': {
+        // It's too small to see who's buying what.
+        if (game.far()) break
+        // Only a few of them, or it'd be nothing but money in there.
+        const spot =
+          performance.now() - sold.current > 700
+            ? at(`.site [data-product="${event.product}"]`)
+            : null
+        if (spot && spot.y > 40 && spot.y < innerHeight - 190) {
+          sold.current = performance.now()
+          made.say(spot.x, spot.y - 20, `+${money(event.amount)}`, '#1fa34a', 14)
+        }
+        break
+      }
+      case 'solo': {
+        // Just a number over whoever did it, and not every time.
+        const last = quiet.current[event.who] ?? 0
+        const spot = at(`.walker[data-who="${event.who}"]`)
+        if (!spot || !event.amount || performance.now() - last < 6000) break
+        quiet.current[event.who] = performance.now()
+        const cash = event.purse === 'cash'
+        made.say(
+          spot.x,
+          spot.y - 26,
+          `+${cash ? money(event.amount) : short(event.amount)}`,
+          cash ? '#1fa34a' : made.ink,
+          14
+        )
+        break
+      }
+      case 'said':
+        // Out there he's got a voice of his own.
+        if (game.state.stage === 'planet' || game.state.stage === 'ending') break
+        if (event.beat) sound.tells()
+        else sound.speaks()
+        break
+      case 'soldout':
+        if (!friends.solo(game, 'goose')) sound.asked()
+        break
+      case 'asleep':
+        sound.asked()
+        break
+      case 'woke':
+        sound.good()
+        break
+      case 'popup':
+        if (!friends.solo(game, 'frog')) sound.popup()
+        break
+      case 'speech':
+        sound.asked()
+        break
+      case 'cheered':
+        if (event.good) sound.good()
+        break
+      case 'protest':
+        sound.broke()
+        break
+      case 'settled':
+        if (event.listened) sound.good()
+        else sound.impact(3)
+        break
+      case 'boss': {
+        const view = at('.view') ?? { x: innerWidth / 2, y: innerHeight / 2 }
+        if (event.what === 'attack') {
+          if (event.sort === 'swipe') sound.reach()
+          else if (event.sort === 'windows') sound.popup()
+          else sound.roar()
+        } else if (event.what === 'landed') sound.impact(0.6)
+        else if (event.what === 'shut') sound.snap()
+        else if (event.what === 'slipped') sound.impact(0.8)
+        else if (event.what === 'took') {
+          // It comes out of what they've got, and it goes to him.
+          const from = at('.purse-main dd')
+          if (from)
+            made.say(Math.max(from.x, 84), from.y, `−${short(event.amount!)}`, '#ff5b3a', 26, -120)
+        } else if (event.what === 'countered') {
+          sound.fixed()
+          made.burst(view.x, view.y * 0.7, 40, ['#ffffff', '#8fc4ff'], {
+            speed: 460,
+            size: 6,
+            life: 0.8,
+          })
+        } else if (event.what === 'undone') {
+          sound.undone(game.undone())
+          made.burst(view.x, view.y * 0.9, 90, ['#ffffff', '#8fc4ff', '#ffd23e'], {
+            speed: 620,
+            fall: 60,
+            size: 7,
+            life: 1.5,
+          })
+        } else if (event.what === 'beaten') sound.gone()
+        break
+      }
+      case 'wrong':
+        sound.wrong()
+        break
+    }
+  })
+
+  return <div ref={glass} className="stage" aria-hidden />
+}

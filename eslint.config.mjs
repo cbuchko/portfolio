@@ -11,8 +11,6 @@ const eslintConfig = [
       'out/**',
       'build/**',
       'next-env.d.ts',
-      //ignoring portfolio clicker for now since I consider it legacy
-      'app/idle_game/**',
     ],
   },
 ]

@@ -1,0 +1,387 @@
+/*
+ * The bits of the site that do something by themselves: stickers, the duck pond, the arcade, the farm,
+ * the globe, the search box and the cameras.
+ */
+.page {
+  position: relative;
+}
+.toy {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 10px;
+  aspect-ratio: 2.6;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.toy[data-rough] {
+  max-width: 460px;
+  image-rendering: pixelated;
+}
+.toy-says {
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.arcade {
+  aspect-ratio: 2;
+  cursor: ew-resize;
+}
+.farm-toy {
+  max-width: 900px;
+  margin-inline: auto;
+  aspect-ratio: 1.667;
+}
+.globe {
+  max-width: 760px;
+  margin-inline: auto;
+  aspect-ratio: 1.5;
+  cursor: grab;
+}
+.globe:active {
+  cursor: grabbing;
+}
+.pc:is([data-page='2'], [data-page='3'], [data-page='4']) .toy:not(.globe) {
+  border-radius: 6px;
+}
+
+/* ———————————————————————————————————————————————— stickers */
+.stickers,
+.lenses {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.stickers button {
+  position: absolute;
+  top: calc(var(--down) * 1% - 30px);
+  right: calc(3px + var(--in) * 7px);
+  width: calc(66px * var(--big));
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: rotate(var(--lean));
+  transform-origin: 20% 80%;
+  transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+  cursor: pointer;
+  pointer-events: auto;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+  animation: stuck 0.28s cubic-bezier(0.2, 1.4, 0.5, 1);
+}
+.stickers button[data-left] {
+  right: auto;
+  left: calc(3px + var(--in) * 7px);
+}
+.stickers canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stickers[data-has~='movable'] button {
+  cursor: grab;
+  touch-action: none;
+}
+.stickers button[data-moved] {
+  top: calc(var(--y) * 1%);
+  right: auto;
+  left: calc(var(--x) * 1%);
+  translate: -50% -50%;
+}
+.pc .stickers button[data-held] {
+  z-index: 1;
+  transform: rotate(calc(var(--lean) * 0.4)) scale(1.14);
+  filter: drop-shadow(6px 14px 9px rgb(0 0 0 / 0.38));
+  cursor: grabbing;
+}
+.googly {
+  position: absolute;
+  inset: 26% 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 3%;
+  rotate: calc(var(--lean) * -0.4);
+}
+.googly i {
+  position: relative;
+  width: 27%;
+  aspect-ratio: 1;
+  border: 1px solid #1a1a1f;
+  border-radius: 50%;
+  background: #fff;
+  rotate: calc(var(--look, 0rad) - var(--lean) * 0.6);
+  transition: rotate 0.12s;
+}
+.googly i::after {
+  position: absolute;
+  inset: 22% 6% 22% 38%;
+  border-radius: 50%;
+  background: #1a1a1f;
+  content: '';
+}
+.stickers button:hover {
+  transform: rotate(calc(var(--lean) - 7deg)) scale(1.06);
+}
+.stickers button[data-picked] {
+  transform: rotate(calc(var(--lean) + 24deg)) skewX(-13deg) translate(6px, 9px);
+  filter: drop-shadow(5px 9px 5px rgb(0 0 0 / 0.4));
+}
+.stickers[data-has~='shiny'] button::after {
+  position: absolute;
+  inset: 0;
+  mask: var(--shape) center / 100% 100%;
+  background: linear-gradient(
+    115deg,
+    rgb(255 120 200 / 0.1) 12%,
+    rgb(255 120 200 / 0.6) 30%,
+    rgb(120 230 255 / 0.6) 45%,
+    rgb(255 245 130 / 0.65) 60%,
+    rgb(255 120 200 / 0.1) 82%
+  );
+  background-position: calc(50% + var(--in) * 42%) 0;
+  background-size: 230% 100%;
+  content: '';
+  mix-blend-mode: screen;
+  /* It only moves when somebody leans over it. All of them at once, all the time, is a lot to draw. */
+  transition: background-position 0.7s;
+}
+.stickers[data-has~='shiny'] button:is(:hover, [data-held])::after {
+  background-position: calc(50% - var(--in) * 130% - 60%) 0;
+}
+@keyframes stuck {
+  from {
+    opacity: 0;
+    transform: rotate(var(--lean)) scale(1.7);
+  }
+}
+/* ———————————————————————————————————————————————— the search box */
+.search {
+  max-width: 640px;
+  margin-top: 10px;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 2px inset #b9b9b9;
+  background: #fff;
+  color: #16161a;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.search-box svg {
+  flex: none;
+  width: 18px;
+  fill: none;
+  stroke: #77777f;
+  stroke-width: 2.4;
+}
+.search-box .caret {
+  width: 2px;
+  height: 1.1em;
+  background: currentColor;
+  animation: caret 1s steps(1) infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+.asker {
+  display: block;
+  margin-top: 7px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.search-says {
+  min-height: 1.4em;
+  margin-top: 8px;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  transition: opacity 0.2s;
+}
+.answers:not([data-care='0']) .search {
+  max-width: 880px;
+  margin: 4cqh auto 0;
+  text-align: center;
+}
+.answers:not([data-care='0']) .search-box {
+  gap: 14px;
+  min-height: 72px;
+  padding: 12px 28px;
+  border: 0;
+  border-radius: 99px;
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.24);
+  font-size: clamp(17px, 2.3cqw, 27px);
+  text-align: left;
+}
+.answers:not([data-care='0']) .search-box svg {
+  width: 26px;
+}
+.answers:not([data-care='0']) .search-says {
+  margin-top: 22px;
+  font: 400 clamp(26px, 4.6cqw, 64px) / 1.1 var(--display);
+}
+.going-past {
+  margin-top: 5cqh;
+  overflow: hidden;
+}
+.going-past p {
+  display: flex;
+  width: max-content;
+  animation: past var(--slow) linear infinite;
+}
+.going-past p:nth-child(even) {
+  animation-direction: reverse;
+}
+.going-past span {
+  display: flex;
+}
+.going-past b {
+  padding: 0.12em 0.7em;
+  font: 400 clamp(22px, 3.4cqw, 48px) / 1.25 var(--display);
+  white-space: nowrap;
+}
+.going-past p:nth-child(3n) b {
+  color: var(--pop);
+}
+@keyframes past {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ———————————————————————————————————————————————— every film, going past the light */
+.strip {
+  margin-top: 18px;
+  padding: 13px 0;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, #efe9da 0 8px, transparent 8px 20px) 0 3px / 100% 6px repeat-x,
+    repeating-linear-gradient(90deg, #efe9da 0 8px, transparent 8px 20px) 0 calc(100% - 3px) / 100%
+      6px repeat-x,
+    #16131a;
+}
+.strip div {
+  display: flex;
+  width: max-content;
+  animation: past var(--slow) linear infinite;
+}
+.pc .strip .photo {
+  flex: none;
+  width: 92px;
+  height: 66px;
+  margin-right: 6px;
+  object-fit: cover;
+}
+
+/* ———————————————————————————————————————————————— the cameras */
+.monitors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px;
+  background: #17171b;
+}
+.cameras[data-care='1'] .monitors {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+.monitor {
+  position: relative;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  background: #0b1f16;
+  color: #b4ffd2;
+}
+.monitor canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.cameras[data-care='0'] .monitor canvas {
+  filter: grayscale(1) brightness(1.3);
+}
+.monitor::after {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px);
+  content: '';
+}
+.monitor small {
+  position: absolute;
+  bottom: 5px;
+  left: 7px;
+  font:
+    600 12px/1 ui-monospace,
+    Menlo,
+    monospace;
+}
+.monitor.you i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2px solid #ff5d4d;
+  border-radius: 50%;
+}
+.monitor.you i[data-faces] {
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border-color: #ffcf4a;
+  border-radius: 0;
+}
+.lenses div {
+  position: absolute;
+  top: calc(var(--down) * 1%);
+  right: 0;
+  width: 54px;
+  height: 54px;
+}
+.lenses svg,
+.lenses i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lenses div[data-left] {
+  right: auto;
+  left: 0;
+}
+.lenses .arm {
+  fill: none;
+  stroke: #77777f;
+  stroke-width: 4;
+}
+.lenses i {
+  transform: rotate(var(--turn, 0rad));
+  transition: transform 0.2s;
+}
+.lenses rect {
+  fill: #e4e1da;
+  stroke: #55535c;
+}
+.lenses .glass {
+  fill: #1b1b22;
+}
+.lenses .light {
+  fill: #7a2a24;
+}
+.lenses[data-lit] .light {
+  fill: #ff3b2a;
+  filter: drop-shadow(0 0 4px #ff3b2a);
+}
+@media (prefers-reduced-motion: reduce) {
+  .going-past p,
+  .strip div {
+    animation: none;
+  }
+}

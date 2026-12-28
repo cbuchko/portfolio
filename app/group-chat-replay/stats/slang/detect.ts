@@ -150,7 +150,8 @@ const judge = (
   const canSpotNewWords = tokenCount >= 10000
   if (word.length < 2 || LAUGH.test(word)) return null
   const known = KNOWN_SLANG.has(word)
-  const literal = DOUBLE_MEANING[word]
+  // A plain lookup would find “constructor”, which every object has.
+  const literal = Object.hasOwn(DOUBLE_MEANING, word) ? DOUBLE_MEANING[word] : undefined
   if (!known && !literal && (SHORTHAND.has(word) || MODERN_TERMS.has(word))) return null
 
   let everyday = english.get(word) ?? RAREST

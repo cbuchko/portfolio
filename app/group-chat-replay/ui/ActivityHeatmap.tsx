@@ -37,6 +37,9 @@ type Tip = {
   y: number
 }
 
+// Past this many, each year goes next to its days to save height.
+const MANY_YEARS = 8
+
 export function ActivityHeatmap({ days }: { days: DayActivity[]; compact?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [tip, setTip] = useState<(Tip & { side: 'above' | 'below' }) | null>(null)
@@ -59,7 +62,7 @@ export function ActivityHeatmap({ days }: { days: DayActivity[]; compact?: boole
   }
 
   return (
-    <div className="gcw-heatmap" ref={hostRef} style={{ ['--years' as string]: years.length }} onMouseLeave={() => setTip(null)}>
+    <div className={`gcw-heatmap ${years.length > MANY_YEARS ? 'is-many' : ''}`} ref={hostRef} style={{ ['--years' as string]: years.length, ['--half' as string]: Math.ceil(years.length / 2) }} onMouseLeave={() => setTip(null)}>
       {years.map((year) => {
         const yearDays = days.filter((day) => day.isoDate.startsWith(year))
         const yearMax = Math.max(...yearDays.map((day) => day.count), 1)
