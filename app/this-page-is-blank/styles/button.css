@@ -1,0 +1,151 @@
+/* Everything that gets put on the button. Nothing here moves anything but itself. */
+.pc:not([data-page='0'], [data-page='1'])[data-big] :is(.site, .pinned) .refresh,
+.pc[data-big] :is(.site, .pinned) .refresh {
+  padding: 13px 34px;
+  font-size: 21px;
+}
+.pc[data-button='2'][data-big] :is(.site, .pinned) .refresh {
+  padding: 18px 44px 19px;
+  font-size: 23px;
+}
+.pc[data-button='3'][data-big] :is(.site, .pinned) .refresh {
+  padding: 24px 56px 25px;
+  font-size: 27px;
+}
+.pc[data-hotter] .refresh::after {
+  box-shadow:
+    0 0 26px 8px var(--pop),
+    0 0 70px 26px var(--pop);
+}
+/* On a phone it's right up against the list. */
+.pc .thumb .refresh::after {
+  box-shadow: 0 0 14px 3px var(--pop);
+}
+.trim,
+.trim :is(.rings, .rings i, .bulbs, .bulbs > span) {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.rings {
+  z-index: -1;
+}
+.rings i {
+  border: 2px solid var(--pop);
+  opacity: 0;
+}
+.pc[data-button='3'] .rings i {
+  border-color: rgb(var(--glow));
+}
+
+/* Round the edge, whatever shape that is. */
+.trim .bulbs {
+  display: none;
+}
+@supports (offset-path: border-box) {
+  .trim .bulbs {
+    display: block;
+    inset: -7px;
+  }
+}
+.bulbs i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffdf0, #ffd84a 55%, #e39a10);
+  box-shadow: 0 0 6px 1px rgb(255 205 70 / 0.75);
+  offset-path: border-box;
+  offset-distance: var(--at);
+  offset-rotate: 0deg;
+}
+.bulbs > span {
+  animation: bulbs 1.6s steps(1) infinite;
+}
+.bulbs > span + span {
+  animation-delay: -0.8s;
+}
+@keyframes bulbs {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* How many there've been, and how many till the big one. */
+.tally {
+  position: absolute;
+  top: calc(100% + 15px);
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  transform: translateX(-50%);
+}
+.tally b {
+  padding: 3px 6px 2px;
+  border-radius: 4px;
+  background: #1d1a17;
+  color: #fff4d6;
+  font:
+    700 12px/1.2 ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.12em;
+}
+.stamps {
+  display: flex;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: #fffaf0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.stamps i {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #b9a88c;
+  border-radius: 50%;
+}
+.stamps i:last-child {
+  width: 11px;
+  height: 11px;
+  margin: -1.5px 0;
+  border-color: #d0342c;
+}
+.stamps i[data-in] {
+  border-color: #d0342c;
+  background: #d0342c;
+}
+.pc .site .refresh:has(.tally) {
+  margin-bottom: 44px;
+}
+
+.rope {
+  position: absolute;
+  bottom: -10px;
+  width: 84px;
+  height: 62px;
+}
+.rope[data-side='left'] {
+  right: calc(100% + 22px);
+}
+.rope[data-side='right'] {
+  left: calc(100% + 22px);
+}
+@container (max-width: 620px) {
+  .rope {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bulbs > span {
+    animation: none;
+  }
+}
+/* So there's room for the other end of it. */
+@container (min-width: 621px) {
+  .pc .hero:is([data-care='3'], [data-care='4']) .refresh:has(.rope) {
+    right: calc(3cqw + 106px);
+  }
+}

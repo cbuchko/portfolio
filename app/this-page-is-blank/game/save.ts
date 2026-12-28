@@ -25,6 +25,17 @@ const WAS = {
   whispers: 'peek',
 }
 
+/** What the first of each used to cost, back when that never changed. */
+const ONCE: Record<string, number> = {
+  sticker: 4200,
+  answer: 21000,
+  duck: 130000,
+  admail: 510,
+  adsize: 1100,
+  billboard: 1.9e7,
+  tinker: 1.4e14,
+}
+
 /** What they used to be: a list of websites, and which of them had been taped together. */
 type Owned = {
   sites: { id: number; site: number; kept: boolean; at: number }[]
@@ -140,7 +151,7 @@ export const load = (): GameState | null => {
       if (before in state.done && !(now in state.done))
         state.done = { ...state.done, [now]: state.done[before] }
     // Friends used to go up to ten, and only learn something twice on the way.
-    if (saved.version < SAVE_VERSION) {
+    if (saved.version < 7) {
       const friends = Object.entries(state.friends).map(([who, friend]) => {
         const { level, perks = [] } = friend
         const now =
@@ -157,6 +168,14 @@ export const load = (): GameState | null => {
           table: state.done.screen,
           won: state.done.screen,
         }
+    }
+    // Things used to have the same price for everybody. Whatever's been bought keeps it, and whatever
+    // hasn't gets one that goes by how they're doing.
+    if (saved.version < SAVE_VERSION) {
+      state.asked = Object.fromEntries([
+        ...Object.keys(state.owned).flatMap((id) => (id in ONCE ? [[id, ONCE[id]]] : [])),
+        ...Object.entries(state.asked).filter(([id]) => id in state.owned || id.includes('+')),
+      ])
       state.version = SAVE_VERSION
     }
     // He used to come with his box, so nobody who's got this far has it taken off them.

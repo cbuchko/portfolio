@@ -1,0 +1,224 @@
+import type { Game } from './engine'
+import * as town from './jobs/town'
+import type { Purse } from './types'
+import { UPGRADE, UPGRADES, type Upgrade } from './upgrades'
+
+/**
+ * Keeps the list full. There's always something nearly paid for, something to wait for, and something
+ * big, on every tab and for everything there is to pay with. Whenever one of them's bought, the next
+ * one along steps up, and what it costs is whatever fills the gap that left.
+ *
+ * Everything's priced in seconds of what's coming in, so there's nobody it can go wrong for: not
+ * somebody who's a long way behind, or somebody with a machine doing their clicking.
+ */
+
+/** Seconds of what's coming in, from something small to something worth saving for. */
+const STEPS: Record<Exclude<Purse, 'mine'>, number[]> = {
+  visits: [15, 32, 60, 100],
+  cash: [30, 75, 150],
+  votes: [28, 65, 110],
+}
+/** It all goes quicker to begin with, while there isn't much to look at in between. */
+const EARLY = { least: 0.35, until: 9 }
+/** Anything with another one after it gets dearer by itself, so it never starts off as the big one. */
+const AGAIN = 45
+/** What there's always another one of. The first is a treat, and there's a lot of them to come. */
+const MORE = 45
+const WINNERS = 26
+/** What the first of them brings, next to everything that's there already. */
+const BRINGS = 0.08
+/** The way on is never what takes the longest. */
+const LEADS = 40
+/** What's this many seconds off is loose change, so it doesn't count as something to save for. */
+const LOOSE = 7
+/** However many of those there are, there's only so much anybody wants to read. */
+const MOST = 6
+/**
+ * Seconds between one thing turning up and the next, going by how many there are to choose from. A
+ * short list fills up again straight away, and a full one takes its time.
+ */
+const APART = [0, 2, 6, 12, 18]
+/** And how long it can go with nothing new before the way on turns up regardless. */
+const STUCK = 40
+/** When there's only this much left to buy, it's time there was something new. */
+const SHORT = 5
+/** How much of its turn each part of the game gets at being the new one, before there's another. */
+const TURN = 0.6
+/** How many of one thing there are before the next one turns up. It's more, the further along it is. */
+const enough = ({ tab, at }: Upgrade) => (tab === 'world' ? 14 : 8 + (at * at) / 16)
+/** Everybody presses it about this often. */
+const PRESSES = 3
+/**
+ * Anybody getting through it a lot quicker than it's meant to go pays a bit more for whatever turns up
+ * next, for every so many minutes ahead they are, so there's always something left for later. It only
+ * ever goes so far, and it's never worked out again once something's on the list.
+ */
+const AHEAD = { minutes: 3, most: 3 }
+/** Things that are coming in quicker all the time are paid for quicker too, so that's allowed for. */
+const QUICKENS = { over: 75, most: 4 }
+/** Pressing it moves things along too. It's this many presses to the minute. */
+const MINUTE = 900
+
+export const leads = ({ main, opens }: Upgrade) => !!main || !!opens
+/** The first few minutes are the same for everybody. */
+export const fixed = ({ purse, at }: Upgrade) => purse === 'mine' || at < 1.5
+/** Every part of the game, in the order they come. */
+const WAYS = UPGRADES.filter(leads).sort((a, b) => a.at - b.at)
+const isMore = ({ brings, votes }: Upgrade) => !!brings || !!votes
+
+/** Everything on one tab that's paid for the same way. Each of these is kept full by itself. */
+type Lane = {
+  key: string
+  purse: Exclude<Purse, 'mine'>
+  all: Upgrade[]
+  since: number
+  was?: number
+  growing: number
+}
+const lanes = (): Lane[] => {
+  const kept = new Map<string, Lane>()
+  for (const one of [...UPGRADES].sort((a, b) => a.at - b.at)) {
+    if (fixed(one) || one.purse === 'mine') continue
+    const key = `${one.tab}/${one.purse}`
+    if (!kept.has(key)) kept.set(key, { key, purse: one.purse, all: [], since: 60, growing: 0 })
+    kept.get(key)!.all.push(one)
+  }
+  return [...kept.values()]
+}
+
+export class Flow {
+  private lanes = lanes()
+  /** The next part of the game, and how far along they were when it was the next one. */
+  private way: Upgrade | undefined
+  private from = 0
+  private wait = 0
+
+  constructor(private game: Game) {}
+
+  /** What's coming in a second. It never counts on anybody pressing very fast. */
+  private coming(purse: Lane['purse']) {
+    const { game } = this
+    if (purse === 'votes') return town.votesComing(game)
+    if (purse === 'visits') return game.rates.perSecond + game.rates.perClick * PRESSES
+    const { takings } = game.state.rivals
+    // There's nothing to go by when they've only just started, so it's a pop-up every so often.
+    return Math.max(takings, game.takes(), game.cash() / 8)
+  }
+
+  /** How many minutes in they are, or as good as. */
+  private along() {
+    const { playedFor, clicks } = this.game.state
+    return playedFor / 60 + clicks / MINUTE
+  }
+
+  /** How much dearer something is, for turning up before it was meant to. */
+  private ahead({ at }: Upgrade) {
+    const early = at - this.along()
+    return Math.min(AHEAD.most, Math.exp(Math.max(0, early) / AHEAD.minutes))
+  }
+
+  /** How fast it's going up, as a part of itself a second. */
+  private quickens(lane: Lane, dt: number) {
+    const now = Math.log(Math.max(1, this.coming(lane.purse)))
+    const was = lane.was ?? now
+    lane.was = was + (now - was) * Math.min(1, dt / QUICKENS.over)
+    lane.growing = Math.max(0, now - was) / QUICKENS.over
+  }
+
+  tick(dt: number) {
+    this.wait += dt
+    if (this.wait < 0.5) return
+    const passed = this.wait
+    this.wait = 0
+    const { game } = this
+    if (!game.asked || (game.state.stage !== 'site' && game.state.stage !== 'world')) return
+    const [way] = WAYS.filter(({ id }) => !game.has(id))
+    if (way !== this.way) [this.way, this.from] = [way, this.along()]
+    for (const lane of this.lanes) {
+      lane.since += passed
+      this.quickens(lane, passed)
+      if (this.coming(lane.purse) > 0) this.fill(lane)
+    }
+  }
+
+  private fill(lane: Lane) {
+    const { game } = this
+    const { asked } = game.state
+    const rate = this.coming(lane.purse)
+    const waits: number[] = []
+    let open = 0
+    let next: Upgrade | undefined
+    for (const one of lane.all) {
+      if (game.owns(one.id) || !game.seen(one)) continue
+      if (one.id in asked) {
+        if (isMore(one)) continue
+        open += 1
+        const seconds = asked[one.id] / rate
+        if (seconds > LOOSE && !leads(one)) waits.push(seconds)
+      } else if (leads(one)) {
+        // There's always room for the way on, as soon as it's time for it.
+        if (one === this.way && this.time(one, lane)) return this.arrives(lane, one, LEADS)
+      } else if (isMore(one)) {
+        // These have their own place on the list, and turn up when there's plenty of the last one.
+        if (this.due(one)) return this.arrives(lane, one, one.votes ? WINNERS : MORE)
+      } else next ??= one
+    }
+    if (!next || lane.since < (APART[open] ?? 0)) return
+    const steps = STEPS[lane.purse]
+    if (waits.length >= steps.length || open >= MOST) return
+    const seconds = gap(steps, waits)
+    this.arrives(lane, next, next.grows ? Math.min(seconds, AGAIN) : seconds)
+  }
+
+  /**
+   * Whether it's time for the next part of the game. That's once they've had everything that comes
+   * before it and got used to the last one, or as soon as they're running out of things to buy. If
+   * they aren't buying any of it, it comes anyway.
+   */
+  private time(one: Upgrade, lane: Lane) {
+    const last = WAYS[WAYS.indexOf(one) - 1]
+    const turn = this.along() - this.from >= (one.at - (last?.at ?? 0)) * TURN
+    if (last?.tab === 'world') return turn
+    const site = this.lanes.find(({ key }) => key === 'site/visits')!
+    const rest = site.all.filter(
+      (other) =>
+        !leads(other) && !isMore(other) && this.game.seen(other) && !this.game.owns(other.id)
+    )
+    const before = rest.some((other) => other.at < one.at && !this.game.priced(other))
+    if (!turn) return !before && rest.length <= SHORT
+    return !before || Math.min(site.since, lane.since) > STUCK
+  }
+
+  /** Whether they've had enough of the thing before it. The first of them's always there. */
+  private due(one: Upgrade) {
+    if (one.votes) return true
+    return (one.needs ?? []).some((id) => !UPGRADE[id].grows || this.game.count(id) >= enough(one))
+  }
+
+  /** Puts it on the list, for so many seconds of whatever it's paid for in. */
+  private arrives(lane: Lane, one: Upgrade, seconds: number) {
+    const { asked } = this.game.state
+    const early = Math.min(1, EARLY.least + ((1 - EARLY.least) * one.at) / EARLY.until)
+    // Two of the same size shouldn't cost the same, or there's nothing to choose between.
+    const time = seconds * early * (0.88 + 0.24 * ((one.at * 7.37) % 1))
+    const up = Math.min(QUICKENS.most, lane.growing * time)
+    const allows = up > 0.01 ? (Math.exp(up) - 1) / up : 1
+    // The way on waits its turn already, so it needn't cost any more as well.
+    const more = leads(one) ? 1 : this.ahead(one) * allows
+    asked[one.id] = this.coming(lane.purse) * time * more
+    if (one.brings) this.game.size(one.id, BRINGS)
+    lane.since = 0
+    this.game.relist()
+  }
+}
+
+/** Whichever size there's least like it on the list already. If it's a tie, it's the smaller one. */
+const gap = (steps: number[], waits: number[]) => {
+  let best = steps[0]
+  let most = -1
+  for (const step of steps) {
+    const near = Math.min(9, ...waits.map((wait) => Math.abs(Math.log(wait / step))))
+    if (near > most + 1e-6) [best, most] = [step, near]
+  }
+  return best
+}

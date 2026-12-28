@@ -11,6 +11,7 @@ import { KINDS } from '../game/websites'
 import { sound, type Tune } from '../fx/sound'
 import { Stage } from '../fx/stage'
 import { morph } from './morph'
+import { buttonBox } from './Site'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
 
 const MONEY = ['#2fbf5f', '#d8f5c8', '#1c7a3a']
@@ -230,6 +231,25 @@ export const Effects = ({
         life: 0.35,
         round: true,
       })
+    /** Up it goes, and then it goes off. */
+    const rocket = (x: number, y: number) => {
+      const over = x + (Math.random() - 0.5) * 220
+      const top = Math.max(70, y - 230 - Math.random() * 90)
+      for (let step = 0; step < 5; step++)
+        setTimeout(() => {
+          const part = step / 5
+          made.burst(x + (over - x) * part, y + (top - y) * part, 3, ['#ffd23e', '#fff6d0'], {
+            speed: 40,
+            size: 4,
+            life: 0.35,
+            round: true,
+          })
+        }, step * 45)
+      setTimeout(
+        () => made.burst(over, top, 34, BITS, { speed: 300, fall: 260, life: 1, round: true }),
+        230
+      )
+    }
     switch (event.type) {
       case 'click': {
         if (!event.byHand) {
@@ -244,18 +264,25 @@ export const Effects = ({
         }
         const { x, y } = hand()
         const flies = game.state.stage === 'planet' ? -1 : game.picked('mouse')
-        sound.click((buttoned + 1) as Tune, event.crit)
+        const big = event.crit || event.tenth
+        sound.click((buttoned + 1) as Tune, big)
         // Out to the sides, because the number it's adding to is just above.
         side.current = x < 110 ? 1 : -side.current
         made.say(
           x + side.current * 26,
           y - 4,
           `+${short(event.amount)}`,
-          event.crit ? '#ff5b3a' : made.ink,
-          event.crit ? 32 : 17,
+          big ? '#ff5b3a' : made.ink,
+          big ? 32 : 17,
           side.current * (70 + Math.random() * 60)
         )
-        if (event.crit) made.burst(x, y, 26, BITS, { speed: 320, up: 90 })
+        if (event.tenth && game.has('rockets')) rocket(x, y)
+        if (event.crit && game.has('cannon')) {
+          // One from each end of the button, up and over the top of it.
+          const box = buttonBox()
+          for (const from of box ? [box.left, box.right] : [x, x])
+            made.burst(from, box?.top ?? y, 22, BITS, { speed: 260, up: 420, size: 7, life: 1.3 })
+        } else if (big) made.burst(x, y, 26, BITS, { speed: 320, up: 90 })
         else if (flies >= 0)
           made.burst(x, y, 2, [made.ink], {
             speed: 170,

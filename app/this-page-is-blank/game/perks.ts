@@ -28,7 +28,7 @@ export const KNOWS_ALL = 9
 export const PERKS: Record<string, Perk> = {
   paws: { who: 'dog', tier: 0, title: 'Both paws', does: 'He clicks twice as fast', fast: 2 },
   zoomies: { who: 'dog', tier: 0, title: 'Zoomies', does: 'Keeps your streak half full' },
-  fetch: { who: 'dog', tier: 1, title: 'Fetch', does: 'All clicks ×2', clicks: 2 },
+  fetch: { who: 'dog', tier: 1, title: 'Fetch', does: 'All clicks ×1.5', clicks: 1.5 },
   pack: { who: 'dog', tier: 1, title: 'Pack leader', does: 'Everybody else works 20% faster' },
   heavy: { who: 'dog', tier: 2, title: 'Heavy paws', does: 'His clicks are worth ×3' },
   party: { who: 'dog', tier: 2, title: 'Party dog', does: 'His clicks can set off confetti' },

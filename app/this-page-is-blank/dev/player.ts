@@ -145,6 +145,9 @@ const fight = (game: Game) => {
   }
 }
 
+/** What somebody does each time they look up, for anything that wants to play it a different way. */
+export const actions = { jobs, trade, collect, shopping, fight }
+
 const breathe = () => new Promise<void>((done) => setTimeout(done))
 
 /**

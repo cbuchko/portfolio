@@ -71,6 +71,8 @@ const Game = () => {
   const small = useGame((game) => game.far())
   const hot = useGame(({ state }) => state.frenzy > 0)
   const confetti = useGame((game) => game.shows('confetti'))
+  const big = useGame((game) => game.shows('bigbutton'))
+  const hotter = useGame((game) => game.shows('hotter'))
   // There's only a page until he asks for some help with it.
   const asked = useGame((game) => game.asked)
 
@@ -98,11 +100,9 @@ const Game = () => {
         runner.act((game) => {
           const { blog } = game.state
           const at = '123'.indexOf(event.key)
-          // One, two and three pick things, unless there's a post in the middle of being written.
-          // Once it's been picked, everything's typing. Before that, only the numbers do anything.
-          if (at < 0 || !blog.out || (blog.topic !== null && !blog.choosing)) blogging.type(game, 5)
-          else if (blog.choosing) blogging.choose(game, at as Nerve)
-          else blogging.about(game, blog.ideas[at])
+          // One, two and three pick the headline. Until it needs one, everything's typing.
+          if (at >= 0 && blog.choosing) blogging.choose(game, at as Nerve)
+          else blogging.type(game, 5)
         })
     }
     // Anything that's broken can be fixed from wherever it's drawn.
@@ -129,6 +129,8 @@ const Game = () => {
           data-page={page}
           data-type={type}
           data-button={button}
+          data-big={big || undefined}
+          data-hotter={hotter || undefined}
           data-me={me}
           data-motion={motion}
           data-loud={loud}

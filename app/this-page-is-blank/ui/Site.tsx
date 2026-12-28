@@ -11,6 +11,7 @@ import { combined, website } from '../game/websites'
 import { Mashed, MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
 import { pages } from './late'
+import { Trim } from './Trim'
 import { useFrame, useGame, usePageFrame, useRunner, write, usePhone } from './runner'
 import smudged from './smudge.webp'
 
@@ -188,6 +189,7 @@ const Refresh = ({ main }: { main?: boolean }) => {
       onContextMenu={(event) => event.preventDefault()}
     >
       <span>Refresh</span>
+      <Trim main={main} />
     </button>
   )
 }
