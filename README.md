@@ -1,6 +1,6 @@
 Hello! This is my portfolio website. I intentionally kept it pretty simple and brief. I think simple designs can often be the most beautiful and easiest to digest. 
 
-The repository also holds my idle game, This Page Is Blank. This is my current passion project and I've been continually developing it since August 2025. Please check it out at connorbuchko.com/this-page-is-blank. The code for this is in /app/this-page-is-blank
+The repository also holds my idle game, This Page Is Blank. This is my current passion project and I've been continually developing it since August 2025. Please check it out at thispageisblank.ca. The code for this is in /app/this-page-is-blank
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

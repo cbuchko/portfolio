@@ -5,6 +5,8 @@ export type GameSite = {
   path: string
   /** Set only when this game has its own domain. Otherwise it stays on the portfolio. */
   host?: string
+  /** Its other pages. On its own domain they drop the portfolio's part of the path. */
+  pages?: string[]
   /** Paths that must stay on that domain, such as an analytics proxy. */
   extraPaths?: string[]
 }
@@ -14,8 +16,8 @@ export type GameSite = {
  * Set `host` only for a game that has its own domain.
  */
 export const GAMES: GameSite[] = [
-  { path: '/this-page-is-blank' },
-  { path: '/group-chat-replay' },
+  { path: '/this-page-is-blank', host: 'thispageisblank.ca' },
+  { path: '/group-chat-replay', host: 'groupchatreplay.com', pages: ['/open'] },
   {
     path: '/thirty-factor-authentication',
     host: 'thirtyfactorauthentication.com',
@@ -33,8 +35,25 @@ export const gameForHost = (host: string | undefined) => GAMES.find((game) => ga
 export const gameForWwwHost = (host: string | undefined) =>
   host?.startsWith('www.') ? gameForHost(host.slice(4)) : undefined
 
-export const gameForPagePath = (pathname: string) =>
-  GAMES.find((game) => game.host && (pathname === game.path || pathname === `${game.path}/`))
+const withoutSlash = (pathname: string) => pathname.replace(/(.)\/$/, '$1')
+
+/** For a page's portfolio path: whose it is, and where it lives on that game's own domain. */
+export const gamePageAt = (pathname: string) => {
+  const path = withoutSlash(pathname)
+  for (const game of GAMES) {
+    if (!game.host) continue
+    if (path === game.path) return { game, onDomain: '/' }
+    const page = game.pages?.find((page) => path === game.path + page)
+    if (page) return { game, onDomain: page }
+  }
+}
+
+/** For a path on a game's own domain: the portfolio path that serves it, if it is one of its pages. */
+export const gamePagePath = (game: GameSite, pathname: string) => {
+  const path = withoutSlash(pathname)
+  if (path === '/') return game.path
+  return game.pages?.includes(path) ? game.path + path : undefined
+}
 
 export const gameKeepsPath = (game: GameSite, pathname: string) => {
   if (pathname === game.path || pathname.startsWith(`${game.path}/`)) return true

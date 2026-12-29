@@ -23,8 +23,11 @@ const CAP = 1000
 
 /** The game leaves this behind once somebody's got to the end of it. */
 const ENDED = 'portfolio-clicker-finished'
+// On its own domain it can't leave anything here, so its way out says so in the address instead.
+const sentBack = () => new URLSearchParams(location.search).get('blank') === 'intentionally'
 const hasEnded = () => {
   try {
+    if (sentBack()) return true
     return localStorage.getItem(ENDED) !== null
   } catch {
     return false
@@ -62,6 +65,16 @@ export const ClickerPanel = () => {
   const { clicks, score, bought } = play
   const upgrade = UPGRADES[bought]
   const ended = useSyncExternalStore(onStorage, hasEnded, () => false)
+
+  useEffect(() => {
+    if (!sentBack()) return
+    try {
+      localStorage.setItem(ENDED, '1')
+      history.replaceState(history.state, '', location.pathname)
+    } catch {
+      // It still says so until they reload.
+    }
+  }, [])
 
   // It waits, unbuilt, until it reaches the middle of the screen, however small that is.
   useEffect(() => {

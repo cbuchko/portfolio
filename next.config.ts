@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next'
+import { GAMES } from './app/game-sites'
 
 const POSTHOG_PROXY = '/factor-relay'
 
@@ -28,6 +29,13 @@ const replayHeaders = [
   { key: 'Content-Security-Policy', value: REPLAY_POLICY },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
 ]
+// Headers go by the address asked for, so on its own domain Replay's pages need naming again.
+const replay = GAMES.find((game) => game.path === '/group-chat-replay')!
+const replayDomainHeaders = ['/', ...(replay.pages ?? [])].map((source) => ({
+  source,
+  has: [{ type: 'host' as const, value: replay.host! }],
+  headers: replayHeaders,
+}))
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -36,6 +44,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { '/sitemap.xml': ['./posts/**/*.md'] },
   async headers() {
     return [
+      ...replayDomainHeaders,
       { source: '/group-chat-replay', headers: replayHeaders },
       { source: '/group-chat-replay/:path*', headers: replayHeaders },
       // A worker goes by the rules its own file came with, not the page's.

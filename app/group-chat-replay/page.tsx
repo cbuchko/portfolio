@@ -1,5 +1,5 @@
 import type { Viewport } from 'next'
-import { GAMES, PORTFOLIO_ORIGIN, gameCanonicalUrl } from '../game-sites'
+import { GAMES, gameCanonicalUrl } from '../game-sites'
 import GroupChatReplay from './GroupChatReplay'
 
 const GAME = GAMES.find((game) => game.path === '/group-chat-replay')!
@@ -7,8 +7,29 @@ const GAME_URL = gameCanonicalUrl(GAME)
 const DESCRIPTION =
   'Replay your group chat: the funniest messages, the biggest days and who said what. Your chat never leaves your device.'
 
+const PREVIEW = {
+  url: '/group-chat-replay/preview.png',
+  width: 1200,
+  height: 630,
+  alt: 'Group Chat Replay',
+}
+
+const appJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Group Chat Replay',
+  url: GAME_URL,
+  description: DESCRIPTION,
+  applicationCategory: 'EntertainmentApplication',
+  operatingSystem: 'Any',
+  browserRequirements: 'Requires JavaScript',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  inLanguage: 'en',
+  image: `${GAME_URL}${PREVIEW.url}`,
+}
+
 export const metadata = {
-  metadataBase: new URL(PORTFOLIO_ORIGIN),
+  metadataBase: new URL(GAME_URL),
   alternates: { canonical: GAME_URL },
   // The last part is what people search for.
   title: 'Group Chat Replay: your iMessage group chat, wrapped',
@@ -26,18 +47,13 @@ export const metadata = {
     url: GAME_URL,
     siteName: 'Group Chat Replay',
     type: 'website',
-    images: [
-      {
-        url: '/group-chat-replay/preview.png',
-        alt: 'Group Chat Replay',
-      },
-    ],
+    images: [PREVIEW],
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
     title: 'Group Chat Replay',
     description: DESCRIPTION,
-    images: ['/group-chat-replay/preview.png'],
+    images: [PREVIEW],
   },
 }
 
@@ -49,5 +65,10 @@ export const viewport: Viewport = {
 }
 
 export default function GroupChatReplayPage() {
-  return <GroupChatReplay />
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(appJsonLd) }} />
+      <GroupChatReplay />
+    </>
+  )
 }
