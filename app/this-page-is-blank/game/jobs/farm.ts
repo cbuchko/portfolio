@@ -2,12 +2,14 @@ import type { Game } from '../engine'
 import { HINTS } from '../story'
 import type { Bed } from '../types'
 import { chance, newId } from '../random'
+import * as eating from './eating'
 import * as friends from './friends'
 
 /**
  * Growing things. Something's planted, it's watered for as long as it takes, and then it has to be
- * picked before it goes over. What's picked goes in the barn, and it's sold from there, or made into
- * something that's worth more. Nothing out here gets any older while nobody's playing.
+ * picked before it goes over. What's picked goes in the barn. From there he can eat it, somebody can
+ * be hired with it, or it can go for a bit of cash. Nothing out here gets any older while nobody's
+ * playing.
  */
 
 export type Crop = {
@@ -17,33 +19,20 @@ export type Crop = {
   needs?: string
   /** Seconds from being planted to being ready, as long as it's never thirsty. */
   time: number
-  /**
-   * Seconds of cash that one of them's worth. The slow ones pay better, because there's less to do.
-   * With everything there is to buy for it, the whole farm comes to about half of the rest.
-   */
+  /** Seconds of cash that one of them's worth. It's never as good as eating it. */
   worth: number
   /** Seconds a watering lasts it. */
   drinks: number
-  /** Seconds of visits that picking one brings. */
-  visits?: number
 }
 export const CROPS: Crop[] = [
-  { id: 'radish', name: 'Radish', time: 20, worth: 0.24, drinks: 24 },
-  { id: 'carrot', name: 'Carrot', needs: 's-carrot', time: 40, worth: 0.42, drinks: 26 },
-  { id: 'wheat', name: 'Wheat', needs: 's-wheat', time: 60, worth: 0.56, drinks: 40 },
-  { id: 'berry', name: 'Strawberry', needs: 's-berry', time: 85, worth: 0.74, drinks: 36 },
-  { id: 'tomato', name: 'Tomato', needs: 's-tomato', time: 120, worth: 0.98, drinks: 45 },
-  { id: 'corn', name: 'Sweetcorn', needs: 's-corn', time: 160, worth: 1.24, drinks: 65 },
-  {
-    id: 'sunflower',
-    name: 'Sunflower',
-    needs: 's-sunflower',
-    time: 200,
-    worth: 1.2,
-    drinks: 80,
-    visits: 3,
-  },
-  { id: 'pumpkin', name: 'Pumpkin', needs: 's-pumpkin', time: 300, worth: 2.1, drinks: 90 },
+  { id: 'radish', name: 'Radish', time: 30, worth: 0.2, drinks: 30 },
+  { id: 'carrot', name: 'Carrot', needs: 's-carrot', time: 60, worth: 0.3, drinks: 40 },
+  { id: 'berry', name: 'Strawberry', needs: 's-berry', time: 75, worth: 0.36, drinks: 45 },
+  { id: 'corn', name: 'Sweetcorn', needs: 's-corn', time: 90, worth: 0.42, drinks: 50 },
+  { id: 'wheat', name: 'Wheat', needs: 's-wheat', time: 60, worth: 0.3, drinks: 50 },
+  { id: 'tomato', name: 'Tomato', needs: 's-tomato', time: 100, worth: 0.48, drinks: 50 },
+  { id: 'sunflower', name: 'Sunflower', needs: 's-sunflower', time: 130, worth: 0.6, drinks: 70 },
+  { id: 'pumpkin', name: 'Pumpkin', needs: 's-pumpkin', time: 170, worth: 0.8, drinks: 90 },
 ]
 export const CROP = Object.fromEntries(CROPS.map((one) => [one.id, one]))
 
@@ -56,18 +45,20 @@ export type Recipe = {
   time: number
 }
 export const RECIPES: Recipe[] = [
-  { id: 'flour', name: 'Flour', needs: 'mill', from: { wheat: 2 }, time: 12 },
-  { id: 'jam', name: 'Jam', needs: 'jampan', from: { berry: 2 }, time: 16 },
-  { id: 'cake', name: 'Cake', needs: 'oven', from: { flour: 1, jam: 1 }, time: 24 },
-  { id: 'soup', name: 'Soup', needs: 'souppot', from: { pumpkin: 1, carrot: 2 }, time: 28 },
+  { id: 'bread', name: 'Bread', needs: 'mill', from: { wheat: 2 }, time: 8 },
+  { id: 'jam', name: 'Jam', needs: 'jampan', from: { berry: 2 }, time: 8 },
+  { id: 'soup', name: 'Soup', needs: 'souppot', from: { pumpkin: 1, carrot: 2 }, time: 12 },
+  { id: 'cake', name: 'Cake', needs: 'oven', from: { bread: 1, jam: 1 }, time: 15 },
 ]
 export const RECIPE = Object.fromEntries(RECIPES.map((one) => [one.id, one]))
 /** How much more it's worth than what went into it. */
-const MADE = 1.35
+const MADE = 1.2
 const worths: Record<string, number> = {}
 for (const { id, worth } of CROPS) worths[id] = worth
 for (const { id, from } of RECIPES)
   worths[id] = MADE * Object.entries(from).reduce((sum, [one, many]) => sum + worths[one] * many, 0)
+/** What there is to start with, so there's something to pull up straight away. */
+export const START = [1, 0.75, 0.45, 0.15]
 /** Everything that can be in the barn, best last. */
 export const GOODS = [...CROPS, ...RECIPES].map(({ id }) => id)
 export const nameOf = (id: string) => (CROP[id] ?? RECIPE[id]).name
@@ -85,10 +76,8 @@ const SEED = 0.12
 const ENORMOUS = 3
 /** Seconds each bed takes her, when she's doing the lot. */
 const EACH = 3.5
-/** How many goes at each recipe she likes to have the makings of, before she grows anything else. */
-const STOCK = 3
-/** And how many she'll keep in the barn, however much there is. */
-const MOST_KEPT = 8
+/** How many of each she'll keep in the barn before she sells any. */
+const MOST_KEPT = 40
 /** Seconds between the times she takes it all to be sold, once it's her job. */
 const MARKET = 8
 
@@ -110,11 +99,9 @@ export const seedCost = (game: Game, id: string) =>
 
 const quicker = (game: Game) =>
   (game.has('lamps') ? 1.4 : 1) *
-  (game.has('compost') && game.picked('compost') === 0 ? 1.3 : 1) *
+  (game.picked('compost') === 0 ? 1.3 : 1) *
   (friends.perk(game, 'chats') ? 1.25 : 1)
-const wetter = (game: Game) =>
-  (game.has('compost') && game.picked('compost') === 1 ? 2 : 1) *
-  (friends.perk(game, 'puddles') ? 1.5 : 1)
+const wetter = (game: Game) => (friends.perk(game, 'puddles') ? 1.5 : 1)
 export const keeps = (game: Game) => KEEPS * (game.has('scarecrow') ? 4 : 1)
 /** How long something really takes, from when it's planted. */
 export const takes = (game: Game, id: string) => CROP[id].time / quicker(game)
@@ -131,7 +118,7 @@ const change = (game: Game, at: number, bed: Bed | null) => {
   const { farm } = game.state
   farm.beds = farm.beds.map((one, index) => (index === at ? bed : one))
 }
-const keep = (game: Game, id: string, many: number) => {
+export const keep = (game: Game, id: string, many: number) => {
   const { farm } = game.state
   farm.barn = { ...farm.barn, [id]: (farm.barn[id] ?? 0) + many }
 }
@@ -149,7 +136,7 @@ const plant = (game: Game, at: number, id: string, byHand: boolean) => {
   const { state } = game
   const cost = seedCost(game, id)
   if (state.money < cost) return false
-  state.money -= cost
+  game.spend(cost)
   // It goes in with a drink, so there's only ever the one thing to do to an empty one.
   change(game, at, { id: newId(), crop: id, grown: 0, wet: 1, dry: 0, over: 0, dead: false })
   game.emit({ type: 'farm', what: 'plant', bed: at, byHand })
@@ -178,39 +165,29 @@ const pick = (game: Game, at: number, byHand: boolean) => {
   farm.picked += 1
   change(game, at, null)
   game.emit({ type: 'farm', what: 'pick', bed: at, byHand, crop, big })
-  const { visits } = CROP[crop]
-  if (visits) game.earn('', visits * (big ? ENORMOUS : 1) * game.rates.perSecond)
   if (runs(game) || (!byHand && friends.perk(game, 'seeds'))) sow(game, at)
   else if (game.has('tractor')) plant(game, at, crop, false)
 }
 
-/** What the kitchen's short of, if anything that's switched on can't get going. Rarest first. */
-export const short = (game: Game) => {
-  const { barn, beds: all, making } = game.state.farm
-  /** How many goes there'd be out of everything there is, and everything that's coming. */
-  const lasts: Record<string, number> = {}
-  const count = ({ id, from }: Recipe, many: number, seen = barn[id] ?? 0) => {
-    for (const [one, each] of Object.entries(from)) {
-      const recipe = RECIPE[one]
-      if (recipe) {
-        // It's got to be something that can be made, or there's no sense in growing it.
-        if (game.has(recipe.needs)) count(recipe, many * each)
-        continue
-      }
-      const coming = all.filter((bed) => bed && !bed.dead && bed.crop === one).length
-      const there = ((barn[one] ?? 0) + coming) / (many * each) + seen + +(id in making)
-      lasts[one] = Math.min(lasts[one] ?? Infinity, there)
-    }
-  }
-  for (const one of makes(game)) if (isOn(game, one.id)) count(one, 1, 0)
-  const [first] = known(game)
-    .filter(({ id }) => id in lasts && lasts[id] < STOCK)
-    .sort((a, b) => lasts[a.id] - lasts[b.id])
-  return first?.id
+/** There's one ready as soon as they get there, and the rest aren't far behind. */
+export const open = (game: Game) => {
+  const { farm } = game.state
+  farm.beds = farm.beds.map((bed, at) =>
+    bed || !(at in START)
+      ? bed
+      : { id: newId(), crop: 'radish', grown: START[at], wet: 1, dry: 0, over: 0, dead: false }
+  )
 }
-/** The kitchen comes first, and then whatever's been asked for. */
+
+/** Whatever's been asked for, until there's plenty, and then whatever there's least of. */
+export const grows = (game: Game) => {
+  const { barn, seed } = game.state.farm
+  const has = (id: string) => barn[id] ?? 0
+  if (has(seed) < MOST_KEPT) return seed
+  return known(game).reduce((least, { id }) => (has(id) < has(least) ? id : least), seed)
+}
 const sow = (game: Game, at: number) =>
-  plant(game, at, short(game) ?? game.state.farm.seed, false) || plant(game, at, 'radish', false)
+  plant(game, at, grows(game), false) || plant(game, at, 'radish', false)
 
 /** Does whatever wants doing to one of them, or `only` that. Says what it was. */
 export const tend = (game: Game, at: number, only?: Doing, byHand = true): Doing | null => {
@@ -234,16 +211,16 @@ export const choose = (game: Game, id: string) => {
 
 // ————————————————————————————————————————————————— the barn
 
-/** They're on until they're switched off. */
-export const isOn = ({ state }: Game, id: string) => state.farm.on[id] !== false
-/** Whether something that's switched on is going to want one of these. */
-export const kept = (game: Game, id: string) =>
-  makes(game).some((one) => isOn(game, one.id) && id in one.from)
 export const canMake = ({ state }: Game, { from }: Recipe) =>
   Object.entries(from).every(([id, many]) => (state.farm.barn[id] ?? 0) >= many)
-export const turn = (game: Game, id: string) => {
+/** Puts another one on. Everything for it goes in now, so it can't be eaten in the meantime. */
+export const make = (game: Game, id: string) => {
+  const one = RECIPE[id]
   const { farm } = game.state
-  farm.on = { ...farm.on, [id]: !isOn(game, id) }
+  if (!game.has(one.needs) || !canMake(game, one)) return
+  for (const part in one.from) keep(game, part, -one.from[part])
+  farm.making = { ...farm.making, [id]: (farm.making[id] ?? 0) + 1 }
+  game.emit({ type: 'farm', what: 'cook', bed: -1, byHand: true, crop: id })
 }
 
 const sum = (game: Game, goods: [id: string, many: number][]) =>
@@ -257,16 +234,28 @@ const part = (game: Game, goods: [id: string, many: number][], byHand: boolean) 
   game.bank(byHand ? 'farm' : '', amount)
   return amount
 }
-/** Everything that isn't spoken for, or all of one thing. */
+/** Everything there is, or all of one thing. */
 const forSale = (game: Game, only?: string) =>
-  GOODS.filter((id) => (only ? id === only : !kept(game, id))).map((id): [string, number] => [
+  GOODS.filter((id) => !only || id === only).map((id): [string, number] => [
     id,
     game.state.farm.barn[id] ?? 0,
   ])
 export const comesTo = (game: Game, only?: string) => sum(game, forSale(game, only))
-export const sell = (game: Game, only?: string) => part(game, forSale(game, only), true)
+export const sell = (game: Game, only?: string) => {
+  const goods = forSale(game, only).filter(([, many]) => many > 0)
+  const amount = part(game, goods, true)
+  // One of each, however many there were, or it'd be over before anybody had seen it.
+  if (game.power('spoons')) for (const [id] of goods) eating.serve(game, id, true)
+  return amount
+}
 
 // ————————————————————————————————————————————————— all of it going on
+
+/** Everything that's ready, all at once. */
+export const pickAll = (game: Game) =>
+  game.state.farm.beds.forEach((bed, at) => {
+    if (bed && at < beds(game) && ready(bed)) pick(game, at, false)
+  })
 
 /** What she does with herself, one thing at a time, and all of it at once when it's her job. */
 export const nextFor = ({ state }: Game) => {
@@ -277,27 +266,24 @@ export const nextFor = ({ state }: Game) => {
 
 const cook = (game: Game, dt: number) => {
   const { farm } = game.state
-  const slow = friends.perk(game, 'spoon') ? 0.5 : 1
-  for (const one of makes(game)) {
-    const { id, from } = one
-    const time = one.time * slow
-    const at = farm.making[id]
-    if (at === undefined) {
-      if (!isOn(game, id) || !canMake(game, one)) continue
-      for (const part in from) keep(game, part, -from[part])
-      farm.making = { ...farm.making, [id]: 0 }
-    } else if (at + dt / time < 1) farm.making[id] = at + dt / time
-    else {
+  const quick = friends.perk(game, 'spoon') ? 2 : 1
+  for (const id in farm.making) {
+    const left = farm.making[id]
+    const now = Math.max(0, left - (dt * quick) / RECIPE[id].time)
+    // Nobody's told about this. It's only the time going by, and it happens every frame.
+    farm.making[id] = now
+    if (Math.ceil(now) === Math.ceil(left)) continue
+    keep(game, id, Math.ceil(left) - Math.ceil(now))
+    if (!now)
       farm.making = Object.fromEntries(Object.entries(farm.making).filter(([one]) => one !== id))
-      keep(game, id, 1)
-      game.emit({ type: 'farm', what: 'made', bed: -1, byHand: false, crop: id })
-    }
+    game.emit({ type: 'farm', what: 'made', bed: -1, byHand: false, crop: id })
   }
 }
 
 let market = MARKET
 let hands = 0
-export const tick = (game: Game, dt: number) => {
+/** `real` is how long it's really been. Things grow faster when he's had a carrot, but nothing dies faster. */
+export const tick = (game: Game, dt: number, real: number) => {
   const { farm, stage } = game.state
   if (!game.has('farm') || (stage !== 'site' && stage !== 'world')) return
   farm.rate = going(game)
@@ -330,19 +316,19 @@ export const tick = (game: Game, dt: number) => {
         if (free()) pick(game, at, false)
         continue
       }
-      bed.over += dt
+      bed.over += real
       if (bed.over < last) continue
     } else if (bed.wet > 0 || alone) {
       bed.grown = Math.min(1, bed.grown + (dt * faster) / time)
       bed.wet = Math.max(0, bed.wet - dt / (drinks * longer))
       if (bed.wet <= 0 && !alone) game.hint('thirsty', HINTS.thirsty)
       if (bed.grown >= 1) {
-        game.hint('ripe', HINTS.ripe)
+        if (!farm.fed) game.hint('ripe', HINTS.ripe)
         if (!alone) game.emit({ type: 'farm', what: 'ripe', bed: at, byHand: false })
       }
       continue
     } else {
-      bed.dry += dt
+      bed.dry += real
       if (bed.dry < DIES) continue
     }
     change(game, at, { ...bed, dead: true })
@@ -354,14 +340,11 @@ export const tick = (game: Game, dt: number) => {
   market -= dt
   if (market > 0) return
   market = MARKET
-  // The kitchen gets first go at everything, up to as much as anybody could use.
-  const goods = GOODS.map((id): [string, number] => {
-    const needs = Math.max(
-      0,
-      ...makes(game).map(({ id: one, from }) => (isOn(game, one) && from[id]) || 0)
-    )
-    return [id, Math.max(0, (farm.barn[id] ?? 0) - needs * MOST_KEPT)]
-  })
+  // She never sells the last of anything. Somebody's going to want it.
+  const goods = GOODS.map((id): [string, number] => [
+    id,
+    Math.max(0, (farm.barn[id] ?? 0) - MOST_KEPT),
+  ])
   const amount = part(game, goods, false)
   if (amount) friends.quietly(game, 'rabbit', amount, 'cash')
 }

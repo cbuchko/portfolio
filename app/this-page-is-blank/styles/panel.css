@@ -550,38 +550,6 @@
   color: var(--go);
   font-size: 17px;
 }
-
-.combos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 10px;
-}
-.combos li {
-  padding: 7px 10px 8px;
-  border: 1px dashed var(--bar-line);
-  border-radius: 8px;
-  color: var(--bar-soft);
-  font-size: 13px;
-  line-height: 1.25;
-}
-.combos b,
-.combos span {
-  display: block;
-}
-.combos b {
-  font-weight: 500;
-}
-.combos li[data-found] {
-  border: 1px solid var(--gold);
-}
-.combos li[data-found] b {
-  color: var(--bar-ink);
-  font-weight: 700;
-}
-.combos li[data-found] span {
-  color: var(--cash);
-}
 .tally {
   padding: 18px 8px 0;
   color: var(--bar-soft);
@@ -955,8 +923,8 @@
 }
 .seeds {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
   margin-top: 8px;
 }
 .seeds button {
@@ -989,74 +957,177 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
+
+/* The whole of it's a button for giving him one. Selling's off to the side. */
 .barn {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+}
+.barn li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 5px;
 }
-.barn button {
+.pc .feed {
   position: relative;
   display: grid;
-  justify-items: center;
-  width: 100%;
-  padding: 7px 2px 6px;
-  border: 1px solid var(--bar-line);
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  overflow: hidden;
+  padding: 6px 8px 7px 7px;
+  border: 1px solid var(--go);
   border-radius: 9px;
-  font-size: 13px;
+  text-align: left;
+}
+.pc .feed:hover {
+  background: var(--go-wash);
+}
+.feed canvas {
+  width: 42px;
+  height: 42px;
+}
+.pc .feed:active canvas {
+  transform: scale(0.88);
+}
+.feed span span {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.feed b {
+  font-size: 16px;
+}
+.feed em {
+  margin-left: 2px;
+  color: var(--bar-soft);
+  font-style: normal;
   font-variant-numeric: tabular-nums;
 }
-.barn button:hover {
+.feed strong {
+  padding: 7px 10px 8px;
+  border-radius: 7px;
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* How much of the last one there is left. */
+.feed[data-on]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--go);
+  transform: scaleX(var(--part));
+  transform-origin: 0 0;
+}
+.pc .feed-sell {
+  display: grid;
+  align-content: center;
+  min-width: 62px;
+  padding: 4px 8px;
+  border: 1px solid var(--bar-line);
+  border-radius: 9px;
+  color: var(--bar-soft);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+}
+.pc .feed-sell:hover {
   border-color: var(--cash);
 }
-.barn canvas {
-  width: 38px;
-  height: 38px;
-}
-.barn b {
-  position: absolute;
-  top: 3px;
-  right: 6px;
-  font-size: 14px;
-}
-.barn small {
+.feed-sell small {
   color: var(--cash);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.barn [data-kept] small {
+.seed-about small {
   color: var(--bar-soft);
+  font-size: 13px;
 }
-.pc .sell-all {
-  padding: 8px 14px;
-  font-size: 15px;
-}
-.pc .sell-all[aria-disabled='true'] {
-  border-color: var(--bar-line);
-  background: none;
-  color: var(--bar-soft);
+.kitchen {
+  display: grid;
+  gap: 6px;
 }
 .kitchen li {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
-  padding: 7px 10px;
+  padding: 7px 9px;
   border: 1px solid var(--bar-line);
   border-radius: 9px;
 }
-.kitchen canvas {
-  width: 40px;
-  height: 40px;
+.kitchen li > canvas {
+  width: 42px;
+  height: 42px;
 }
 .kitchen b {
+  display: block;
   font-size: 16px;
 }
-.kitchen small {
-  color: var(--bar-soft);
+.kitchen div > span {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.parts-in {
+  display: flex;
+  gap: 10px;
+  margin-top: 3px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.parts-in span {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.parts-in [data-short] {
+  color: var(--bad);
+}
+.parts-in canvas {
+  width: 20px;
+  height: 20px;
 }
 .kitchen .energy {
-  margin-top: 4px;
+  margin-top: 5px;
+}
+/* Prices, for the ones who'd rather be fed. */
+.price-tag.fed {
+  min-width: 78px;
+  font-size: 16px;
+}
+.fed > span {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+}
+.fed canvas {
+  width: 22px;
+  height: 22px;
+}
+.train-buy .fed {
+  padding: 3px 9px 5px;
+  font-size: 15px;
+}
+.train-buy .fed small {
+  color: inherit;
+  font-size: 12px;
+}
+.train-buy:not([aria-disabled='true']) .fed {
+  background: var(--go);
+  color: var(--go-ink);
+}
+.what em.extra {
+  color: var(--gold);
+  font-style: normal;
+}
+.pc:has(.eating[data-on~='berry']) .streak i::before {
+  background: repeating-linear-gradient(-55deg, #ff5f7c 0 8px, #ff97a8 8px 16px);
 }
 
 .by {

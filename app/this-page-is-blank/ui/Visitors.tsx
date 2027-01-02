@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Crowd } from '../fx/crowd'
+import * as eating from '../game/jobs/eating'
 import { useFrame, useGame } from './runner'
 
 /** Whoever's visiting, on the page with everything else and behind anything that's in front of it. */
@@ -19,7 +20,13 @@ export const Visitors = () => {
   })
   // They're on the page as well, so they don't get left standing about on the hills.
   const gone = useGame((now) => now.zoom() > 0)
-  const wake = useFrame((_, now) => crowd.current?.step(now, many) ?? Infinity)
+  // When everything's going quicker, so are they. They've got a clock of their own for it.
+  const clock = useRef(0)
+  const quick = useGame((now) => (eating.on(now, 'carrot') ? 3 : 1))
+  const wake = useFrame((dt) => {
+    clock.current += dt * 1000 * quick
+    return (crowd.current?.step(clock.current, many) ?? Infinity) / quick
+  })
   useEffect(() => {
     const site = box.current?.parentElement?.querySelector('.site')
     if (!box.current || !site) return

@@ -87,21 +87,9 @@ export const PERKS: Record<string, Perk> = {
   chats: { who: 'rabbit', tier: 1, title: 'Talks to them', does: 'Crops grow 25% faster' },
   seeds: { who: 'rabbit', tier: 1, title: 'Seed pockets', does: 'Replants what she picks' },
   foot: { who: 'rabbit', tier: 2, title: 'Lucky foot', does: '1 in 10 more grow enormous' },
-  fresh: {
-    who: 'rabbit',
-    tier: 2,
-    title: 'Fresh this morning',
-    does: 'Crops sell for ×1.3',
-    pays: { farm: 1.3 },
-  },
+  fresh: { who: 'rabbit', tier: 2, title: 'Fresh this morning', does: 'What he eats lasts ×1.2' },
   spoon: { who: 'rabbit', tier: 3, title: 'Second helping', does: 'Machines work twice as fast' },
-  rosette: {
-    who: 'rabbit',
-    tier: 3,
-    title: 'Best in show',
-    does: 'Crops sell for ×1.5',
-    pays: { farm: 1.5 },
-  },
+  rosette: { who: 'rabbit', tier: 3, title: 'Best in show', does: 'What he eats is ×1.2 stronger' },
 
   typing: { who: 'pigeon', tier: 0, title: 'Both feet', does: 'Writes twice as fast', fast: 2 },
   trusted: {
@@ -217,13 +205,18 @@ export const PERKS: Record<string, Perk> = {
   hoard: { who: 'magpie', tier: 3, title: 'Hoard', does: 'Luck lasts twice as long' },
   jackpot: { who: 'magpie', tier: 3, title: 'Jackpot', does: 'One in five brings 2m of visits' },
 
-  torch: { who: 'owl', tier: 0, title: 'Bigger torch', does: 'Brings 25% more people' },
+  torch: { who: 'owl', tier: 0, title: 'Bigger torch', does: 'Finds boxes 25% sooner' },
   shortcut: { who: 'owl', tier: 0, title: 'Short cuts', does: 'Works 50% faster', fast: 1.5 },
-  lunchbox: { who: 'owl', tier: 1, title: 'Packed lunches', does: 'They all bring cash too' },
-  map: { who: 'owl', tier: 1, title: 'Good map', does: 'Visits combined websites twice' },
-  guests: { who: 'owl', tier: 2, title: 'Guest list', does: 'Sites you own bring ×1.5' },
-  trip: { who: 'owl', tier: 2, title: 'School trip', does: 'Brings 50% more people' },
-  nightbus: { who: 'owl', tier: 3, title: 'Night bus', does: 'Brings 50% more people' },
+  lunchbox: { who: 'owl', tier: 1, title: 'Packed lunches', does: 'Comes back with cash too' },
+  map: { who: 'owl', tier: 1, title: 'Good map', does: 'Comes back with a crop too' },
+  guests: {
+    who: 'owl',
+    tier: 2,
+    title: 'Guest list',
+    does: 'Boxes are twice as likely to be good',
+  },
+  trip: { who: 'owl', tier: 2, title: 'School trip', does: 'Finds boxes 50% sooner' },
+  nightbus: { who: 'owl', tier: 3, title: 'Night bus', does: 'Finds boxes 50% sooner' },
   tour: { who: 'owl', tier: 3, title: 'Grand tour', does: '+1% visits per website you own' },
 }
 const theirs = (who: Who) => Object.keys(PERKS).filter((id) => PERKS[id].who === who)
@@ -259,7 +252,7 @@ export const SOLO: Record<Who, { does: string; doing: string; more: string }> = 
     more: 'Shop cash +10%',
   },
   rabbit: {
-    does: 'Runs the whole farm, and sells it all',
+    does: 'Runs the whole farm, and fills the barn',
     doing: 'Running the whole farm herself',
     more: 'Farm cash +10%',
   },
@@ -290,7 +283,7 @@ export const SOLO: Record<Who, { does: string; doing: string; more: string }> = 
   },
   owl: {
     does: 'Never sleeps, whatever time it is',
-    doing: 'Bringing people in day and night',
-    more: 'People she brings +10%',
+    doing: 'Out finding boxes, day and night',
+    more: 'Finds boxes 10% sooner',
   },
 }

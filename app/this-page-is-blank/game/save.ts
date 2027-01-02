@@ -1,8 +1,8 @@
 import { freshState, SAVE_VERSION } from './engine'
 import { CAUSES } from './story'
-import { power, single, TOP } from './jobs/rivals'
-import type { Card, GameState, Shut } from './types'
-import { comboOf, website } from './websites'
+import { newId } from './random'
+import type { Card, GameState } from './types'
+import { rank, WEBSITES } from './websites'
 
 /** What the game used to be called. Changing it would lose everybody's save. */
 export const KEY = 'portfolio-clicker'
@@ -36,49 +36,59 @@ const ONCE: Record<string, number> = {
   tinker: 1.4e14,
 }
 
-/** What they used to be: a list of websites, and which of them had been taped together. */
-type Owned = {
-  sites: { id: number; site: number; kept: boolean; at: number }[]
-  mashes: { id: number; a: number; b: number; at: number }[]
+/** There used to be more of them, and this is where each one is now, or -1 if there isn't one. */
+const MOVED = [
+  -1, -1, -1, -1, 0, -1, 1, -1, -1, -1, 2, 3, 4, -1, 5, -1, 6, 7, 8, 9, -1, 10, -1, 11, 12, 13, 14,
+  15, 16, 17, 18, 19,
+]
+/** What they used to be: a list, or cards, and any of them could be two websites taped together. */
+type Before = {
+  sites?: { id: number; site: number; at: number }[]
+  cards?: { id: number; site: number; with?: number; at: number }[]
+  shut?: { id: number; site: number; with?: number; at: number }[]
+  taken?: { site: number }[]
 }
-/** Turns those into cards. There never used to be a limit, so whatever doesn't fit is spare. */
-const collected = ({ rivals }: GameState, { sites = [], mashes = [] }: Owned) => {
+/** Everything there's still one of is theirs, and the rest are swapped for boxes. */
+const collected = (state: GameState, { sites, cards, shut = [], taken = [] }: Before) => {
+  const { rivals } = state
   const which = (site: number) => (site < 12 ? site : 12 + ((site - 12) % 12))
-  const pairs = new Set(mashes.flatMap(({ a, b }) => [a, b]))
-  const cards: Card[] = mashes.map(({ id, a, b, at }) => ({
-    id,
-    site: which(a),
-    with: which(b),
-    level: 1,
-    by: (single(which(a)) + single(which(b))) * 1.5,
-    live: true,
-    at,
-  }))
-  const now = {
-    ...rivals,
-    cards,
-    shut: [] as Shut[],
-    seen: {} as Record<number, number>,
-    combos: {} as Record<string, number>,
-    boxes: Math.ceil(sites.length / 3),
-    match: null,
-    showing: null,
+  const all = cards
+    ? [...cards, ...shut].flatMap(({ site, with: other, at }) =>
+        [site, other].flatMap((one) => (one === undefined ? [] : [{ site: one, at }]))
+      )
+    : (sites ?? []).map(({ site, at }) => ({ site: which(site), at }))
+  // Everybody who's been beaten gave us theirs, however many times it's been swapped since.
+  const won = WEBSITES.flatMap(({ kind, rarity }, site) =>
+    rarity === 'epic' && kind in rivals.beaten ? [{ site, at: 0 }] : []
+  )
+  const kept = new Map<number, Card>()
+  for (const { site, at } of [
+    ...all.map((one) => ({ ...one, site: MOVED[one.site] ?? -1 })),
+    ...won,
+  ])
+    if (site >= 0 && !kept.has(site)) kept.set(site, { id: newId(), site, live: false, at })
+  const now = [...kept.values()].sort((a, b) => rank(b.site) - rank(a.site))
+  const room = 3 + +('shelves' in state.done) + +('nextdoor' in state.done)
+  return {
+    ...freshState().rivals,
+    boxes: rivals.boxes || Math.ceil(all.length / 3),
+    base: rivals.base,
+    wins: rivals.wins,
+    losses: rivals.losses,
+    beaten: rivals.beaten,
+    tries: rivals.tries,
+    takings: rivals.takings,
+    counted: rivals.counted,
+    cards: now.map((card, at) => ({ ...card, live: at < room })),
+    taken: taken.flatMap(({ site }) => {
+      const at = MOVED[site] ?? -1
+      return at < 0 || kept.has(at) ? [] : [{ site: at }]
+    }),
+    free: Math.min(4, Math.ceil(Math.max(0, all.length - now.length) / 3)),
   }
-  for (const { id, site, kept, at } of sites) {
-    const one = which(site)
-    now.seen[one] ??= at
-    if (!kept) now.shut.push({ id, site: one, by: single(one) * 0.7, at })
-    else if (!pairs.has(site)) {
-      const same = cards.find((card) => card.site === one && card.with === undefined)
-      if (same && same.level < TOP) same.level += 1
-      else cards.push({ id, site: one, level: 1, live: true, at })
-    }
-  }
-  cards.sort((a, b) => power(b) - power(a)).forEach((card, at) => (card.live = at < 6))
-  for (const { a, b, at } of mashes)
-    now.combos[comboOf(website(which(a)).kind, website(which(b)).kind)] ??= at
-  return now
 }
+/** What there used to be for them that wouldn't do anything now. */
+const GONE = ['mash', 'care', 'redirect', 'rules', 'stronger', 'onelogin', 'links']
 
 export const load = (): GameState | null => {
   try {
@@ -112,7 +122,18 @@ export const load = (): GameState | null => {
       }
     }
     state.rivals = { ...freshState().rivals, ...saved.rivals }
-    if (!saved.rivals.cards) state.rivals = collected(state, saved.rivals as unknown as Owned)
+    state.farm = { ...freshState().farm, ...saved.farm }
+    if (saved.version < 9) {
+      state.rivals = collected(state, saved.rivals as unknown as Before)
+      const still = <T>(all: Record<string, T>) =>
+        Object.fromEntries(Object.entries(all).filter(([id]) => !GONE.includes(id)))
+      state.done = still(state.done)
+      state.owned = still(state.owned)
+      state.first = still(state.first)
+      const { flour = 0, ...barn } = state.farm.barn
+      state.farm.barn = { ...barn, wheat: (barn.wheat ?? 0) + flour * 2 }
+      state.farm.making = {}
+    }
     // Unrest used to be one number that nobody could do much about. Now it's a list.
     if (!saved.world.causes) {
       const cross = Object.keys(CAUSES).filter((id) => id in state.done)
@@ -163,7 +184,6 @@ export const load = (): GameState | null => {
       if ('screen' in state.done)
         state.done = {
           ...state.done,
-          mash: state.done.screen,
           table: state.done.screen,
           won: state.done.screen,
         }
@@ -173,7 +193,7 @@ export const load = (): GameState | null => {
     if (saved.version < SAVE_VERSION) {
       state.asked = Object.fromEntries([
         ...Object.keys(state.owned).flatMap((id) => (id in ONCE ? [[id, ONCE[id]]] : [])),
-        ...Object.entries(state.asked).filter(([id]) => id in state.owned || id.includes('+')),
+        ...Object.entries(state.asked).filter(([id]) => id in state.owned),
       ])
       state.version = SAVE_VERSION
     }

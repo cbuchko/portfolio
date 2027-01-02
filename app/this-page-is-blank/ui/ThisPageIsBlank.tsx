@@ -8,6 +8,7 @@ import type { GameState, Nerve } from '../game/types'
 import type { Stage } from '../fx/stage'
 import * as boss from '../game/jobs/boss'
 import { Dock } from './Dock'
+import { Eating } from './Eating'
 import { Changed, Effects } from './Effects'
 import { Outside } from './Outside'
 import { Panel } from './Panel'
@@ -160,6 +161,7 @@ const Game = () => {
             {!over && stage !== 'planet' && (
               <>
                 <Walkers small={small} />
+                <Eating />
                 <Pinned small={small} />
                 <Cards />
                 <Battle />

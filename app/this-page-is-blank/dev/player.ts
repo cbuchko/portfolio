@@ -4,6 +4,7 @@ import * as battle from '../game/jobs/battle'
 import * as blog from '../game/jobs/blog'
 import * as boss from '../game/jobs/boss'
 import * as bugs from '../game/jobs/bugs'
+import * as eating from '../game/jobs/eating'
 import * as farm from '../game/jobs/farm'
 import * as friends from '../game/jobs/friends'
 import * as rivals from '../game/jobs/rivals'
@@ -13,6 +14,7 @@ import * as world from '../game/jobs/world'
 import { chance } from '../game/random'
 import type { GameState, Nerve, Tab, Who } from '../game/types'
 import { LOOKS, UPGRADES } from '../game/upgrades'
+import { rank } from '../game/websites'
 
 /**
  * Somebody who plays the whole thing very quickly, so there's a real game to land in wherever we skip
@@ -47,8 +49,7 @@ const jobs = (game: Game) => {
   for (const who of Object.keys(state.friends) as Who[]) {
     const friend = state.friends[who]!
     if (friend.asleep) friends.wake(game, who)
-    if (friend.level < 10 && state.money > friends.levelCost(game, who, friend.level) * 4)
-      friends.promote(game, who)
+    if (friend.level < 10) friends.promote(game, who)
     const [learns] = friends.owed(who, state.friends[who]!)
     if (learns) friends.teach(game, who, learns)
   }
@@ -65,10 +66,44 @@ const trade = (game: Game) => {
     if (next >= 0) shop.buyLevel(game, next)
   }
   if (game.has('farm')) {
-    const best = farm.known(game).at(-1)
-    if (best) farm.choose(game, best.id)
+    farm.choose(game, plants(game))
     for (let bed = 0; bed < farm.beds(game); bed++) farm.tend(game, bed)
-    farm.sell(game)
+    for (const { id } of farm.makes(game))
+      if ((state.farm.barn[id] ?? 0) + (state.farm.making[id] ?? 0) < wanted(game, id) + 2)
+        farm.make(game, id)
+    eat(game)
+  }
+}
+
+/** How many of something somebody's waiting for, to be hired or to learn anything. */
+const wanted = (game: Game, id: string) => {
+  let many = 0
+  for (const one of UPGRADES)
+    if (one.food?.[0] === id && !game.has(one.id) && game.priced(one)) many += one.food[1]
+  for (const who of Object.keys(game.state.friends) as Who[]) {
+    const { level } = game.state.friends[who]!
+    if (friends.LIKES[who] === id && level < 10) many += friends.levelCost(who, level)
+  }
+  for (const { id: made, from } of farm.makes(game))
+    if (from[id]) many += from[id] * Math.min(3, wanted(game, made) + 1)
+  return many
+}
+/** Whatever there's least of, next to how many are wanted, and always enough to have one himself. */
+const plants = (game: Game) => {
+  const short = ({ id }: { id: string }) => wanted(game, id) + 2 - (game.state.farm.barn[id] ?? 0)
+  const growing = (id: string) =>
+    game.state.farm.beds.filter((bed) => bed?.crop === id && !bed.dead).length
+  return farm
+    .known(game)
+    .map((one) => ({ id: one.id, by: short(one) - growing(one.id) }))
+    .sort((a, b) => b.by - a.by)[0].id
+}
+/** He has one of something every so often, and more of whatever there's plenty of. */
+const eat = (game: Game) => {
+  const { barn } = game.state.farm
+  for (const id of farm.GOODS) {
+    if (!barn[id] || eating.on(game, id)) continue
+    if (chance(barn[id] > wanted(game, id) + 1 ? 0.1 : 0.01)) return eating.feed(game, id)
   }
 }
 
@@ -97,10 +132,13 @@ const collect = (game: Game) => {
   const often = game.has('table') && !game.has('won') ? 0.4 : 0.05
   if (next && battle.canPlay(game) && chance(often)) return battle.face(game, next.id)
   if (sites.foe && battle.canPlay(game)) return battle.challenge(game)
-  const [a, b] = rivals.spare(game).filter((one) => one.with === undefined)
-  if (b && Object.keys(sites.combos).length < 4 && rivals.canCombine(game, a.id, b.id))
-    return rivals.combine(game, a.id, b.id)
-  if (money > rivals.boxCost(game) * 3) rivals.openBox(game)
+  if (sites.again <= 0) rivals.today(game)
+  // The best of what they've got, near enough.
+  const best = [...rivals.spare(game)].sort((a, b) => rank(b.site) - rank(a.site))[0]
+  const worst = [...rivals.live(game)].sort((a, b) => rank(a.site) - rank(b.site))[0]
+  if (best && rivals.live(game).length < rivals.room(game)) rivals.run(game, best.id)
+  else if (best && worst && rank(best.site) > rank(worst.site)) rivals.run(game, best.id, worst.id)
+  if (money >= rivals.boxCost(game) * (rivals.boxCost(game) ? 2 : 1)) rivals.openBox(game)
 }
 
 const shopping = (game: Game, tab: Tab, leaves?: string) => {

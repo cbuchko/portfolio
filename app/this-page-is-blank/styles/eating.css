@@ -1,0 +1,228 @@
+/*
+ * What happens to the page when he's had something. It's all behind the box, the button and anything
+ * that's got to be read, and nothing here ever gets in the way of a press.
+ */
+.eating {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  pointer-events: none;
+}
+.had {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 60%;
+  pointer-events: none;
+}
+.had li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  width: 52px;
+  padding: 3px 3px 6px;
+  border-radius: 10px;
+  background: #fffdf7;
+  box-shadow: 0 2px 9px rgb(0 0 0 / 0.28);
+  color: #1d1b22;
+  font-family: var(--sans);
+  animation: had 0.3s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.had canvas {
+  width: 32px;
+  height: 32px;
+}
+.had small {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.had li:not([data-waits])::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: #2a9d57;
+  transform: scaleX(var(--part));
+  transform-origin: 0 0;
+}
+@keyframes had {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+/* A radish. */
+.hammering {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 124px;
+  height: 124px;
+}
+.hammering > span {
+  display: block;
+  animation: goes-at-it 0.17s linear infinite alternate;
+}
+.hammering canvas {
+  display: block;
+  width: 124px;
+  height: 124px;
+}
+.hammering i {
+  position: absolute;
+  bottom: 4px;
+  left: 17px;
+  width: 26px;
+  height: 32px;
+  border: 1.5px solid #2f2833;
+  border-radius: 48% 48% 44% 44%;
+  background: #4a414b;
+  animation: whacks 0.17s linear infinite alternate;
+}
+.hammering i + i {
+  right: 17px;
+  left: auto;
+  animation-delay: -0.17s;
+}
+@keyframes whacks {
+  from {
+    transform: translateY(-22px);
+  }
+  to {
+    transform: translateY(5px) scaleY(0.86);
+  }
+}
+@keyframes goes-at-it {
+  to {
+    transform: translateY(3px) rotate(3deg);
+  }
+}
+.view:has(.eating[data-on~='radish']) .refresh {
+  animation: rattled 0.17s linear infinite alternate;
+}
+@keyframes rattled {
+  from {
+    rotate: -0.6deg;
+  }
+  to {
+    rotate: 0.6deg;
+  }
+}
+
+/* Some wheat. */
+.stampede {
+  position: absolute;
+  inset: auto 0 190px;
+  height: 150px;
+}
+.stampede span {
+  position: absolute;
+  bottom: calc(var(--low) * 17px);
+  left: -90px;
+  width: calc(100% + 90px);
+  animation: runs calc(2.6s + var(--quick) * 0.35s) calc(var(--at) * -0.71s) linear infinite;
+}
+.stampede svg {
+  display: block;
+  width: 78px;
+  animation: waddles 0.2s calc(var(--at) * -0.07s) ease-in-out infinite alternate;
+}
+@keyframes runs {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes waddles {
+  from {
+    rotate: -7deg;
+  }
+  to {
+    rotate: 7deg;
+  }
+}
+
+/* A tomato. */
+.splats span {
+  position: absolute;
+  translate: -50% -50%;
+  animation: splat 0.16s ease-out;
+}
+.splats svg {
+  display: block;
+  width: 100%;
+}
+@keyframes splat {
+  from {
+    scale: 0.2;
+  }
+  60% {
+    scale: 1.18;
+  }
+}
+.splats[data-over] span {
+  opacity: 0;
+  transform: translateY(46vh);
+  transition:
+    transform 1.2s ease-in,
+    opacity 0.35s 0.85s;
+}
+
+/* A sunflower. */
+.golden {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(90% 60% at 50% 0, rgb(255 224 120 / 0.5), transparent),
+    linear-gradient(rgb(255 190 30 / 0.24), rgb(255 170 0 / 0.3));
+  animation: golden 0.9s both;
+}
+@keyframes golden {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .had {
+    top: 6px;
+    left: 6px;
+    gap: 4px;
+  }
+  .had li {
+    width: 44px;
+  }
+  .had canvas {
+    width: 26px;
+    height: 26px;
+  }
+  .stampede {
+    bottom: 230px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .had li,
+  .hammering > span,
+  .hammering i,
+  .splats span,
+  .golden,
+  .view:has(.eating[data-on~='radish']) .refresh {
+    animation: none;
+  }
+  .stampede span {
+    left: calc(var(--at) * 7.7%);
+  }
+  .stampede :is(span, svg) {
+    animation: none;
+  }
+  .splats[data-over] span {
+    transform: none;
+  }
+}

@@ -7,8 +7,8 @@ import { shot } from '../game/shots'
 import { draft, GOODS_NAMES, LANGUAGES } from '../game/words'
 import * as blogging from '../game/jobs/blog'
 import type { Post } from '../game/types'
-import { combined, website } from '../game/websites'
-import { Mashed, MiniSite } from './MiniSite'
+import { website } from '../game/websites'
+import { MiniSite } from './MiniSite'
 import { ContactSheet, Goods, Logo, Part, Photo, Portrait, Shot, company, Words } from './parts'
 import { pages } from './late'
 import { Trim } from './Trim'
@@ -661,43 +661,21 @@ const Answers = () => {
 /** Everybody else's websites, and whose they are now. */
 const Family = () => {
   const cards = useGame(({ state }) => state.rivals.cards)
-  const shut = useGame(({ state }) => state.rivals.shut)
   const care = useGame((game) => game.care().family)
   const until = useGame((game) => (game.visiting < 0 ? Infinity : game.visiting))
   const back = useGame((game) => game.shows('u-sites'))
   const ours = cards.filter(({ at }) => at <= until).reverse()
-  const held = new Set(ours.flatMap(({ site, with: other }) => [site, other]))
-  // However many of the same one have been shut, there's only ever the one sign on the door.
-  const closed = [...new Map(shut.map((one) => [`${one.site}+${one.with}`, one])).values()]
-    .filter(({ site, with: other, at }) => at <= until && (other !== undefined || !held.has(site)))
-    .reverse()
-  if ((!ours.length && !closed.length) || back) return null
-  const both = ours.filter((one) => one.with !== undefined)
-  const single = ours.filter((one) => one.with === undefined)
+  if (!ours.length || back) return null
   return (
     <Part id="family" care={care}>
       <h2>The Rummage family</h2>
       <p>Your favourite websites, all in one safe pair of paws.</p>
       <ul className="relatives">
-        {both.map(({ id, site, with: other }) => (
-          <li key={id} data-bit>
-            <Mashed a={site} b={other!} />
-            <b>{combined(site, other!)}</b>
-            <small>Used to be two websites</small>
-          </li>
-        ))}
-        {single.map(({ id, site }) => (
+        {ours.map(({ id, site }) => (
           <li key={id} data-bit>
             <MiniSite site={site} state="kept" />
             <b>{website(site).name}</b>
             <small>Proudly owned by Rummage</small>
-          </li>
-        ))}
-        {closed.map(({ id, site, with: other }) => (
-          <li key={id} data-bit>
-            <MiniSite site={site} state="shut" />
-            <b>{other === undefined ? website(site).name : combined(site, other)}</b>
-            <small>Now part of Rummage</small>
           </li>
         ))}
       </ul>

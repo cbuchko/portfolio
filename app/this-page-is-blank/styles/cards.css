@@ -95,28 +95,15 @@
   margin: 3cqi 4cqi 0;
   box-shadow: 0 0 0 0.6cqi rgb(0 0 0 / 0.35);
 }
-.card .mini-site,
-.card .mashed .mini-site:nth-child(n) {
+.card .mini-site {
   border-radius: 0;
-}
-.card-level {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
-  padding: 0.8cqi 2.4cqi 1cqi;
-  background: #1d1b22;
-  color: #fff;
-  font-size: 6.4cqi;
-  font-style: normal;
-  font-weight: 750;
 }
 .card-name {
   display: block;
   margin: 2.6cqi 4.5cqi 0;
   overflow: hidden;
-  font-size: 8cqi;
-  font-stretch: 82%;
+  font-size: 7.6cqi;
+  font-stretch: 74%;
   font-weight: 750;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -129,18 +116,6 @@
   color: #55504f;
   font-size: 6cqi;
   font-weight: 700;
-}
-.card-adds {
-  display: block;
-  margin: 0.4cqi 4.5cqi 0;
-  color: #0c6a35;
-  font-size: 7cqi;
-  font-weight: 700;
-}
-.card-adds b {
-  font-size: 9.6cqi;
-  font-stretch: 85%;
-  font-weight: 800;
 }
 .card-says {
   display: flex;
@@ -227,9 +202,6 @@
 .card[data-small] .card-art {
   margin: 3cqi 5cqi 0;
 }
-.card[data-small] .card-level {
-  font-size: 9.4cqi;
-}
 .card[data-small] .card-name {
   height: 21.5cqi;
   margin: 2.6cqi 5cqi 0;
@@ -238,14 +210,10 @@
   line-height: 1.08;
   text-wrap: wrap;
 }
-.card[data-small] :is(.card-adds, .card-rank) {
+.card[data-small] .card-rank {
   height: 14cqi;
   margin: 1cqi 5cqi 0;
   font-size: 9.6cqi;
-  line-height: 14cqi;
-}
-.card[data-small] .card-adds b {
-  font-size: 13cqi;
 }
 .card[data-small] .card-fights {
   grid-template-columns: auto auto;
@@ -483,7 +451,7 @@
   flex-direction: column;
   gap: 10px;
   width: var(--wide);
-  min-height: calc(var(--wide) * 1.4 + 124px);
+  min-height: calc(var(--wide) * 1.4 + 58px);
 }
 .opening[data-sort='box'] .hand > li {
   animation: dealt 0.5s calc(1s + var(--at) * 0.09s) cubic-bezier(0.2, 1.1, 0.35, 1) both;
@@ -600,77 +568,11 @@
 .hand li:has([data-turned][data-rank='3']) {
   z-index: 1;
 }
-.turning mark {
-  position: absolute;
-  top: -11px;
-  right: -9px;
-  padding: 3px 11px 4px;
-  border-radius: 7px;
-  background: #ffd21f;
-  color: #15171c;
-  font: 800 16px/1.1 var(--sans);
-  rotate: 6deg;
-  animation: stamp 0.28s 0.42s cubic-bezier(0.6, 0, 1, 0.6) both;
-}
-.turning mark[data-up] {
-  background: #58d68d;
-}
 @keyframes stamp {
   from {
     opacity: 0;
     transform: scale(3);
   }
-}
-
-.choice {
-  display: grid;
-  gap: 6px;
-  animation: card-in 0.3s 0.45s both;
-}
-.pc .choice button {
-  display: grid;
-  padding: 6px 10px 8px;
-  border-radius: 8px;
-  background: #fff;
-  color: #17151c;
-  font-size: 13px;
-  line-height: 1.25;
-  text-align: left;
-}
-.pc .choice button[data-shut] {
-  background: #2d2536;
-  box-shadow: inset 0 0 0 1.5px #7a6b8d;
-  color: #fff;
-}
-.pc .choice button:hover {
-  filter: brightness(1.12);
-}
-.choice b {
-  font-size: 15px;
-}
-.choice em {
-  color: #137a3f;
-  font-style: normal;
-  font-weight: 700;
-}
-.choice [data-shut] em {
-  color: #7fe3a8;
-}
-.choice small {
-  color: #6b6670;
-  font-size: 12px;
-}
-.chosen {
-  color: #cfc7da;
-  font-size: 13px;
-  line-height: 1.3;
-  text-align: center;
-  animation: card-in 0.3s 0.3s both;
-}
-.chosen b {
-  display: block;
-  color: #fff;
-  font-size: 16px;
 }
 .opening-do {
   display: flex;
@@ -687,294 +589,119 @@
 .pc .opening-do .btn.go {
   color: var(--go-ink);
 }
-
-/* ———————————————————————————————————————————————— two into one. Effects.tsx goes by the same times */
-.mixer {
-  --wide: min(216px, 32cqw, 40cqh);
-  position: relative;
-  width: var(--wide);
-  aspect-ratio: 5 / 7;
-}
-.mixer > span {
-  position: absolute;
-  inset: 0;
-}
-.mix-a {
-  animation: mix-a 1.95s both;
-}
-.mix-b {
-  animation: mix-b 1.95s both;
-}
-@keyframes mix-a {
-  0% {
-    transform: translateX(-160%) rotate(-12deg);
-  }
-  30% {
-    transform: translateX(-62%) rotate(-5deg);
-  }
-  36% {
-    transform: translateX(-57%) rotate(-3deg);
-  }
-  72% {
-    filter: none;
-  }
-  95% {
-    filter: brightness(2.6) saturate(0.4);
-    opacity: 1;
-    transform: translateX(-9%) rotate(1deg);
-  }
-  100% {
-    filter: brightness(6);
-    opacity: 0;
-    transform: none;
-  }
-}
-@keyframes mix-b {
-  0% {
-    transform: translateX(160%) rotate(12deg);
-  }
-  30% {
-    transform: translateX(62%) rotate(5deg);
-  }
-  36% {
-    transform: translateX(57%) rotate(3deg);
-  }
-  72% {
-    filter: none;
-  }
-  95% {
-    filter: brightness(2.6) saturate(0.4);
-    opacity: 1;
-    transform: translateX(9%) rotate(-1deg);
-  }
-  100% {
-    filter: brightness(6);
-    opacity: 0;
-    transform: none;
-  }
-}
-.mixer {
-  animation: mix-shake 0.09s 0.7s 13 alternate;
-}
-@keyframes mix-shake {
-  from {
-    translate: -3px 1px;
-  }
-  to {
-    translate: 4px -2px;
-  }
-}
-.mix-flash {
-  position: absolute;
-  inset: -60%;
-  background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0.7) 40%, transparent);
-  pointer-events: none;
-  animation: mix-flash 0.75s 1.75s both;
-}
-@keyframes mix-flash {
-  0%,
-  100% {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  28% {
-    opacity: 1;
-    transform: scale(1.5);
-  }
-}
-/* First there's only the shape of it, going round, and then you can see what it is. */
-.mix-made {
-  perspective: 900px;
-}
-.mix-made .card {
-  box-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
-  animation: mix-made 1.15s 1.9s both;
-}
-@keyframes mix-made {
-  0% {
-    opacity: 0;
-    filter: brightness(0);
-    transform: scale(0.5) rotateY(-540deg);
-  }
-  8% {
-    opacity: 1;
-  }
-  74% {
-    filter: brightness(0);
-  }
-  80% {
-    filter: brightness(3);
-    transform: scale(1.16) rotateY(0);
-  }
-  100% {
-    filter: none;
-    opacity: 1;
-    transform: none;
-  }
-}
-.mixer > .rays {
-  --ray: rgb(200 220 245 / 0.5);
-  animation: mix-rays 14s 1.9s linear infinite both;
-}
-@keyframes mix-rays {
-  0% {
-    opacity: 0;
-    transform: rotate(0);
-  }
-  6%,
-  100% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-.mix-says {
-  position: relative;
-  text-align: center;
-  animation: card-in 0.35s 3s both;
-}
-.mix-says small {
-  color: #ffd34d;
-  font-size: 16px;
-  font-weight: 700;
-}
-.opening .mix-says h2 {
-  font-size: 40px;
-  animation: stamp 0.3s 3s cubic-bezier(0.6, 0, 1, 0.6) both;
-}
-.mix-says p {
-  margin-top: 4px;
-  font-size: 18px;
-}
-.opening[data-sort='mix'] .opening-do {
-  position: relative;
-  animation: card-in 0.3s 3.3s both;
-}
-
-/* ———————————————————————————————————————————————— the list */
-.pile {
+.site-rows {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
+  gap: 7px;
 }
-.pc .pile button {
-  display: block;
-  width: 100%;
-  border-radius: 8px;
-  transition: translate 0.15s;
-}
-.pc .pile button:hover {
-  translate: 0 -3px;
-}
-.pc .pile button[aria-pressed='true'] {
-  outline: 3px solid var(--go);
-  outline-offset: 1px;
-}
-.pile .gap {
-  min-height: 150px;
-  border: 1.5px dashed var(--bar-line);
-  border-radius: 8px;
-}
-/* It stays in sight however far down the list whatever's been picked is. */
-.holding {
-  position: sticky;
-  z-index: 3;
-  bottom: 0;
+.site-row {
+  --rim: var(--bar-line);
   display: grid;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 14px;
-  border: 1px solid var(--bar-line);
-  border-radius: 12px;
-  background: var(--bar-fill);
-  box-shadow: 0 -8px 26px rgb(0 0 0 / 0.16);
-  line-height: 1.3;
-  animation: card-in 0.25s both;
-}
-.holding p b {
-  display: block;
-  margin-right: 28px;
-  font-size: 18px;
-}
-.holding p span:not(.kind-tag) {
-  display: block;
-  color: var(--bar-soft);
-  font-size: 14px;
-}
-.pc .holding-shut {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: var(--bar-soft);
-  font-size: 22px;
-  line-height: 1;
-}
-.pc .holding-shut:hover {
-  background: var(--bar-line);
-}
-.facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 5px 12px;
-  font-size: 14px;
-}
-.facts dt {
-  color: var(--bar-soft);
-}
-.facts dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
+  grid-template-columns: 66px minmax(0, 1fr) auto;
+  gap: 6px 11px;
   align-items: center;
-  font-weight: 600;
-}
-.facts dd em + em::before {
-  content: 'and ';
-  color: var(--bar-soft);
-  font-weight: 400;
-}
-.pc .holding-do button[data-care] {
-  grid-column: 1 / -1;
-  border-color: var(--gold);
-}
-.pc .holding-do button[aria-disabled='true'] {
-  opacity: 0.55;
-}
-.holding em {
-  color: var(--cash);
-  font-style: normal;
-  font-weight: 700;
-}
-.holding-do {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.pc .holding-do button {
-  align-content: start;
-  padding: 8px 10px 10px;
+  padding: 7px;
   border: 1px solid var(--bar-line);
-  border-radius: 8px;
-  background: var(--bar);
-  text-align: left;
+  border-left: 4px solid var(--rim);
+  border-radius: 9px;
 }
-.pc .holding-do button:hover {
-  border-color: var(--bar-soft);
+.site-row[data-live] {
+  background: var(--bar-fill);
 }
-.holding-do b,
-.holding-do span {
+.site-row[data-rank='1'] {
+  --rim: #7fa4c9;
+}
+.site-row[data-rank='2'] {
+  --rim: #9c6be8;
+}
+.site-row[data-rank='3'] {
+  --rim: #dfa32a;
+}
+.site-row .mini-site {
+  width: 66px;
+  border-radius: 4px;
+}
+.site-row b,
+.site-row p > span {
   display: block;
+  line-height: 1.25;
 }
-.holding-do b {
-  font-size: 15px;
-}
-.holding-do span {
+.site-row b {
   color: var(--bar-soft);
   font-size: 13px;
+  font-weight: 500;
+}
+.site-row b .mark {
+  display: inline-block;
+  vertical-align: -0.15em;
+}
+.site-row p > span {
+  font-size: 15px;
+  font-weight: 600;
+}
+.site-gap {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  border: 1.5px dashed var(--bar-line);
+  border-radius: 9px;
+  color: var(--bar-soft);
+  font-size: 14px;
+}
+/* What to give a rest, when there's no room for another. */
+.swap {
+  font-family: var(--sans);
+}
+.site-row > .swap {
+  grid-column: 1 / -1;
+}
+.swap > p {
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+.swap ul {
+  display: grid;
+  gap: 5px;
+}
+.pc .swap button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px 7px;
+  border: 1px solid var(--bar-soft);
+  border-radius: 7px;
+  background: var(--bar);
+  color: var(--bar-ink);
+  text-align: left;
+}
+.pc .swap button:hover {
+  border-color: var(--go);
+}
+.swap button b,
+.swap button span {
+  display: block;
+  line-height: 1.25;
+}
+.swap button b {
+  font-size: 14px;
+}
+.swap button span {
+  font-size: 13px;
+}
+:is(.opening, .over) > .swap {
+  position: relative;
+  text-align: center;
+  animation: card-in 0.3s both;
+}
+:is(.opening, .over) > .swap ul {
+  grid-auto-columns: minmax(0, 176px);
+  grid-auto-flow: column;
+}
+.hand > li[data-gone] {
+  opacity: 0.35;
+  transition: opacity 0.3s;
+}
+.hand .keep {
+  align-self: center;
+  animation: card-in 0.3s 0.35s both;
 }
 
 /* ———————————————————————————————————————————————— who's up for a battle */
@@ -985,6 +712,9 @@
   color: var(--gold);
   font-size: 13px;
   font-weight: 700;
+}
+.foe .foe-power {
+  font-weight: 600;
 }
 .foe-has {
   display: flex;
@@ -1052,7 +782,7 @@
 }
 .album ol {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 5px;
 }
 .album ol li {
@@ -1099,29 +829,18 @@
 }
 
 @media (max-width: 860px) {
-  /* Over the bottom of the list, where it can be got at. */
-  .pc div.holding {
-    position: fixed;
-    inset: auto 8px calc(78px + env(safe-area-inset-bottom));
-    z-index: 5;
-  }
   .opening {
     padding-bottom: 116px;
   }
   .hand {
     --wide: min(150px, 29cqw, 30cqh);
   }
-  .choice span,
-  .choice small {
-    display: none;
-  }
   .hand > li {
-    min-height: calc(var(--wide) * 1.4 + 84px);
+    min-height: calc(var(--wide) * 1.4 + 58px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .opening *,
-  .mixer {
+  .opening * {
     animation-duration: 0.01s !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
@@ -1133,4 +852,50 @@
 /* One thing at a time. Writing and mending can wait until the cards are put away. */
 .view:has(> :is(.opening, .battle)) :is(.lower > .cards, .desk) {
   visibility: hidden;
+}
+@keyframes turning-rays {
+  from {
+    opacity: 0.9;
+    transform: rotate(0);
+  }
+  to {
+    opacity: 0.9;
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 860px) {
+  .pc .hand .keep {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  .hand[data-many='4'] {
+    --wide: min(150px, 40cqw, 23cqh);
+    flex-wrap: wrap;
+  }
+  :is(.opening, .over) > .swap ul {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 4px;
+  }
+}
+/* There's only room for the one thing on a phone, so everything else gets out of the way. */
+@media (max-width: 860px) {
+  .pc:has(> .view > .opening) .panel,
+  .view:has(> .opening) .lower {
+    display: none;
+  }
+  .opening {
+    justify-content: safe center;
+    overflow-y: auto;
+    padding-bottom: 14px;
+  }
+}
+/* The lights only go down for him when there's nothing in front of him. */
+.view:has(> :is(.opening, .battle)) .hush {
+  display: none;
+}
+@media (max-width: 860px) {
+  .hand > li[data-gone] {
+    display: none;
+  }
 }

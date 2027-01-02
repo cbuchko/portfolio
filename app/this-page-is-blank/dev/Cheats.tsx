@@ -30,6 +30,7 @@ const KEY = '`'
 const PURSES: [purse: Purse, name: string][] = [
   ['visits', 'Visits'],
   ['cash', 'Cash'],
+  ['crops', 'Crops'],
   ['votes', 'Votes'],
   ['mine', 'Boss clicks'],
 ]

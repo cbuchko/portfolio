@@ -72,7 +72,12 @@ export const metadata: Metadata = {
     type: 'website',
     images: [PREVIEW],
   },
-  twitter: { card: 'summary_large_image', title: NAME, description: DESCRIPTION, images: [PREVIEW] },
+  twitter: {
+    card: 'summary_large_image',
+    title: NAME,
+    description: DESCRIPTION,
+    images: [PREVIEW],
+  },
 }
 
 const gameJsonLd = {
@@ -91,7 +96,10 @@ const gameJsonLd = {
 export default function ThisPageIsBlankLayout({ children }: { children: ReactNode }) {
   return (
     <div className={TYPES} style={{ display: 'contents' }}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(gameJsonLd) }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(gameJsonLd) }}
+      />
       {children}
       {/* The game draws nothing without scripts, so this says what it is. */}
       <noscript>

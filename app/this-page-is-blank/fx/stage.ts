@@ -84,7 +84,32 @@ const FLUNG: ((pen: CanvasRenderingContext2D) => void)[] = [
     pen.fillStyle = '#3b3640'
     pen.fillRect(10, 14, 12, 4)
   },
+  (pen) => {
+    // Lumps of different sizes, or it looks like something that's growing on a wall.
+    const lump = (x: number, y: number, round: number, colour: string) => {
+      pen.fillStyle = colour
+      pen.beginPath()
+      pen.arc(x, y, round, 0, 7)
+      pen.fill()
+    }
+    const lumps = [
+      [18, 23, 5.5],
+      [9, 18, 5],
+      [24, 17, 6],
+      [12, 10, 6.5],
+      [21, 8, 4.5],
+    ]
+    for (const [x, y, round] of lumps) lump(x, y, round + 1.6, '#a9772f')
+    for (const [x, y, round] of lumps) lump(x, y, round, '#f3dca6')
+    for (const [x, y, round] of lumps) lump(x - 1, y - 1.4, round * 0.78, '#fffbee')
+    pen.fillStyle = '#d3922f'
+    pen.beginPath()
+    pen.ellipse(16.5, 17.5, 3.6, 2, 0.7, 0, 7)
+    pen.fill()
+  },
 ]
+/** The last of those only turns up once somebody's put some corn on. */
+export const POPCORN = 3
 const flung: HTMLCanvasElement[] = []
 const picture = (look: number) => {
   if (flung[look]) return flung[look]

@@ -6,9 +6,8 @@ import { money, short } from '../game/numbers'
 import type { Who } from '../game/types'
 import { isBig, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
-import { KINDS } from '../game/websites'
 import { sound, type Tune } from '../fx/sound'
-import { Stage } from '../fx/stage'
+import { POPCORN, Stage } from '../fx/stage'
 import { morph } from './morph'
 import { buttonBox } from './Site'
 import { useFrame, useGame, useGameEvent, useRunner } from './runner'
@@ -21,13 +20,25 @@ const SHINES = [
   ['#b98cf0', '#ffffff', '#7c48d0', '#ff9ae0'],
   ['#ffd34d', '#ffffff', '#f29a1f', '#fff2b8'],
 ]
-/** When two of them hit each other, and when what's left can be seen. The styles go by these as well. */
-const HOLDS = 1900
-const SHOWS = 2800
 /** When the two in a battle meet. */
 export const CLASHES = 620
 /** Milliseconds before the same thing's worth hearing again, when nobody did it. */
 const ONCE_EVERY = 1500
+/** What's left round his mouth. */
+const CRUMBS: Record<string, string[]> = {
+  radish: ['#d8365e', '#ffffff', '#6fae3f'],
+  carrot: ['#f08a24', '#ffb35c', '#6fae3f'],
+  berry: ['#e0334a', '#ff8fa0', '#ffe9a8'],
+  corn: ['#ffe27a', '#fff6d8'],
+  wheat: ['#e6bd57', '#fff0bf'],
+  tomato: ['#d9382a', '#ff7a5c'],
+  sunflower: ['#ffc928', '#fff0a0', '#7a4a1c'],
+  pumpkin: ['#ee8a26', '#ffbe6b'],
+  bread: ['#c98a45', '#f3d9a6'],
+  jam: ['#b3142f', '#e2566b'],
+  soup: ['#ee9a3a', '#fff6e4'],
+  cake: ['#fff1f4', '#f49ab0', '#ffd23e'],
+}
 const BITS = ['#ffd23e', '#ff5fa8', '#2f6fed', '#22b573', '#ffffff']
 
 /** A box round whatever just changed, the way a design program would show it. */
@@ -137,6 +148,7 @@ export const Effects = ({
   const sold = useRef(0)
   const quiet = useRef<Partial<Record<Who, number>>>({})
   const pressing = useRef({ amount: 0, at: 0 })
+  const hammered = useRef({ amount: 0, at: 0 })
   const heard = useRef<Record<string, number>>({})
   // The tune's played better as the page is, and then it's played by somebody else.
   const tune = useGame((now): Tune => {
@@ -251,6 +263,29 @@ export const Effects = ({
     }
     switch (event.type) {
       case 'click': {
+        if (event.him) {
+          // There's no end to these, so they're small, and only some of them say what they were.
+          const box = buttonBox()
+          if (!box || document.hidden) break
+          const x = box.left + box.width * (0.2 + Math.random() * 0.6)
+          made.burst(x, box.top + 4, 3, CRUMBS.radish, { speed: 200, up: 130, size: 5, life: 0.5 })
+          const sum = hammered.current
+          sum.amount += event.amount
+          if (performance.now() - sum.at < 320) break
+          sound.knock()
+          // Off to either side, so that he can be seen doing it.
+          side.current *= -1
+          made.say(
+            box.left + box.width / 2 + side.current * 70,
+            box.top - 14,
+            `+${short(sum.amount)}`,
+            '#d8365e',
+            20,
+            side.current * (60 + Math.random() * 60)
+          )
+          hammered.current = { amount: 0, at: performance.now() }
+          break
+        }
         if (!event.byHand) {
           // Biscuit's are added up, or there'd be nothing else to look at.
           const sum = pressing.current
@@ -275,6 +310,10 @@ export const Effects = ({
           big ? 32 : 17,
           side.current * (70 + Math.random() * 60)
         )
+        if (event.thrown) {
+          sound.splat()
+          made.burst(x, y, 9, CRUMBS.tomato, { speed: 300, up: 90, size: 8, round: true })
+        }
         if (event.tenth && game.has('rockets')) rocket(x, y)
         if (event.crit && game.has('cannon')) {
           // One from each end of the button, up and over the top of it.
@@ -468,12 +507,6 @@ export const Effects = ({
         }
         break
       }
-      case 'cared': {
-        sound.raise()
-        const { x, y } = pointer
-        made.burst(x, y, 16, ['#ffd23e', '#ffffff'], { speed: 220, up: 70, size: 6 })
-        break
-      }
       case 'box':
         sound.rip(event.best)
         break
@@ -496,41 +529,69 @@ export const Effects = ({
       case 'kept':
         sound.good()
         break
-      case 'shut': {
-        sound.impact(3)
-        const { x, y } = pointer
-        made.say(x, y - 30, `+${short(event.amount)}`, '#ffb52e', 26)
-        made.burst(x, y, 30, BITS, { speed: 340, up: 120, size: 7 })
+      case 'ate': {
+        const view = at('.view')
+        if (!view) break
+        // The ones that set themselves off again are for looking at.
+        if (!event.again) sound.munch()
+        const spot = at('.dock-face') ?? at('.site .plain') ?? view
+        if (!game.far() || at('.dock-face'))
+          made.burst(spot.x, spot.y, event.again ? 6 : 16, CRUMBS[event.what] ?? BITS, {
+            speed: 210,
+            up: 110,
+            size: 7,
+            life: 0.8,
+          })
+        if (event.what === 'berry') {
+          const streak = at('.streak')
+          if (streak) made.burst(streak.x, streak.y, 26, CRUMBS.berry, { speed: 300, size: 6 })
+        }
+        if (event.what === 'pumpkin' && !event.again) sound.impact(0.7)
         break
       }
-      case 'set': {
-        const { does, more, name } = KINDS[event.kind]
-        // It lets whatever finished it have its moment first.
-        setTimeout(() => {
-          sound.feature()
-          const spot = at('.opening h2') ?? pointer
-          made.say(
-            spot.x,
-            spot.y - 34,
-            event.all ? `Every one! ${more}` : `${name}: ${does}`,
-            '#ffb52e',
-            26
-          )
-          made.burst(spot.x, spot.y, event.all ? 90 : 40, BITS, { speed: 460, up: 160, size: 8 })
-        }, 900)
+      case 'pop': {
+        const view = at('.view')
+        if (!view || document.hidden) break
+        if (event.last) {
+          sound.popped(true)
+          made.burst(view.x, view.y, 130, CRUMBS.corn, {
+            speed: 720,
+            up: 260,
+            size: 34,
+            life: 1.9,
+            look: POPCORN,
+          })
+          made.say(view.x, view.y - 40, `+${short(event.amount)}`, '#ff8a00', 44)
+          break
+        }
+        sound.popped()
+        const box = document.querySelector('.view')!.getBoundingClientRect()
+        const x = box.left + box.width * (0.1 + Math.random() * 0.8)
+        const y = box.top + box.height * (0.25 + Math.random() * 0.45)
+        made.burst(x, y, 4, CRUMBS.corn, {
+          speed: 190,
+          up: 210,
+          size: 26,
+          life: 1.3,
+          look: POPCORN,
+        })
+        made.say(x, y - 14, `+${short(event.amount)}`, made.ink, 15)
         break
       }
-      case 'combined': {
-        sound.fuse(event.rank, HOLDS / 1000, SHOWS / 1000)
-        setTimeout(() => {
-          const spot = at('.mixer')
-          if (spot)
-            made.burst(spot.x, spot.y, 40 + event.rank * 30, SHINES[event.rank], {
-              speed: 560,
-              up: 160,
-              size: 9,
-            })
-        }, SHOWS)
+      case 'found': {
+        const spot = at('.lower .cards-left') ?? at('.dock')
+        if (spot) made.say(spot.x, spot.y - 30, `Found: ${farm.nameOf(event.crop)}`, '#2f9e4f', 16)
+        break
+      }
+      case 'freebox': {
+        if (handled()) sound.good()
+        const spot = at('.walker[data-who="owl"]') ?? at('.dock')
+        if (spot) made.say(spot.x, spot.y - 34, 'Found a box!', '#d98d1c', 20)
+        break
+      }
+      case 'free': {
+        sound.good()
+        made.say(pointer.x, pointer.y - 26, 'Free!', '#2fbf5f', 28)
         break
       }
       case 'hungup': {

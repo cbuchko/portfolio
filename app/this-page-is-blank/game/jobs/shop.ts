@@ -2,6 +2,7 @@ import type { Game } from '../engine'
 import { HINTS } from '../story'
 import { GOODS_NAMES } from '../words'
 import type { Product } from '../types'
+import * as eating from './eating'
 import * as friends from './friends'
 
 /** Anything under this much of a full shelf is nearly gone. */
@@ -75,7 +76,7 @@ export const buyLevel = (game: Game, index: number) => {
   const cost = levelCost(index, before?.level ?? 0)
   if (!game.has('giftshop') || state.money < cost || (!before && nextProduct(game) !== index))
     return false
-  state.money -= cost
+  game.spend(cost)
   const product = before
     ? { ...before, level: before.level + 1 }
     : { level: 1, stock: holds(game), sold: 0 }
@@ -98,7 +99,7 @@ export const restock = (game: Game, index: number) => {
   // Whatever can be afforded. An empty shelf nobody can fill would be the end of the shop.
   const part = cost > 0 ? Math.min(1, state.money / cost) : 1
   if (part <= 0.02) return false
-  state.money -= cost * part
+  game.spend(cost * part)
   change(game, index, { stock: product.stock + (holds(game) - product.stock) * part })
   game.work()
   return true
@@ -121,6 +122,15 @@ export const tick = (game: Game, dt: number) => {
   const { shop, stage } = game.state
   if (!game.has('giftshop') || (stage !== 'site' && stage !== 'world')) return
   if (!game.shelves.all.length) return
+  // A stampede doesn't wait for the shelves. It's having whatever's behind them.
+  const crowd = eating.stampede(game)
+  if (crowd > 1) {
+    const busy = Object.entries(shop.products).reduce(
+      (sum, [id, one]) => sum + RATE * customers(game) * worth(game, +id, one),
+      0
+    )
+    game.bank('', busy * game.cash() * (crowd - 1) * dt)
+  }
   let out = false
   for (const { id, sells, worth } of game.shelves.all) {
     const product = shop.products[id]
@@ -128,7 +138,7 @@ export const tick = (game: Game, dt: number) => {
     if (stock <= 0) continue
     const sold = Math.min(stock, sells * dt)
     const each = worth * game.cash()
-    game.bank('', sold * each)
+    game.bank('', sold * each * game.brisk())
     // Nobody's told about this. It's only the time going by, and it happens every frame.
     product.stock = stock - sold
     product.sold = before + sold

@@ -448,13 +448,8 @@
 }
 .won-card .rays {
   --ray: rgb(255 240 190 / 0.35);
-  animation: mix-rays 16s linear infinite both;
+  animation: turning-rays 16s linear infinite both;
 }
-.over .choice {
-  grid-template-columns: repeat(2, minmax(0, 210px));
-  position: relative;
-}
-.over .chosen,
 .over .battle-do {
   position: relative;
 }

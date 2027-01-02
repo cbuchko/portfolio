@@ -3,10 +3,10 @@ import * as battle from '../game/jobs/battle'
 import * as rivals from '../game/jobs/rivals'
 import { BOSSES } from '../game/story'
 import type { Match, Played, Round } from '../game/types'
-import { KINDS, kindsOf, RARITIES, weakTo, website } from '../game/websites'
-import { Choice } from './Cards'
+import { KINDS, rank, RARITIES, weakTo, website } from '../game/websites'
+import { Swap } from './Rivals'
 import { useGame, useRunner } from './runner'
-import { CardBack, KindTag, nameOf, Ours, rarity, SiteCard } from './SiteCard'
+import { CardBack, KindTag, nameOf, SiteCard } from './SiteCard'
 
 /**
  * Our websites against somebody else's. Everything they've got is laid out along the top, and all
@@ -84,6 +84,8 @@ const Theirs = ({
 
 // ————————————————————————————————————————————————— before it starts
 
+const lower = (text: string) => text[0].toLowerCase() + text.slice(1)
+
 const Ready = ({ match }: { match: Match }) => {
   const { act } = useRunner()
   const stake = useGame((game) =>
@@ -99,13 +101,13 @@ const Ready = ({ match }: { match: Match }) => {
         <div>
           <h3>Win, and you get</h3>
           <SiteCard card={battle.prizeOf(match)} />
-          {who && <p className="extra">and {who.gets.replace(/^Y/, 'y').replace(/^A/, 'a')}</p>}
+          {who?.gets && <p className="extra">and {lower(who.gets)}</p>}
         </div>
         <div>
           <h3>Lose, and they get</h3>
           {stake ? (
             <>
-              <Ours card={stake} />
+              <SiteCard card={stake} />
               {choices > 1 && (
                 <button className="mini" onClick={() => act((game) => battle.restake(game))}>
                   Put up a different one
@@ -115,7 +117,7 @@ const Ready = ({ match }: { match: Match }) => {
           ) : (
             <p className="nothing">
               Nothing
-              <span>She won’t hear of it</span>
+              <span>{match.who === 'nan' ? 'She won’t hear of it' : 'You’re insured'}</span>
             </p>
           )}
         </div>
@@ -148,17 +150,13 @@ const Ready = ({ match }: { match: Match }) => {
 
 // ————————————————————————————————————————————————— a round
 
-const names = (card: Played) =>
-  kindsOf(card)
-    .map((kind) => KINDS[kind].name)
-    .join(' + ')
+const kind = ({ site }: Played) => KINDS[website(site).kind].name
 /** Why it went the way it did, in one line. */
 const because = ({ ours, won, why }: Round, theirs: Played) => {
   const [best, worst] = won ? [ours, theirs] : [theirs, ours]
-  if (why === 'kind') return `${names(best)} beats ${names(worst)}`
+  if (why === 'kind') return `${kind(best)} beats ${kind(worst)}`
   if (why === 'rarity')
-    return `Neither beats the other, but ${RARITIES[rivals.grade(best)]} beats ${RARITIES[rivals.grade(worst)]}`
-  if (why === 'level') return `Dead even, but level ${best.level} beats level ${worst.level}`
+    return `Neither beats the other, but ${RARITIES[rank(best.site)]} beats ${RARITIES[rank(worst.site)]}`
   return 'Dead even, so it goes to you'
 }
 
@@ -225,12 +223,12 @@ const Playing = ({ match }: { match: Match }) => {
             <p className="facing-says">
               {seen ? (
                 <>
-                  They’re playing this. It loses to <KindTag kind={weakTo(hand[plays])} />
+                  They’re playing this. It loses to <KindTag kind={weakTo(hand[plays].site)} />
                 </>
               ) : (
                 <>
                   They usually give it away. If it’s that one, play{' '}
-                  <KindTag kind={weakTo(hand[leans])} />
+                  <KindTag kind={weakTo(hand[leans].site)} />
                 </>
               )}
             </p>
@@ -275,51 +273,51 @@ const Playing = ({ match }: { match: Match }) => {
 
 const Over = ({ match }: { match: Match }) => {
   const { act } = useRunner()
-  const { got, lost, who } = match
-  const card = useGame((game) =>
-    got?.card === undefined || got.card === null ? undefined : rivals.card(game, got.card)
-  )
+  const { won, got, lost, who } = match
+  const card = useGame((game) => (got === null ? undefined : rivals.card(game, got)))
   const prize = battle.prizeOf(match)
-  const named = battle.boss(who)
+  const gets = battle.boss(who)?.gets
   return (
-    <div className="over" data-won={!!got || undefined}>
-      <h2>{got ? 'You won!' : 'They won'}</h2>
-      <Says match={match} line={got ? 'end' : 'up'} />
-      {got ? (
+    <div className="over" data-won={won || undefined}>
+      <h2>{won ? 'You won!' : 'They won'}</h2>
+      <Says match={match} line={won ? 'end' : 'up'} />
+      {won ? (
         <>
           <p>
-            {nameOf(prize)} is yours now
-            {named && (
+            {got === null
+              ? 'You’ve got that one, so here’s a free box instead'
+              : `${nameOf(prize)} is yours now`}
+            {gets && (
               <>
-                , and <b>{named.gets.replace(/^Y/, 'y').replace(/^A/, 'a')}</b>
+                , and <b>{lower(gets)}</b>
               </>
             )}
           </p>
-          <span className="won-card" data-rank={rivals.grade(prize)}>
+          <span className="won-card" data-rank={rank(prize.site)}>
             <i className="rays" />
-            {card ? <Ours card={card} /> : <SiteCard card={prize} shut />}
+            <SiteCard card={prize} />
           </span>
-          <Choice pull={got} />
+          {card && !card.live && <Swap id={card.id} />}
         </>
       ) : (
         <>
           <p>
-            {lost
-              ? `They’ve taken ${nameOf(lost)}. They’ll be back, and you can win it off them again.`
-              : 'She wouldn’t take anything. Have another go whenever you like.'}
+            {lost !== null
+              ? `They’ve taken ${website(lost).name}. They’ll be back, and you can win it off them again.`
+              : 'You haven’t lost anything. Have another go whenever you like.'}
           </p>
-          {lost && (
+          {lost !== null && (
             <span className="lost-card">
-              <SiteCard card={lost} shut />
+              <SiteCard card={{ site: lost }} shut />
             </span>
           )}
         </>
       )}
       <p className="battle-do">
         <button className="btn go" onClick={() => act((game) => battle.close(game))}>
-          Done
+          {card && !card.live ? 'Keep it spare' : 'Done'}
         </button>
-        {!got && who === 'nan' && (
+        {!won && who === 'nan' && (
           <button
             className="btn"
             onClick={() =>
@@ -345,10 +343,13 @@ export const Challengers = () => {
   const wait = useGame(({ state }) => Math.ceil(state.rivals.nextFoe / 5) * 5)
   const can = useGame((game) => battle.canPlay(game))
   const few = useGame(({ state }) => state.rivals.cards.length < battle.LEAST)
+  const over = useGame((game) => !rivals.missing(game).length && !game.state.rivals.taken.length)
   const [wins, losses] = useGame(
     ({ state }) => `${state.rivals.wins} ${state.rivals.losses}`
   ).split(' ')
   const boss = next && battle.boss(next)
+  // Once there's nothing left to win there's nobody left to win it off.
+  if (over && !boss && !foe) return null
   return (
     <>
       <div className="heading">
@@ -376,9 +377,8 @@ export const Challengers = () => {
           {foe ? (
             <Foe
               hand={foe.hand}
-              name={battle.nameOf({ who: 'small', hand: foe.hand })}
               best={foe.back ? 'Wants another go' : 'Wants a battle'}
-              gets={foe.back ? 'Win it back' : ''}
+              gets={foe.back ? 'Win it back' : undefined}
               can={can}
               go={() => act((game) => battle.challenge(game))}
             />
@@ -399,28 +399,30 @@ const Foe = ({
   go,
 }: {
   hand: Played[]
-  name: string
+  name?: string
   best: string
-  gets: string
+  gets?: string
   can: boolean
   go: () => void
 }) => {
-  const prize = hand[hand.length - 1]
-  const rank = rivals.grade(prize)
+  const { site } = hand[hand.length - 1]
   return (
     <li>
       <button className="buy foe" data-can={can || undefined} aria-disabled={!can} onClick={go}>
-        <SiteCard card={prize} small />
+        <SiteCard card={{ site }} small />
         <span className="what">
           <small>{best}</small>
-          <b>{prize.with === undefined ? website(prize.site).name : name}</b>
+          <b>{name ?? website(site).name}</b>
           <span className="foe-has">
             Has{' '}
-            {hand.flatMap((card, at) =>
-              kindsOf(card).map((kind) => <KindTag key={`${at}${kind}`} kind={kind} bare />)
-            )}
+            {hand.map((card, at) => (
+              <KindTag key={at} kind={website(card.site).kind} bare />
+            ))}
           </span>
-          <span>{gets || `Win a ${rarity(rank).toLowerCase()} website`}</span>
+          <span className="foe-power">
+            {gets && `${gets}. `}
+            {website(site).does}
+          </span>
         </span>
         <span className="foe-go" style={{ '--part': 1 } as CSSProperties}>
           Battle

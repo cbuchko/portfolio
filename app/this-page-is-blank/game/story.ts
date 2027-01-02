@@ -31,7 +31,6 @@ export const BEATS = new Set([
   'help',
   'dark',
   'rivals',
-  'mash',
   'table',
   'sequence',
   'screen',
@@ -288,6 +287,28 @@ export const FRIEND_LINES: Record<Who, { hello: string; site: string[]; world: s
 }
 
 /** When there's something he'd like you to know about how things work. */
+/** What he says the first time he has each of them. */
+export const FED: Record<string, string> = {
+  radish:
+    'It’s HOT. Partner, it’s so hot, I can’t stop pressing it! Look at my paws! They’re not even listening to me!',
+  carrot:
+    'Everything’s gone fast! Has everything gone fast? I’ve said this sentence already. I’m waiting for it to catch up.',
+  berry:
+    'There’s such a lot of sugar in those. I’ve just told the Refresh button a secret and I’d do it again.',
+  corn: 'It was only warm in here because of all the excitement! Nobody panic. It’s lunch.',
+  wheat:
+    'I left a trail of it up to the shop, and I don’t know who I was expecting, but they’ve ALL come.',
+  tomato: 'Throw one! Go on! It’s our website, partner, who’s going to stop us?',
+  sunflower: 'Oh, look at that. Everything’s gone gold. I look very handsome in this.',
+  pumpkin:
+    'I ate a whole one, so now I don’t know what I’m doing. Buy something, and I’ll probably bring too many.',
+  bread:
+    'I took it to the staff room. I’ve never seen anybody move that fast, and one of them’s a mole.',
+  jam: 'It’s so sticky that whatever I have next is going to be here for a while.',
+  soup: 'I’ve had second helpings of everything that’s going on. It’s the same as starting again, but with a spoon.',
+  cake: 'It’s a party! I don’t know what’s in it. I don’t think anybody’s ever known.',
+}
+
 export const HINTS = {
   double:
     'When you’ve got ten of something, all of them are worth double! It’s the same at 25, and at 50, and at 100. There’s a little line on the list that fills up. I don’t know who decided on ten, but I’ve sent them a card.',
@@ -306,14 +327,14 @@ export const HINTS = {
     'Something’s come loose! It’s the bit with the tape round it. Everything earns less until somebody puts it right.',
   thirsty:
     'Something on the farm’s gone droopy! It stops growing when it’s thirsty, and if nobody gives it a drink for a minute or so, that’s that.',
-  ripe: 'There’s one ready! Pull it up before it goes over, and it’ll be in the barn until you want to sell it.',
+  ripe: 'There’s one ready! Pull it up before it goes over. Then it’s mine to eat, partner, and I’ve got a feeling about these.',
   withered:
     'We’ve lost one. It’s only a seed’s worth, partner, but I’ve said a few words over it. Clear it out and have another go.',
   soldout: 'We’ve sold out of something! Have a look in Business and order some more in.',
   reload:
     'Did you just refresh the actual page? Partner, that’s a visitor. That counts. I’m counting it.',
   battle:
-    'There’s only room to run a few of them at once, so shut some, or take them over to somebody else’s website and play for one of theirs. Every kind beats another kind. It’s written on the bottom of them.',
+    'Each of them does one thing that nobody else’s does, and there’s only room to run three. Swap them round whenever you like! And if somebody’s got one we want, we can always go round and play them for it.',
   lost: 'They’ve got one of ours! Don’t worry, partner, they always come back for another go, and I’ve written down where they live. We’ll have it back.',
   nan: 'She wouldn’t take anything off us. She said keep it, love, and come back when you’ve had something to eat. Let’s go again. I think I know what she’s going to do.',
   perk: 'Somebody’s ready to learn something! Have a look in Friends and pick which. They learn one new thing for every level, so I’d think about it, but not in front of them.',

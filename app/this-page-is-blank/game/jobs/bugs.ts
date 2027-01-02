@@ -1,5 +1,6 @@
 import type { Game } from '../engine'
 import { HINTS } from '../story'
+import * as eating from './eating'
 import * as friends from './friends'
 import { between, chance, newId, pick } from '../random'
 
@@ -39,6 +40,7 @@ export const getLucky = (game: Game) => {
     (friends.perk(game, 'hoard') ? 2 : 1)
   if (friends.perk(game, 'jackpot') && chance(0.2)) game.earn('', game.rates.perSecond * 120)
   if (friends.perk(game, 'pockets')) game.bank('', game.cash() * 30 + game.takes() * 15)
+  if (game.power('weather')) eating.any(game)
   game.work()
 }
 

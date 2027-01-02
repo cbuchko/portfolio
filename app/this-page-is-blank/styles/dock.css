@@ -291,27 +291,6 @@
 .mini-site[data-state='shut'] .mini-site-page {
   filter: grayscale(1);
 }
-/* Two half websites, and the tape that's holding them together. */
-.mashed {
-  position: relative;
-  display: block;
-}
-.mashed .mini-site:nth-child(1) {
-  clip-path: inset(0 50% 0 0 round 5px 0 0 5px);
-}
-.mashed .mini-site:nth-child(2) {
-  position: absolute;
-  inset: 0;
-  clip-path: inset(0 0 0 50% round 0 5px 5px 0);
-}
-.mashed i {
-  position: absolute;
-  inset: 34% auto -4% 50%;
-  width: 11%;
-  background: linear-gradient(90deg, rgb(255 246 190 / 0.72), rgb(255 252 222 / 0.6));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
-  transform: translateX(-50%) rotate(3deg);
-}
 .pc .btn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Game } from '../game/engine'
+import * as farm from '../game/jobs/farm'
 import * as friends from '../game/jobs/friends'
 import * as rivals from '../game/jobs/rivals'
 import * as shop from '../game/jobs/shop'
@@ -43,20 +44,33 @@ const dearest = (game: Game, purse: Purse) => {
     game.cost(one)
   )
   if (purse === 'cash') {
-    for (const who of Object.keys(state.friends) as Who[])
-      costs.push(friends.levelCost(game, who, state.friends[who]!.level), friends.treatCost(game))
     for (const [id, one] of Object.entries(state.shop.products))
       costs.push(shop.levelCost(+id, one.level), shop.stockCost(game, +id, one))
     if (shop.nextProduct(game) >= 0) costs.push(shop.levelCost(shop.nextProduct(game), 0))
-    costs.push(rivals.boxCost(game), ...state.rivals.cards.map((one) => rivals.careCost(game, one)))
+    costs.push(rivals.boxCost(game))
     costs.push(...Object.keys(state.world.causes).map((id) => world.sorryCost(game, id)))
   }
   return Math.max(100, ...costs.filter(Number.isFinite))
 }
 
 const HELD = { visits: 'visits', cash: 'money', votes: 'votes', mine: 'mine' } as const
+/** A barn that's never empty, of everything there is so far. */
+export const stock = (game: Game) => {
+  if (!game.has('farm')) return
+  const { barn } = game.state.farm
+  const all = [...farm.known(game), ...farm.makes(game)].map(({ id }) => id)
+  if (all.every((id) => barn[id] >= 50)) return
+  game.state.farm.barn = {
+    ...barn,
+    ...Object.fromEntries(all.map((id) => [id, Math.max(99, barn[id] ?? 0)])),
+  }
+}
 export const fill = (game: Game, purses: Purse[]) => {
   for (const purse of purses) {
+    if (purse === 'crops') {
+      stock(game)
+      continue
+    }
     const held = HELD[purse]
     game.state[held] = Math.max(game.state[held], Math.min(1e290, dearest(game, purse) * PLENTY))
   }
@@ -82,7 +96,7 @@ export const buyEverything = (game: Game) => {
 export const trainEverybody = (game: Game) => {
   for (const who of Object.keys(game.state.friends) as Who[])
     while (game.state.friends[who]!.level < 10) {
-      fill(game, ['cash'])
+      stock(game)
       if (!friends.promote(game, who)) break
     }
 }

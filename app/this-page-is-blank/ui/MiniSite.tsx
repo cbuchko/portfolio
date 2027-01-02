@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { combined, website, type Motif, type Website } from '../game/websites'
+import { website, type Motif, type Website } from '../game/websites'
 
 /**
  * Somebody else's website, from far enough away to see all of it. They're made with about as much
@@ -242,18 +242,6 @@ const Sticker = ({
     <circle cx="7.500" cy="1.300" r="1.200" fill="#241b26" />
   </g>
 )
-
-/** Two of them, taped together down the middle, with the one name across the both of them. */
-export const Mashed = ({ a, b }: { a: number; b: number }) => {
-  const name = combined(a, b)
-  return (
-    <span className="mashed" aria-hidden>
-      <MiniSite site={a - (a % 3)} of={{ ...website(a), name }} />
-      <MiniSite site={b - (b % 3)} of={{ ...website(b), name }} />
-      <i />
-    </span>
-  )
-}
 
 export const MiniSite = ({
   site,

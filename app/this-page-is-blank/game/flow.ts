@@ -17,6 +17,7 @@ const STEPS: Record<Exclude<Purse, 'mine'>, number[]> = {
   visits: [15, 32, 60, 100],
   cash: [30, 75, 150],
   votes: [28, 65, 110],
+  crops: [60, 120],
 }
 /** It all goes quicker to begin with, while there isn't much to look at in between. */
 const EARLY = { least: 0.3, until: 12 }
@@ -88,6 +89,11 @@ export const leads = ({ main, opens }: Upgrade) => !!main || !!opens
 export const fixed = ({ purse, at }: Upgrade) => purse === 'mine' || at < 1.5
 /** Every part of the game, in the order they come. */
 const WAYS = UPGRADES.filter(leads).sort((a, b) => a.at - b.at)
+/** Crops to the second, give or take. What anybody's hired for never changes, so it's only for spacing. */
+const GROWN = 0.05
+/** How much of what's come in on top of the usual goes into prices, and seconds it's evened out over. */
+const ALLOWS = 0.6
+const EVENS_OUT = 90
 const isMore = ({ brings, votes }: Upgrade) => !!brings || !!votes
 
 /** Everything on one tab that's paid for the same way. Each of these is kept full by itself. */
@@ -118,6 +124,9 @@ export class Flow {
   private wait = 0
   /** Seconds since anything that was being kept for later was let out. */
   private let = 0
+  /** What's really been coming in a second, evened out, and what there'd been altogether by then. */
+  private came = 0
+  private counted = -1
 
   constructor(private game: Game) {}
 
@@ -125,9 +134,13 @@ export class Flow {
   coming(purse: Lane['purse']) {
     const { game } = this
     if (purse === 'votes') return town.votesComing(game)
+    if (purse === 'crops') return GROWN
     // A lucky spell's over in a minute, so nothing's priced as if it'll last.
-    if (purse === 'visits')
-      return (game.rates.perSecond + game.rates.perClick * PRESSES) / game.lucky()
+    if (purse === 'visits') {
+      const usual = (game.rates.perSecond + game.rates.perClick * PRESSES) / game.lucky()
+      // Everything he eats brings a lot more than that. Some of it's allowed for, and some's a treat.
+      return usual * Math.max(1, this.came / usual) ** ALLOWS
+    }
     const { takings } = game.state.rivals
     // There's nothing to go by when they've only just started, so it's a pop-up every so often.
     return Math.max(takings, game.takes(), game.cash() / 8)
@@ -167,6 +180,11 @@ export class Flow {
     this.wait = 0
     this.let += passed
     const { game } = this
+    const { lifetime } = game.state
+    if (this.counted >= 0)
+      this.came +=
+        ((lifetime - this.counted) / passed - this.came) * Math.min(1, passed / EVENS_OUT)
+    this.counted = lifetime
     if (!game.asked || (game.state.stage !== 'site' && game.state.stage !== 'world')) return
     const [way] = WAYS.filter(({ id }) => !game.has(id))
     if (way !== this.way) [this.way, this.from] = [way, this.along()]
@@ -246,6 +264,11 @@ export class Flow {
   /** Puts it on the list, for so many seconds of whatever it's paid for in. */
   private arrives(lane: Lane, one: Upgrade, seconds: number) {
     const { asked } = this.game.state
+    if (one.food) {
+      asked[one.id] = one.food[1]
+      lane.since = 0
+      return this.game.relist()
+    }
     const early = Math.min(1, EARLY.least + ((1 - EARLY.least) * one.at) / EARLY.until)
     // Two of the same size shouldn't cost the same, or there's nothing to choose between.
     const time =

@@ -1,5 +1,3 @@
-import type { Kind } from './websites'
-
 /** What the player is looking at: the site, the world round it, the planet, or all of it going back. */
 export type Stage = 'site' | 'world' | 'planet' | 'ending'
 
@@ -28,7 +26,7 @@ export type Care = Record<Part, number>
 
 export type Job = 'blog' | 'ads' | 'bugs' | 'sponsors' | 'shop' | 'farm' | 'votes'
 /** `mine` is the player's own, once they've stopped working for him. */
-export type Purse = 'visits' | 'cash' | 'votes' | 'mine'
+export type Purse = 'visits' | 'cash' | 'votes' | 'mine' | 'crops'
 export type Tab = 'site' | 'shop' | 'farm' | 'friends' | 'rivals' | 'world' | 'mine'
 
 export type Who =
@@ -95,6 +93,9 @@ export type Bed = {
   dead: boolean
 }
 
+/** Something he's had, and how long there is to go of it. */
+export type Eaten = { left: number; lasts: number; strong: number; pops: number }
+
 export type Friend = {
   level: number
   /** From 1 down to 0, and at 0 they fall asleep where they're standing. */
@@ -114,38 +115,19 @@ export type Friend = {
   spare?: number
 }
 
-/** One of somebody else's websites that's ours now, or two of them stuck together. */
+/** One of somebody else's websites that's ours now. */
 export type Card = {
   id: number
   site: number
-  with?: number
-  level: number
-  /** What two of them came to when they were stuck together. */
-  by?: number
   live: boolean
   at: number
 }
-/** One that's been closed, and what that's worth for good. */
-export type Shut = { id: number; site: number; with?: number; by: number; at: number }
 /** One that's come out of a box. */
-export type Pull = {
-  id: number
-  site: number
-  turned: boolean
-  fresh: boolean
-  /** What level it's just gone up to, if we had one already. */
-  up: number
-  card: number | null
-}
-/** Whatever's being looked at. */
-export type Showing = {
-  id: number
-  sort: 'box' | 'mix'
-  pulls: Pull[]
-  mix?: { a: Card; b: Card; made: number; fresh: boolean }
-}
+export type Pull = { id: number; site: number; turned: boolean; kept: boolean }
+/** Whatever's being looked at, how many can be kept, and how many goes there are at it. */
+export type Showing = { id: number; pulls: Pull[]; keep: number; looks: number }
 /** One that's being played, whoever's it is. */
-export type Played = Pick<Card, 'site' | 'with' | 'level' | 'by'>
+export type Played = Pick<Card, 'site'>
 /** Somebody small who'd like a go. */
 export type Foe = {
   id: number
@@ -161,7 +143,7 @@ export type Round = {
   /** Which of theirs, by where it is in their hand. */
   theirs: number
   won: boolean
-  why: 'kind' | 'rarity' | 'level' | 'even'
+  why: 'kind' | 'rarity' | 'even'
 }
 /** Our websites against somebody else's, best of three. The last one in their hand's the prize. */
 export type Match = {
@@ -180,12 +162,11 @@ export type Match = {
   peeks: number
   agains: number
   rounds: Round[]
-  got: Pull | null
-  lost: Card | null
+  won: boolean
+  /** The one we've got, if we hadn't already, and whichever of ours they've gone off with. */
+  got: number | null
+  lost: number | null
 }
-/** One that's ours. It's either still running, or it's been closed and everybody's been sent here. */
-export type Bought = { id: number; site: number; kept: boolean; at: number }
-
 /** Everything that waits for an answer. */
 export type Wants = 'call' | 'speech' | 'protest'
 
@@ -317,9 +298,13 @@ export type GameState = {
     /** What goes in the next empty one. */
     seed: string
     barn: Record<string, number>
-    /** Which of the machines are switched on, and how far through each of them is. */
-    on: Record<string, boolean>
+    /** How many of each there still are to cook, counting whatever's left of the one that's on. */
     making: Record<string, number>
+    /** What he's had that's still going on, how many are coming free, and whether he's had his jam. */
+    eaten: Record<string, Eaten>
+    free: number
+    jam: boolean
+    fed: number
     /** What a second's worth of cash was, the most it's ever been. */
     rate: number
     picked: number
@@ -327,11 +312,15 @@ export type GameState = {
   }
   rivals: {
     cards: Card[]
-    shut: Shut[]
-    /** Every one that's ever been ours, and when it first was. */
-    seen: Record<number, number>
-    /** The same for what comes of sticking them together. */
-    combos: Record<string, number>
+    /** Boxes that've been paid for already, and seconds until there's another to buy. */
+    free: number
+    nextBox: number
+    /** Jobs that've been in the paper. */
+    told: number
+    /** What each of the last few bits of time brought in, and how long until it happens again. */
+    past: { visits: number; cash: number }[]
+    noted: { left: number; visits: number; cash: number } | null
+    again: number
     boxes: number
     /** How many boxes it's been since there was a good one. */
     dry: { epic: number; legendary: number }
@@ -374,6 +363,8 @@ export type GameState = {
     crushed: number
   }
   town: { lots: Lot[]; next: number; listed: number; sold: number }
+  /** How many of each there are that nobody paid for, so they don't put the price up. */
+  extra: Record<string, number>
   /** What things were going for when they first came up, so the price never moves after that. */
   asked: Record<string, number>
   /** What the first of each thing there's always another one of brings in, settled the same way. */
@@ -388,7 +379,19 @@ export type Lot = { id: number; thing: number; size: number; votes: number }
 
 /** Things that happened, for whoever draws and plays them. */
 export type GameEvent =
-  | { type: 'click'; amount: number; crit: boolean; byHand: boolean; tenth: boolean }
+  | {
+      type: 'click'
+      amount: number
+      crit: boolean
+      byHand: boolean
+      tenth: boolean
+      /** Whether it was Rummage, and whether it was a tomato. */
+      him?: boolean
+      thrown?: boolean
+    }
+  /** `again` is when nobody gave it to him. */
+  | { type: 'ate'; what: string; again: boolean }
+  | { type: 'pop'; amount: number; last: boolean }
   | { type: 'gain'; from: string; amount: number; purse: Purse }
   | { type: 'bought'; id: string; first: boolean }
   | { type: 'milestone'; id: string }
@@ -410,20 +413,20 @@ export type GameEvent =
   | { type: 'soldout'; product: number }
   | {
       type: 'farm'
-      what: 'plant' | 'water' | 'pick' | 'clear' | 'ripe' | 'withered' | 'made'
+      what: 'plant' | 'water' | 'pick' | 'clear' | 'ripe' | 'withered' | 'cook' | 'made'
       bed: number
       byHand: boolean
       crop?: string
       big?: boolean
     }
   | { type: 'match'; what: 'start' | 'round' | 'won' | 'lost'; won?: boolean; boss?: boolean }
-  | { type: 'cared'; id: number }
   | { type: 'box'; best: number }
   | { type: 'turned'; id: number; rank: number; fresh: boolean }
   | { type: 'kept'; id: number }
-  | { type: 'shut'; id: number; amount: number }
-  | { type: 'set'; kind: Kind; all: boolean }
-  | { type: 'combined'; combo: string; found: boolean; rank: number }
+  /** Something that didn't cost anything after all, and something somebody came back with. */
+  | { type: 'free'; id: string }
+  | { type: 'found'; crop: string }
+  | { type: 'freebox' }
   | { type: 'solo'; who: Who; amount: number; purse: Purse }
   | { type: 'asleep'; who: Who }
   | { type: 'woke'; who: Who }

@@ -143,20 +143,21 @@ class Sound {
   /** Switches it on, if it's off, and back off again once there's been nothing for a while. */
   private stir() {
     if (!this.audio || document.hidden) return
-    if (this.audio.state !== 'running') void this.audio.resume()
+    // If it's closed before it's woken up, then there's nobody left to hear it anyway.
+    if (this.audio.state !== 'running') this.audio.resume().catch(() => {})
     if (this.rests) return
     const look = () => {
       this.rests = 0
       if (this.audio?.state !== 'running' || this.timer) return
       const left = this.until + RESTS - this.audio.currentTime
       if (left > 0) this.rests = window.setTimeout(look, left * 1000 + 100)
-      else void this.audio.suspend()
+      else this.audio.suspend().catch(() => {})
     }
     this.rests = window.setTimeout(look, RESTS * 1000)
   }
 
   sleep() {
-    void this.audio?.suspend()
+    this.audio?.suspend().catch(() => {})
   }
 
   /** They've muted him, so for a bit there really isn't anything. */
@@ -475,6 +476,44 @@ class Sound {
     this.noise(0.06, 900, 0.3, { slide: 300 })
     this.note(from * 0.6, 0.12, 'sine', 0.4, { slide: from * 1.5 })
     if (big) this.run([0, 4, 7, 12], 0.06, 0.4, 'sine', 0.24)
+  }
+
+  /** He doesn't take small bites. */
+  munch() {
+    if (!this.ready()) return
+    const now = this.audio!.currentTime + LEAD
+    for (const at of [0, 0.13, 0.27]) {
+      this.noise(0.07, 1500 - at * 1500, 0.42, { at: now + at, slide: 500 })
+      this.note(170 - at * 120, 0.06, 'sine', 0.24, { at: now + at, slide: 90 })
+    }
+  }
+
+  /** One of them, or all the rest of the pan. */
+  popped(all = false) {
+    if (!this.ready()) return
+    if (!all) {
+      this.note(300 + Math.random() * 260, 0.07, 'sine', 0.24, { slide: 900 })
+      return this.noise(0.025, 2600, 0.16)
+    }
+    const now = this.audio!.currentTime + LEAD
+    this.note(110, 0.5, 'sine', 0.7, { at: now, slide: 40 })
+    for (let one = 0; one < 9; one++)
+      this.note(300 + Math.random() * 400, 0.07, 'sine', 0.16, {
+        at: now + 0.03 + one * 0.035,
+        slide: 1000,
+      })
+    this.run([0, 4, 7, 12], 0.07, 0.5, 'triangle', 0.2)
+  }
+
+  splat() {
+    if (!this.ready()) return
+    this.noise(0.12, 800, 0.36, { slide: 260 })
+    this.note(210, 0.1, 'sine', 0.26, { slide: 80 })
+  }
+
+  /** Him on the button. There's a lot of these, so there isn't much to them. */
+  knock() {
+    if (this.ready()) this.note(230 + Math.random() * 50, 0.05, 'sine', 0.13, { slide: 120 })
   }
 
   /** Something going in, and being patted down. */

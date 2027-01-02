@@ -2,7 +2,7 @@ import type { Game } from '../engine'
 import { between, chance, newId, pick, shuffle } from '../random'
 import { BOSSES, HINTS, TABLE } from '../story'
 import type { Card, Foe, Match, Played, Round } from '../types'
-import { EVERY_KIND, KITCHEN, rank, trumps, website, WEBSITES, type Kind } from '../websites'
+import { beatenBy, EVERY_KIND, rank, website, WEBSITES, type Kind } from '../websites'
 import * as rivals from './rivals'
 
 /**
@@ -21,22 +21,19 @@ const HEARS = 0.14
 /** Everybody gets a bit easier to read each time they're played again. */
 const LEARNS = 0.09
 /** Seconds between one of the small ones giving up and another one fancying their chances. */
-const REST = [40, 65] as const
+const REST = [110, 150] as const
 /** Seconds one of them hangs about before somebody else has a go. */
 const STAYS = 240
-/** What each win's worth, once there's somewhere to put the cup. */
-export const CUP = 0.02
 
 // ————————————————————————————————————————————————— who there is
 
 const at = (name: string) => WEBSITES.findIndex((one) => one.name === name)
-const one = (name: string, level = 1): Played => ({ site: at(name), level })
-const two = (a: string, b: string, level = 1): Played => ({ site: at(a), with: at(b), level })
+const cards = (...names: string[]): Played[] => names.map((name) => ({ site: at(name) }))
 
 export type Boss = {
   id: string
   /** What there is for beating them, besides the website. */
-  gets: string
+  gets?: string
   /** The last one's the one they're known for, and the one that's being played for. */
   hand: Played[]
   /** What has to be ours first. */
@@ -44,73 +41,52 @@ export type Boss = {
 }
 /**
  * The best there is at each kind. Each of them's got one in there that beats whatever beats the rest,
- * so there's always something to work out. Then there's her, and then the three biggest websites in the world. */
+ * so there's always something to work out. Then there's her, and then the three biggest websites in the
+ * world. What they put up is always something nobody'd want to go without.
+ */
 export const HEADS: Boss[] = [
   {
     id: 'pictures',
-    gets: 'Your Pictures bring ×1.5',
     needs: [],
-    hand: [one('Old Tom’s Kites'), one('Nadia’s Lost Gloves'), one('The Moon, Nightly')],
+    hand: cards('Old Tom’s Kites', 'Nadia’s Lost Gloves', 'The Moon, Nightly'),
   },
   {
     id: 'news',
-    gets: 'Your News brings ×1.5',
     needs: ['pictures'],
-    hand: [one('Weather by Colin'), one('Dennis’s Hats'), one('The Vostrania Evening Post')],
+    hand: cards('Weather by Colin', 'Mr. Finch’s Spare Buttons', 'The Vostrania Evening Post'),
   },
   {
     id: 'town',
-    gets: 'Your Town brings ×1.5',
     needs: ['news'],
-    hand: [one('Allotment Answers'), one('Clouds I Have Seen', 2), one('The Town Hall', 2)],
+    hand: cards('Allotment Answers', 'Clouds I Have Seen', 'The Town Hall'),
   },
   {
     id: 'shops',
-    gets: 'Your Shops bring ×1.5',
     needs: ['town'],
-    hand: [one('Second-hand Spoons', 2), one('Weather by Colin', 2), one('Half Price Sofas', 2)],
+    hand: cards('Second-hand Spoons', 'Weather by Colin', 'Half Price Sofas'),
   },
 ]
 export const NAN: Boss = {
   id: 'nan',
   gets: 'All visits ×3',
   needs: ['table'],
-  hand: [
-    one('Priya’s Sunday Bakes', 2),
-    two('Dock Street Noticeboard', 'The Little Brindle Duck Society'),
-    { site: KITCHEN, level: 1 },
-  ],
+  hand: cards('Second-hand Spoons', 'Olga’s Small Hours Radio', 'The Kitchen Table'),
 }
 export const GIANTS: Boss[] = [
   {
     id: 'weddings',
-    gets: 'All your websites bring ×1.5',
     needs: ['league'],
-    hand: [
-      one('Half Price Sofas', 3),
-      two('Clouds I Have Seen', 'Priya’s Sunday Bakes', 2),
-      one('Everybody’s Weddings', 3),
-    ],
+    hand: cards('Half Price Sofas', 'Clouds I Have Seen', 'Everybody’s Weddings'),
   },
   {
     id: 'today',
-    gets: 'All your websites bring ×1.5',
     needs: ['league', 'weddings'],
-    hand: [
-      two('Harbour Times', 'Duck Crossing Times', 3),
-      two('The Vostrania Evening Post', 'Weather by Colin', 3),
-      one('What Happened Today', 4),
-    ],
+    hand: cards('The Moon, Nightly', 'The Town Hall', 'What Happened Today'),
   },
   {
     id: 'everything',
-    gets: 'All your websites bring ×1.5',
     needs: ['league', 'today'],
-    hand: [
-      two('The Town Hall', 'The Moon, Nightly', 4),
-      two('Half Price Sofas', 'Allotment Answers', 4),
-      one('The Shop With Everything', 5),
-    ],
+    hand: cards('The Town Hall', 'The Vostrania Evening Post', 'The Shop With Everything'),
   },
 ]
 const EVERYBODY = [...HEADS, NAN, ...GIANTS]
@@ -129,65 +105,56 @@ export const next = (game: Game): Boss | undefined =>
 
 // ————————————————————————————————————————————————— the small ones
 
-/** How good they all are by now, commonest first. They get better the more of them there've been. */
-const DRAWS: number[][] = [
-  [0, 0, 0, 1],
-  [0, 0, 1, 1],
-  [0, 1, 1, 2],
-  [1, 2, 2, 2],
-  [2, 2, 3, 3],
+/** How often what they've put up is any good. It's better the more of them there've been. */
+const PRIZES = [
+  [1, 0, 0, 0],
+  [0.5, 0.5, 0, 0],
+  [0.3, 0.45, 0.2, 0.05],
+]
+/** And how good the other two are, commonest first. */
+const DRAWS = [
+  [0, 0, 1],
+  [0, 1, 1],
+  [1, 1, 2],
 ]
 const site = (kind: Kind, rarity: number, not: number[]) => {
   const all = WEBSITES.flatMap((other, index) =>
-    other.kind === kind && index !== KITCHEN && !not.includes(index) ? [index] : []
+    other.kind === kind && rank(index) < 3 && !not.includes(index) ? [index] : []
   )
   const same = all.filter((index) => rank(index) === rarity)
-  return pick(same.length ? same : all.filter((index) => rank(index) <= rarity))
+  return pick(same.length ? same : all)
 }
-/** How good our best few are, so that whoever turns up has got something to turn up with. */
-const ourBest = (game: Game) => {
-  const best = [...game.state.rivals.cards]
-    .sort((a, b) => rivals.power(b) - rivals.power(a))
-    .slice(0, 4)
-  const mean = (of: (one: Card) => number) =>
-    best.reduce((sum, one) => sum + of(one), 0) / Math.max(1, best.length)
-  return { grade: mean(rivals.grade), level: mean(({ level }) => level) }
+/** Something we haven't got, or nothing if we've got the lot. */
+const prize = (game: Game, tier: number) => {
+  const all = rivals.missing(game)
+  let roll = Math.random()
+  const rarity = PRIZES[tier].findIndex((odds) => (roll -= odds) < 0)
+  for (let near = Math.max(0, rarity); near >= 0; near--) {
+    const some = all.filter((index) => rank(index) === near)
+    if (some.length) return pick(some)
+  }
+  return all.length ? pick(all) : -1
 }
-const made = (game: Game): Foe => {
+const made = (game: Game): Foe | null => {
   const { rivals: all } = game.state
   // Whoever took something off us is the first to want another go.
   const [lost] = all.taken
-  const league = game.has('league')
-  const best = ourBest(game)
   // The first few are easy, so there's time to find out how it goes.
-  const most = Math.floor(all.wins / 2)
-  const tier = Math.min(DRAWS.length - 1, most, Math.ceil(best.grade * 1.4) + (league ? 1 : 0))
-  // They're a bit ahead of ours, so it can't be won by only ever playing whatever's rarest.
-  const level = Math.max(1, Math.min(rivals.TOP + 1, most, Math.ceil(best.level) + 1))
-  const kinds = shuffle(EVERY_KIND)
-  const used: number[] = lost ? [lost.site, lost.with ?? lost.site] : []
-  const hand: Played[] = kinds.slice(0, BEST_OF).map((kind, index) => {
-    const main = index === BEST_OF - 1
-    const draws = DRAWS[tier]
-    const index_ = site(kind, main ? Math.max(1, ...draws.slice(0, 3)) : pick(draws), used)
-    used.push(index_)
-    if (!main && tier > 1 && chance(0.35)) {
-      const other = site(kinds[(index + 1) % kinds.length], pick(DRAWS[tier - 1]), used)
-      used.push(other)
-      return { site: index_, with: other, level }
-    }
-    return { site: index_, level }
-  })
-  if (lost) hand[BEST_OF - 1] = lost
-  return { id: newId(), hand, stays: STAYS, back: !!lost }
+  const tier = Math.min(2, Math.floor(all.wins / 3))
+  const main = lost ? lost.site : prize(game, tier)
+  if (main < 0) return null
+  const { kind } = website(main)
+  const others = shuffle(EVERY_KIND.filter((other) => other !== kind)).slice(0, BEST_OF - 1)
+  const hand = [...others.map((other) => ({ site: site(other, pick(DRAWS[tier]), [main]) }))]
+  return { id: newId(), hand: [...hand, { site: main }], stays: STAYS, back: !!lost }
 }
 
 // ————————————————————————————————————————————————— what's put up
 
-/** Any of ours that they'd call fair, worst first. */
-export const fair = (game: Game, prize: Played) => {
-  const all = [...game.state.rivals.cards].sort((a, b) => rivals.power(a) - rivals.power(b))
-  const some = all.filter((card) => rivals.grade(card) >= rivals.grade(prize) - 1)
+/** Any of ours that they'd call fair, commonest first. */
+export const fair = (game: Game, { site }: Played) => {
+  const all = [...game.state.rivals.cards].sort((a, b) => rank(a.site) - rank(b.site))
+  const some = all.filter((card) => rank(card.site) >= rank(site) - 1)
   return some.length ? some : all.slice(-1)
 }
 export const prizeOf = ({ hand }: Pick<Match, 'hand'>) => hand[hand.length - 1]
@@ -209,8 +176,8 @@ const begin = (game: Game, who: string, hand: Played[], honest: number) => {
     id: newId(),
     who,
     hand,
-    // She won't hear of it.
-    stake: who === 'nan' ? null : fair(game, hand[hand.length - 1])[0].id,
+    // She won't hear of it, and nor will anybody else once it's insured.
+    stake: who === 'nan' || game.has('insured') ? null : fair(game, hand[hand.length - 1])[0].id,
     stage: 'ready',
     plays: 0,
     leans: 0,
@@ -219,6 +186,7 @@ const begin = (game: Game, who: string, hand: Played[], honest: number) => {
     peeks: game.has('peek') ? 1 : 0,
     agains: game.has('again') ? 1 : 0,
     rounds: [],
+    won: false,
     got: null,
     lost: null,
   }
@@ -261,19 +229,16 @@ export const ours = (match: Match, cards: Card[]) => {
   return cards
     .filter(({ id }) => !match.rounds.some((round) => round.id === id))
     .map((card) => ({ card, wins: does(card) }))
-    .sort((a, b) => b.wins - a.wins || rivals.power(b.card) - rivals.power(a.card))
+    .sort((a, b) => b.wins - a.wins || rank(a.card.site) - rank(b.card.site))
 }
 
-/** Who'd win, and why. Whichever's worth more when neither beats the other, and ours if it's dead even. */
-export const outcome = (
-  mine: Pick<Card, 'site' | 'with' | 'level'>,
-  theirs: Played
-): { won: 0 | 1; why: Round['why'] } => {
-  const [we, they] = [trumps(mine, theirs), trumps(theirs, mine)]
+/** Who'd win, and why. The rarer one when neither beats the other, and ours if it's dead even. */
+export const outcome = (mine: Played, theirs: Played): { won: 0 | 1; why: Round['why'] } => {
+  const we = beatenBy(mine.site) === website(theirs.site).kind
+  const they = beatenBy(theirs.site) === website(mine.site).kind
   if (we !== they) return { won: we ? 1 : 0, why: 'kind' }
-  const [a, b] = [rivals.grade(mine), rivals.grade(theirs)]
+  const [a, b] = [rank(mine.site), rank(theirs.site)]
   if (a !== b) return { won: a > b ? 1 : 0, why: 'rarity' }
-  if (mine.level !== theirs.level) return { won: mine.level > theirs.level ? 1 : 0, why: 'level' }
   return { won: 1, why: 'even' }
 }
 export const score = ({ rounds }: Match) => {
@@ -340,7 +305,12 @@ const win = (game: Game, { who, hand }: Match) => {
     all.foe = null
     all.nextFoe = between(...REST) * (game.has('opendoor') ? 0.5 : 1)
   } else all.beaten = { ...all.beaten, [who]: state.playedFor }
-  change(game, { stage: 'over', got: rivals.take(game, prize) })
+  // If it's turned up in a box since, they'll make it up to us with another one.
+  if (all.cards.some(({ site }) => site === prize.site)) {
+    all.free += 1
+    change(game, { stage: 'over', won: true, got: null })
+  } else change(game, { stage: 'over', won: true, got: rivals.take(game, prize.site).id })
+  if (game.has('trophies')) game.find()
   if (who === 'nan') {
     state.done = { ...state.done, won: state.playedFor }
     game.say(TABLE.won, 'glad', true, true)
@@ -355,16 +325,16 @@ const lose = (game: Game, { who, stake }: Match) => {
   all.tries = { ...all.tries, [who]: (all.tries[who] ?? 0) + 1 }
   const gone = stake === null ? undefined : rivals.card(game, stake)
   if (gone) {
-    const { site: which, with: other, level, by } = gone
     all.cards = all.cards.filter((card) => card !== gone)
-    all.taken = [...all.taken, { site: which, with: other, level, by }]
+    all.taken = [...all.taken, { site: gone.site }]
   }
   if (who === 'small' || gone) {
     all.foe = null
     all.nextFoe = REST[0] / 2
   }
-  change(game, { stage: 'over', lost: gone ?? null })
-  game.hint('lost', gone ? HINTS.lost : HINTS.nan)
+  change(game, { stage: 'over', lost: gone ? gone.site : null })
+  if (gone) game.hint('lost', HINTS.lost)
+  else if (who === 'nan') game.hint('nan', HINTS.nan)
   game.work()
   game.emit({ type: 'match', what: 'lost', boss: who !== 'small' })
 }
@@ -372,10 +342,7 @@ const lose = (game: Game, { who, stake }: Match) => {
 export const close = (game: Game) => {
   const { rivals: all } = game.state
   if (all.match?.stage !== 'over') return
-  const id = all.match.got?.card
   all.match = null
-  // Anything nobody's decided about gets run, if there's room.
-  if (id && rivals.live(game).length < rivals.room(game)) rivals.run(game, id)
 }
 
 export const tick = (game: Game, dt: number) => {
@@ -392,7 +359,9 @@ export const tick = (game: Game, dt: number) => {
   }
   if (all.cards.length < LEAST) return
   all.nextFoe -= dt
-  if (all.nextFoe <= 0) all.foe = made(game)
+  if (all.nextFoe > 0) return
+  all.foe = made(game)
+  if (!all.foe) all.nextFoe = 30
 }
 
 /** What they'd call each other, in as few words as will do. */

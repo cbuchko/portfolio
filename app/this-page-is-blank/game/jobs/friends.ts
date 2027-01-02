@@ -6,7 +6,9 @@ import type { Friend, Job, Purse, Who } from '../types'
 import * as ads from './ads'
 import * as blog from './blog'
 import * as bugs from './bugs'
+import * as eating from './eating'
 import * as farm from './farm'
+import * as rivals from './rivals'
 import * as shop from './shop'
 import * as sponsors from './sponsors'
 
@@ -46,8 +48,11 @@ const RESTS: Partial<Record<Who, number>> = { cat: 32, owl: 30 }
  * they come back with more instead, so nothing they learn is ever wasted.
  */
 const QUICKEST = 7
-/** Seconds of visits she brings for each website that's ours. */
-const OWL_BRINGS = 0.5
+/** How many trips it takes her to find a box, and seconds of visits everybody she meets comes to. */
+const TRIPS = 7
+const MEETS = 2
+/** Seconds of visits somebody who's got the job to themselves gets done, when they all join in. */
+const JOINS = 2
 const LETTERS = 4
 /** How long Gus leaves a headline alone, in case anybody would rather choose it themselves. */
 const GUS_WAITS = 30
@@ -61,14 +66,33 @@ const QUICKER: Partial<Record<Who, number>> = { cat: 1.15, owl: 1.2 }
 export const speed = (game: Game, who: Who, { level, treat, perks = [] }: Friend) =>
   (QUICKER[who] ?? 1.3) ** (Math.min(level, KNOWS_ALL) - 1) *
   (treat > 0 ? 2 : 1) *
+  (1 + eating.on(game, 'bread')) *
   (who !== 'dog' && perk(game, 'pack') ? 1.2 : 1) *
   perks.reduce((times, id) => times * (PERKS[id]?.fast ?? 1), 1)
 
-/** Seconds of cash each level costs. It's agreed when it first comes up, and it stays agreed. */
-const LEVELS = [0, 60, 250, 700, 1300, 1800, 2300, 2800, 3300]
-const priceKey = (who: Who, level: number) => `${who}+${level}`
-export const levelCost = (game: Game, who: Who, level: number) =>
-  game.state.asked[priceKey(who, level)] ?? Math.max(200, game.takings()) * (LEVELS[level] ?? 3500)
+/** What everybody likes best. It's what they're paid in, and it's all they've ever asked for. */
+export const LIKES: Record<Who, string> = {
+  mole: 'radish',
+  rabbit: 'carrot',
+  frog: 'berry',
+  pigeon: 'corn',
+  goose: 'wheat',
+  dog: 'tomato',
+  cat: 'jam',
+  parrot: 'sunflower',
+  magpie: 'cake',
+  owl: 'pumpkin',
+}
+/** How many of those each level is, and how much less it is for the ones that take some making. */
+const LEVELS = [0, 2, 4, 7, 10, 14, 18, 23, 28]
+const EACH_MORE = 6
+const DEAR: Record<string, number> = { jam: 0.5, cake: 0.25, sunflower: 0.75, pumpkin: 0.6 }
+export const levelCost = (who: Who, level: number) =>
+  Math.max(
+    1,
+    Math.round((LEVELS[level] ?? LEVELS[8] + EACH_MORE * (level - 8)) * (DEAR[LIKES[who]] ?? 1))
+  )
+export const has = ({ state }: Game, who: Who) => state.farm.barn[LIKES[who]] ?? 0
 
 export const perk = ({ state }: Game, id: string) =>
   state.friends[PERKS[id].who]?.perks?.includes(id) ?? false
@@ -100,6 +124,7 @@ export const quietly = (game: Game, who: Who, amount: number, purse: Purse) => {
   const friend = game.state.friends[who]
   if (friend) change(game, who, { jobs: friend.jobs + 1 })
   game.emit({ type: 'solo', who, amount, purse })
+  rivals.finished(game)
 }
 
 const PAYS: Partial<Record<Who, Job>> = {
@@ -151,7 +176,7 @@ export const cheers = (game: Game) => {
   if (perk(game, 'spotless') && !broken.list.some(({ lucky }) => !lucky)) times *= 1.1
   if (perk(game, 'better')) times *= 1 + 0.002 * broken.fixed
   if (perk(game, 'megaphone')) times *= 1 + 0.01 * deals.signed.length
-  if (perk(game, 'tour')) times *= 1 + 0.01 * (rivals.cards.length + rivals.shut.length)
+  if (perk(game, 'tour')) times *= 1 + 0.01 * rivals.cards.length
   return times
 }
 /** What one of Biscuit's clicks is worth, next to one of ours. */
@@ -186,27 +211,18 @@ export const able = (game: Game, friend: Friend, who: Who, level: number) => {
     case 'cat':
       return `${((60 * shoots(game)) / round).toFixed(1)} photos a minute`
     case 'owl':
-      return `Visits +${Math.round((100 * guides(game)) / round)}%`
+      return `A free box every ${((round * TRIPS) / 60 / finds(game)).toFixed(1)} min`
   }
 }
 const shoots = (game: Game) => 1 + +perk(game, 'cameras') + +perk(game, 'exposure')
-/** Seconds of visits that come back with Olive each time. */
-const guides = (game: Game) => {
-  const { cards, shut } = game.state.rivals
-  const both = cards.filter((one) => one.with !== undefined).length
-  const stops = cards.length + shut.length + (perk(game, 'map') ? both * 2 : 0)
-  return (
-    Math.min(30, stops) *
-    OWL_BRINGS *
-    extra(game, 'owl') *
-    (perk(game, 'torch') ? 1.25 : 1) *
-    (perk(game, 'trip') ? 1.5 : 1) *
-    (perk(game, 'nightbus') ? 1.5 : 1)
-  )
-}
+/** How much sooner Olive comes by a box. */
+const finds = (game: Game) =>
+  extra(game, 'owl') *
+  (perk(game, 'torch') ? 1.25 : 1) *
+  (perk(game, 'trip') ? 1.5 : 1) *
+  (perk(game, 'nightbus') ? 1.5 : 1)
 /** He gets better at it. He's never as good as somebody who's paying attention. */
 export const haggles = (level: number) => (level > 1 ? Math.min(2, 1 + level * 0.16) : 1)
-export const treatCost = (game: Game) => Math.max(game.cash() * 12, game.takes() * 6)
 
 /** Seconds until Gus picks the headline himself, or -1 if he won't. */
 export const picksIn = ({ state }: Game) => {
@@ -238,10 +254,15 @@ export const wake = (game: Game, who: Who) => {
   game.emit({ type: 'woke', who })
 }
 
+/** All of them, for when there's bread about. */
+export const wakeAll = (game: Game) => {
+  for (const who of EVERYBODY) wake(game, who)
+}
+
+/** One of whatever they like, just because. */
 export const treat = (game: Game, who: Who) => {
-  const cost = treatCost(game)
-  if (!game.state.friends[who] || game.state.money < cost) return false
-  game.state.money -= cost
+  if (!game.state.friends[who] || !has(game, who)) return false
+  farm.keep(game, LIKES[who], -1)
   change(game, who, { treat: TREAT, energy: rested(), asleep: false })
   game.emit({ type: 'woke', who })
   return true
@@ -250,9 +271,9 @@ export const treat = (game: Game, who: Who) => {
 export const promote = (game: Game, who: Who) => {
   const friend = game.state.friends[who]
   if (!friend) return false
-  const cost = levelCost(game, who, friend.level)
-  if (game.state.money < cost) return false
-  game.state.money -= cost
+  const cost = levelCost(who, friend.level)
+  if (has(game, who) < cost) return false
+  farm.keep(game, LIKES[who], -cost)
   change(game, who, { level: friend.level + 1 })
   const next = friend.level + 1
   if (next === 2) game.hint('perk', HINTS.perk)
@@ -300,9 +321,7 @@ const jobFor = (game: Game, who: Who, friend: Friend): { target: string; id: num
       return bug ? { target: `part-${bug.part}`, id: bug.id } : null
     }
     case 'owl':
-      return friend.rest <= 0 && state.rivals.cards.length + state.rivals.shut.length
-        ? { target: 'part-family', id: 0 }
-        : null
+      return friend.rest <= 0 ? { target: 'part-family', id: 0 } : null
     case 'cat':
       return friend.rest <= 0 ? { target: 'part-photos', id: 0 } : null
     default:
@@ -321,8 +340,22 @@ const finish = (game: Game, who: Who, id: number, friend: Friend, load = 1) => {
     case 'magpie':
       return bugs.fix(game, id, false)
     case 'owl':
-      if (perk(game, 'lunchbox')) game.bank('', guides(game) * load * 0.15 * game.takes())
-      return game.earn('family', guides(game) * load * game.rates.perSecond)
+      // She knows somebody who knows a man with a lorry.
+      if (perk(game, 'lunchbox')) game.bank('', MEETS * load * game.takes())
+      if (perk(game, 'map')) game.find()
+      change(game, 'owl', { spare: (friend.spare ?? 0) + (load * finds(game)) / TRIPS })
+      if (game.state.friends.owl!.spare! >= 1) {
+        change(game, 'owl', { spare: game.state.friends.owl!.spare! - 1 })
+        if (rivals.missing(game).length) {
+          state.rivals.free += 1
+          game.emit({ type: 'freebox' })
+        } else {
+          // There isn't a website left that she hasn't found, so it's cake.
+          farm.keep(game, 'cake', 1)
+          game.emit({ type: 'found', crop: 'cake' })
+        }
+      }
+      return game.earn('family', MEETS * load * game.rates.perSecond)
     case 'frog':
       if (perk(game, 'mouth'))
         for (const ad of state.ads.list.filter((one) => one.id !== id).slice(0, 2))
@@ -350,6 +383,24 @@ const finish = (game: Game, who: Who, id: number, friend: Friend, load = 1) => {
   }
 }
 
+/** Everybody gets whatever they're doing done at once. */
+export const together = (game: Game) => {
+  for (const who of EVERYBODY) {
+    const friend = game.state.friends[who]
+    if (!friend || friend.asleep || who === 'dog') continue
+    if (solo(game, who) && who !== 'cat' && who !== 'owl') {
+      const amount = JOINS * game.rates.perSecond
+      if (who === 'rabbit') farm.pickAll(game)
+      else game.earn('', amount)
+      game.emit({ type: 'solo', who, amount, purse: 'visits' })
+      continue
+    }
+    const job = jobFor(game, who, { ...friend, rest: 0 })
+    // The two who come and go haven't been gone very long.
+    if (job) finish(game, who, job.id, friend, who in RESTS ? 0.3 : 1)
+  }
+}
+
 export const tick = (game: Game, dt: number) => {
   const { state } = game
   if (state.stage === 'ending') return
@@ -357,8 +408,6 @@ export const tick = (game: Game, dt: number) => {
   for (const who of EVERYBODY) {
     const friend = state.friends[who]
     if (!friend) continue
-    const key = priceKey(who, friend.level)
-    if (!(key in state.asked)) state.asked[key] = levelCost(game, who, friend.level)
     if (friend.asleep) {
       friend.energy += dt / NAP
       if (friend.energy >= 1 && game.has('alarm')) wake(game, who)
@@ -399,6 +448,7 @@ export const tick = (game: Game, dt: number) => {
           blog.publish(game, perk(game, 'nose') ? 1 : 0)
           next.jobs = friend.jobs + 1
           next.rest = 0
+          rivals.finished(game)
         }
       } else {
         next.rest = 0
@@ -407,7 +457,10 @@ export const tick = (game: Game, dt: number) => {
       next.work = now.rest > 0 ? null : { target: 'part-blog', id: 0, done: 0.5 }
     } else if (who === 'goose' && alone) {
       const job = shop.lowest(game)
-      if (job >= 0 && shop.restock(game, job)) next.jobs = friend.jobs + 1
+      if (job >= 0 && shop.restock(game, job)) {
+        next.jobs = friend.jobs + 1
+        rivals.finished(game)
+      }
       next.work = null
     } else if (who === 'dog') {
       if (next.rest! <= 0) {
@@ -428,6 +481,7 @@ export const tick = (game: Game, dt: number) => {
           if (who in RESTS) next.rest = RESTS[who]!
           change(game, who, next)
           finish(game, who, job.id, friend, usual / walks)
+          rivals.finished(game)
           continue
         }
         next.work = { ...job, done }

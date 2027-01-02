@@ -338,12 +338,14 @@ const LOOSE: Record<string, (pen: Pen) => void> = {
   corn: (pen) => cob(pen, 50, 52, 1.04, 0.3),
   sunflower: (pen) => flower(pen, 50, 50, 1.36),
   pumpkin: (pen) => pumpkin(pen, 50, 58, 1.18),
-  flour: (pen) => {
-    shape(pen, 'M26 30 C20 50 20 74 24 90 H76 C80 74 80 50 74 30 Z', '#f1e8d6')
-    shape(pen, 'M26 30 C36 24 32 14 28 10 H72 C68 14 64 24 74 30 Q50 37 26 30 Z', '#fffaf0')
-    line(pen, 'M30 28 Q50 34 70 28', '#b5703a', 4)
-    oval(pen, 50, 62, 17, 17, '#d9a441')
-    line(pen, 'M50 73 V52 M50 60 l-7 -6 M50 60 l7 -6 M50 67 l-7 -6 M50 67 l7 -6', '#fffaf0', 3)
+  bread: (pen) => {
+    shape(
+      pen,
+      'M12 56 C6 38 22 26 50 26 C78 26 94 38 88 56 V74 Q88 82 80 82 H20 Q12 82 12 74 Z',
+      '#b9742f'
+    )
+    shape(pen, 'M17 53 C13 39 28 31 50 31 C72 31 87 39 83 53 Q50 62 17 53 Z', '#dda054')
+    line(pen, 'M30 36 q4 8 0 17 M47 33 q4 10 0 22 M64 35 q4 9 0 19', '#f6dba8', 5)
   },
   jam: (pen) => {
     shape(pen, 'M24 38 H76 V84 Q76 92 68 92 H32 Q24 92 24 84 Z', '#b3142f')

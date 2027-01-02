@@ -68,7 +68,7 @@ export const makeUp = (game: Game, id: string) => {
   const { state } = game
   const cost = sorryCost(game, id)
   if (!(id in state.world.causes) || state.money < cost) return
-  state.money -= cost
+  game.spend(cost)
   calm(game, id)
   if (state.world.protest?.about === id) state.world.protest = null
   game.emit({ type: 'settled', listened: true })
@@ -112,7 +112,7 @@ export const settle = (game: Game, listen: boolean) => {
   if (listen) {
     const cost = listenCost(game, world.protest.about)
     if (state.money < cost) return false
-    state.money -= cost
+    game.spend(cost)
     calm(game, world.protest.about)
   } else {
     world.crushed += 1

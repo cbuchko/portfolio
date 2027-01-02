@@ -1,12 +1,14 @@
-import { useCallback, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { bedAt, cropPicture, drawFarm, goodPicture, plotAt, stageOf, type Stage } from '../fx/crops'
+import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { bedAt, drawFarm, plotAt, stageOf, type Stage } from '../fx/crops'
 import { sound } from '../fx/sound'
+import * as eating from '../game/jobs/eating'
 import * as farm from '../game/jobs/farm'
 import type { Doing } from '../game/jobs/farm'
 import { EVERYBODY } from '../game/jobs/friends'
 import { FRIEND_NAMES } from '../game/story'
 import { money } from '../game/numbers'
 import type { Who } from '../game/types'
+import { Crop } from './Crop'
 import { useDrawing, useHas, useMany } from './drawing'
 import { Part } from './parts'
 import { useGame, useRunner } from './runner'
@@ -125,28 +127,6 @@ export const Farm = () => {
 
 // ————————————————————————————————————————————————— in the list
 
-/** One of the drawings, at whatever size it's been given. */
-const Picture = ({
-  of: id,
-  stage,
-  dead = false,
-}: {
-  of: string
-  stage?: Stage
-  dead?: boolean
-}) => {
-  const draw = useCallback(
-    (canvas: HTMLCanvasElement | null) => {
-      if (!canvas) return
-      canvas.width = canvas.height = 144
-      const picture = stage === undefined ? goodPicture(id, 144) : cropPicture(id, stage, dead, 144)
-      canvas.getContext('2d')!.drawImage(picture, 0, 0)
-    },
-    [dead, id, stage]
-  )
-  return <canvas ref={draw} aria-hidden />
-}
-
 const WANTS: Record<Doing, string> = {
   plant: 'plant something',
   water: 'water it',
@@ -186,7 +166,7 @@ const Bed = ({ at }: { at: number }) => {
     >
       {now ? (
         <>
-          <Picture key={`${id}${stage}${dead}`} of={crop} stage={+stage as Stage} dead={!!+dead} />
+          <Crop key={`${id}${stage}${dead}`} of={crop} stage={+stage as Stage} dead={!!+dead} />
           {+grown < 1 && !+dead && (
             <i className="grows" style={{ '--part': grown } as CSSProperties} />
           )}
@@ -206,7 +186,7 @@ const Bed = ({ at }: { at: number }) => {
 const Field = () => {
   const many = useGame(farm.beds)
   const alone = useGame(farm.runs)
-  const short = useGame(farm.short)
+  const now = useGame(farm.grows)
   const more = useGame((game) => farm.PLOTS_EACH - (game.count('plot') % farm.PLOTS_EACH))
   const tending = useTending()
   const under = ({ clientX, clientY }: PointerEvent) =>
@@ -238,7 +218,7 @@ const Field = () => {
       </div>
       <p className="farm-says">
         {alone
-          ? `${FRIEND_NAMES.rabbit} grows what your kitchen needs first${short ? ` (${farm.nameOf(short).toLowerCase()} now)` : ''}, then whatever you pick below.`
+          ? `${FRIEND_NAMES.rabbit} grows whatever you pick below. It’s ${farm.nameOf(now).toLowerCase()} just now.`
           : many < farm.MOST_BEDS
             ? `${more} more ${more === 1 ? 'plot' : 'plots'} for another bed`
             : 'Click or drag to plant, water and pick'}
@@ -255,9 +235,14 @@ const Seed = ({ id }: { id: string }) => {
   const on = useGame(({ state }) => state.farm.seed === id)
   const takes = useGame((game) => time(farm.takes(game, id)))
   return (
-    <button role="radio" aria-checked={on} onClick={() => act((game) => farm.choose(game, id))}>
-      <Picture of={id} />
-      {farm.nameOf(id)}
+    <button
+      role="radio"
+      aria-checked={on}
+      aria-label={farm.nameOf(id)}
+      title={farm.nameOf(id)}
+      onClick={() => act((game) => farm.choose(game, id))}
+    >
+      <Crop of={id} />
       <small>{takes}</small>
     </button>
   )
@@ -271,7 +256,7 @@ const Seeds = () => {
       .join()
   )
   const seed = useGame(({ state }) => state.farm.seed)
-  const pays = useGame((game) => money(farm.price(game, seed)))
+  const does = useGame((game) => eating.says(game, seed))
   const cost = useGame((game) => farm.seedCost(game, seed))
   const drinks = useGame((game) => time(farm.lasts(game, seed)))
   return (
@@ -282,29 +267,49 @@ const Seeds = () => {
         ))}
       </div>
       <p className="seed-about">
-        <b>{farm.nameOf(seed)}</b>: sells for <span className="makes">{pays}</span>
-        {cost ? `, seed ${money(cost)}` : ', free seeds'}, water every {drinks}
+        <b>{farm.nameOf(seed)}</b>: {does.charAt(0).toLowerCase() + does.slice(1)}.{' '}
+        <small>
+          {cost ? `Seeds ${money(cost)}` : 'Free seeds'}, water every {drinks}
+        </small>
       </p>
     </>
   )
 }
 
+/** The whole of it gives him one. Selling it's off to the side, for anybody who'd rather. */
 const Good = ({ id }: { id: string }) => {
   const { act } = useRunner()
   const many = useGame(({ state }) => state.farm.barn[id] ?? 0)
+  const does = useGame((game) => eating.says(game, id))
   const pays = useGame((game) => money(farm.comesTo(game, id)))
-  const kept = useGame((game) => farm.kept(game, id))
+  const part = useGame(({ state }) => {
+    const one = state.farm.eaten[id]
+    return one ? Math.round((one.left / one.lasts) * 50) / 50 : 0
+  })
+  const name = farm.nameOf(id)
   return (
     <li>
       <button
-        data-kept={kept || undefined}
-        title={kept ? 'Kept for the kitchen. Click to sell it anyway.' : 'Click to sell it'}
-        aria-label={`Sell ${many} ${farm.nameOf(id).toLowerCase()} for ${pays}`}
+        className="feed"
+        data-on={part > 0 || undefined}
+        style={{ '--part': part } as CSSProperties}
+        onClick={() => act((game) => eating.feed(game, id))}
+      >
+        <Crop of={id} />
+        <span>
+          <b>
+            {name} <em>{many}</em>
+          </b>
+          <span>{does}</span>
+        </span>
+        <strong>Feed him</strong>
+      </button>
+      <button
+        className="feed-sell"
+        aria-label={`Sell all ${many} ${name.toLowerCase()} for ${pays}`}
         onClick={() => act((game) => void farm.sell(game, id))}
       >
-        <Picture of={id} />
-        <b>{many}</b>
-        {farm.nameOf(id)}
+        Sell{many > 1 ? ' all' : ''}
         <small>{pays}</small>
       </button>
     </li>
@@ -312,27 +317,25 @@ const Good = ({ id }: { id: string }) => {
 }
 
 const Barn = () => {
-  const { act } = useRunner()
-  const goods = useGame(({ state }) => farm.GOODS.filter((id) => state.farm.barn[id]).join())
-  const all = useGame((game) => farm.comesTo(game))
+  const goods = useGame(({ state }) =>
+    farm.GOODS.filter((id) => (state.farm.barn[id] ?? 0) > 0).join()
+  )
+  const fed = useGame(({ state }) => state.farm.fed)
   return (
     <section>
       <div className="heading">
-        <h2>Barn</h2>
-        <button
-          className="mini go sell-all"
-          aria-disabled={!all}
-          onClick={() => act((game) => void farm.sell(game))}
-        >
-          {all ? `Sell it all for ${money(all)}` : 'Nothing to sell'}
-        </button>
+        <h2>Feed Rummage</h2>
       </div>
-      {goods && (
+      {goods ? (
         <ul className="barn">
           {goods.split(',').map((id) => (
             <Good key={id} id={id} />
           ))}
         </ul>
+      ) : (
+        <p className="about">
+          {fed ? 'The barn’s empty.' : 'There’s a radish ready. Pull it up and give it to him.'}
+        </p>
       )}
     </section>
   )
@@ -341,30 +344,39 @@ const Barn = () => {
 const Machine = ({ id }: { id: string }) => {
   const { act } = useRunner()
   const { name, from } = farm.RECIPE[id]
-  const on = useGame((game) => farm.isOn(game, id))
-  const part = useGame(({ state }) => Math.round((state.farm.making[id] ?? 0) * 40) / 40)
-  const pays = useGame((game) => money(farm.price(game, id)))
+  const can = useGame((game) => farm.canMake(game, farm.RECIPE[id]))
+  const left = useGame(({ state }) => Math.round((state.farm.making[id] ?? 0) * 40) / 40)
+  const has = useGame(({ state }) =>
+    Object.keys(from)
+      .map((one) => state.farm.barn[one] ?? 0)
+      .join()
+  ).split(',')
+  const does = useGame((game) => eating.says(game, id))
+  const waiting = Math.ceil(left)
   return (
     <li>
-      <Picture of={id} />
+      <Crop of={id} />
       <div>
-        <b>{name}</b> <span className="makes">{pays}</span>
-        <br />
-        <small>
-          {Object.entries(from)
-            .map(([one, many]) => `${many} ${farm.nameOf(one).toLowerCase()}`)
-            .join(' + ')}
-        </small>
-        <span className="energy" style={{ '--part': part } as CSSProperties} />
+        <b>{name}</b> <span>{does}</span>
+        <p className="parts-in">
+          {Object.entries(from).map(([one, many], at) => (
+            <span key={one} data-short={+has[at] < many || undefined}>
+              <Crop of={one} />
+              {Math.min(+has[at], 99)}/{many}
+            </span>
+          ))}
+        </p>
+        {waiting > 0 && (
+          <span className="energy" style={{ '--part': waiting - left } as CSSProperties} />
+        )}
       </div>
       <button
-        className="switch"
-        role="switch"
-        aria-checked={on}
+        className="mini go"
+        aria-disabled={!can}
         aria-label={`Make ${name.toLowerCase()}`}
-        onClick={() => act((game) => farm.turn(game, id))}
+        onClick={() => act((game) => farm.make(game, id))}
       >
-        <i />
+        {waiting > 1 ? `Make (${waiting})` : 'Make'}
       </button>
     </li>
   )

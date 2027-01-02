@@ -1,18 +1,15 @@
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
-import { grade, running, traitsOf } from '../game/jobs/rivals'
 import type { Card } from '../game/types'
 import {
   beatenBy,
-  combined,
   KINDS,
-  kindsOf,
+  rank as rankOf,
   RARITIES,
   weakTo,
   website,
   type Kind,
 } from '../game/websites'
-import { Mashed, MiniSite } from './MiniSite'
-import { useGame } from './runner'
+import { MiniSite } from './MiniSite'
 
 /** One website, printed on a card. The edge says how good it is from right across the room. */
 
@@ -56,11 +53,7 @@ const level = ({ currentTarget }: PointerEvent<HTMLElement>) => {
 }
 
 export const rarity = (rank: number) => RARITIES[rank][0].toUpperCase() + RARITIES[rank].slice(1)
-export const percent = (by: number) =>
-  `+${by < 0.1 ? +(by * 100).toFixed(1) : Math.round(by * 100)}%`
-
-export const nameOf = ({ site, with: other }: Pick<Card, 'site' | 'with'>) =>
-  other === undefined ? website(site).name : combined(site, other)
+export const nameOf = ({ site }: Pick<Card, 'site'>) => website(site).name
 
 /** A kind, with its colour and its sign, and its name if there's the room. */
 export const KindTag = ({ kind, bare }: { kind: Kind; bare?: boolean }) => (
@@ -71,100 +64,64 @@ export const KindTag = ({ kind, bare }: { kind: Kind; bare?: boolean }) => (
 )
 
 /** What it beats and what beats it. It's in the same place on every card, so it's quick to find. */
-const Fights = ({ card, small }: { card: Pick<Card, 'site' | 'with'>; small?: boolean }) => (
+const Fights = ({ site, small }: { site: number; small?: boolean }) => (
   <span className="card-fights">
     <span>
       <small>Beats</small>
-      {beatenBy(card).map((kind) => (
-        <KindTag key={kind} kind={kind} bare={small || card.with !== undefined} />
-      ))}
+      <KindTag kind={beatenBy(site)} bare={small} />
     </span>
     <span data-loses>
       <small>Loses to</small>
-      <KindTag kind={weakTo(card)} bare={small || card.with !== undefined} />
+      <KindTag kind={weakTo(site)} bare={small} />
     </span>
   </span>
 )
 
 export const SiteCard = ({
-  card,
+  card: { site },
   small,
   shut,
-  adds,
 }: {
-  card: Pick<Card, 'site' | 'with' | 'level' | 'by'>
+  card: Pick<Card, 'site'>
   /** Only as much of it as can be read at that size. */
   small?: boolean
   shut?: boolean
-  /** What it adds to all visits, once everything's been counted. Theirs don't add anything. */
-  adds?: number
 }) => {
-  const { site, with: other } = card
-  const { about } = website(site)
-  const kinds = kindsOf(card)
-  const rank = grade(card)
-  const does = traitsOf(card)
+  const { kind, does } = website(site)
+  const rank = rankOf(site)
   const pace = small ? {} : { onPointerMove: tilt, onPointerLeave: level }
   return (
     <span
       className="card"
       data-rank={rank}
-      data-kind={kinds[0]}
+      data-kind={kind}
       data-small={small || undefined}
       data-shut={shut || undefined}
       {...pace}
     >
       <span className="card-in">
         <span className="card-kind">
-          {kinds.map((kind) => (
-            <span key={kind} data-kind={kind}>
-              <Sign kind={kind} />
-              {(!small || kinds.length === 1) && KINDS[kind].name}
-            </span>
-          ))}
+          <span data-kind={kind}>
+            <Sign kind={kind} />
+            {KINDS[kind].name}
+          </span>
         </span>
         <span className="card-art">
-          {other === undefined ? (
-            <MiniSite site={site} state={shut ? 'shut' : undefined} />
-          ) : (
-            <Mashed a={site} b={other} />
-          )}
-          {card.level > 1 && <i className="card-level">Level {card.level}</i>}
+          <MiniSite site={site} state={shut ? 'shut' : undefined} />
         </span>
-        <b className="card-name">{nameOf(card)}</b>
-        {!small && (
-          <span className="card-rank">
-            <Mark rank={rank} /> {rarity(rank)}
-          </span>
-        )}
-        {adds !== undefined ? (
-          <span className="card-adds">
-            <b>{percent(adds)}</b> visits
-          </span>
-        ) : (
-          small && (
-            <span className="card-rank">
-              <Mark rank={rank} /> {rarity(rank)}
-            </span>
-          )
-        )}
+        <b className="card-name">{website(site).name}</b>
+        <span className="card-rank">
+          <Mark rank={rank} /> {rarity(rank)}
+        </span>
         {!small && (
           <span className="card-says">
-            {does.length
-              ? does.map((one, at) => <strong key={at}>{one.does}</strong>)
-              : adds === undefined && <span>{about}</span>}
+            <strong>{does}</strong>
           </span>
         )}
-        <Fights card={card} small={small} />
+        <Fights site={site} small={small} />
       </span>
     </span>
   )
-}
-
-/** For anywhere it's one of ours, so it says what it's really adding. */
-export const Ours = ({ card, small, shut }: { card: Card; small?: boolean; shut?: boolean }) => {
-  const adds = useGame((game) => running(game, card))
-  return <SiteCard card={card} small={small} shut={shut} adds={adds} />
 }
 
 const PAW =

@@ -84,12 +84,12 @@ const Friends = () => (
 )
 
 /** A few that are worth having, and some that could be anything. */
-const FAN = [-1, 0, 26, 29, 24, 1, -1]
+const FAN = [-1, 10, 13, 18, 16, 0, -1]
 const Fan = () => (
   <>
     {FAN.map((site, index) => (
       <span key={index} className="big-card" style={at(index - (FAN.length - 1) / 2)}>
-        {site < 0 ? <CardBack /> : <SiteCard card={{ site, level: 1, by: 0 }} small />}
+        {site < 0 ? <CardBack /> : <SiteCard card={{ site }} small />}
       </span>
     ))}
   </>
@@ -135,6 +135,7 @@ const UNIT: Record<Purse, string> = {
   cash: 'cash',
   votes: 'votes',
   mine: 'clicks',
+  crops: '',
 }
 
 /** About how long there is to go, in steps, so that it isn't always changing its mind. */

@@ -21,6 +21,8 @@ import type { Lot, Purse, Tab, Who } from '../game/types'
 import { isBig, LOOKS, UPGRADE } from '../game/upgrades'
 import { GOODS_NAMES } from '../game/words'
 import { Big, useLanding } from './Big'
+import { nameOf } from '../game/jobs/farm'
+import { Crop } from './Crop'
 import { Icon } from './icons'
 import { Friendly, Goods, Live } from './parts'
 import { end, pages } from './late'
@@ -37,6 +39,7 @@ const UNIT: Record<Purse, string> = {
   cash: 'cash',
   votes: 'votes',
   mine: 'clicks',
+  crops: '',
 }
 
 // ————————————————————————————————————————————————— what there is
@@ -227,6 +230,30 @@ const Price = ({ purse, cost, part }: { purse: Purse; cost: number; part: number
   </span>
 )
 
+/** The same, for the ones who'd rather be fed. */
+const Fed = ({ crop, many }: { crop: string; many: number }) => {
+  const has = useGame(({ state }) => state.farm.barn[crop] ?? 0)
+  return (
+    <span
+      className="price-tag fed"
+      data-purse="crops"
+      style={{ '--part': many ? Math.min(1, has / many) : 1 } as CSSProperties}
+    >
+      {many ? (
+        <>
+          <span>
+            <Crop of={crop} />
+            {Math.min(has, many)}/{many}
+          </span>
+          <small>{nameOf(crop).toLowerCase()}</small>
+        </>
+      ) : (
+        'Free'
+      )}
+    </span>
+  )
+}
+
 const useCost = (id: string, many = 1) => {
   const one = UPGRADE[id]
   const cost = useGame((game) => game.cost(one, many))
@@ -270,12 +297,15 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
         : one.title
   )
   const { fresh, notice } = useNew(id)
+  // Whatever he's had, or whoever's running, there might be a few more thrown in.
+  const extra = useGame((game) => game.besides(one, many))
   // The ones that bring people in say how many, and it's always the number you'd really get.
   const gain = useGame((game) => {
     if (id === 'well' || id === 'tax') return `+${money(game.makes(id, many))} per second`
     if (one.votes)
       return `+${short(game.votes(id, game.count(id) + many) - game.votes(id))} votes per second`
-    if (one.brings || one.clicks) return `+${short(game.gain(one, many).perSecond)} per second`
+    if (one.brings || one.clicks)
+      return `+${short(game.gain(one, many + game.besides(one, many)).perSecond)} per second`
     // These go up with everything else, so there's no one number that would stay true.
     if (one.clickShare) return perClick(game.gain(one, many).perClick)
     return ''
@@ -299,6 +329,7 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
           <b>
             {title}
             {many > 1 && <em> ×{many}</em>}
+            {extra > 0 && <em className="extra">+{extra} free</em>}
             {fresh && !owned && <i className="new">New</i>}
           </b>
           <span>{gain || one.does}</span>
@@ -306,7 +337,7 @@ const Buy = ({ id, amount = 1 }: { id: string; amount?: Amount }) => {
           {(id in CAUSES || one.upsets) && <small className="upsets">Causes unrest</small>}
         </span>
         {owned > 0 && <span className="owned">{owned}</span>}
-        <Price {...price} />
+        {one.food ? <Fed crop={one.food[0]} many={price.cost} /> : <Price {...price} />}
         {owned > 0 && (one.brings || one.votes || one.clicks) && <Doubles owned={owned} />}
       </button>
     </li>
@@ -784,11 +815,11 @@ const FriendRow = ({ who }: { who: Who }) => {
   const target = useGame(({ state }) => state.friends[who]!.work?.target)
   const top = level >= TOP
   const alone = top && !shared
-  const cost = useGame((now) => friends.levelCost(now, who, level))
-  const part = useGame(({ state }) => Math.min(1, Math.round((state.money / cost) * 50) / 50))
-  const can = useGame(({ state }) => state.money >= cost)
-  const snack = useGame((now) => friends.treatCost(now))
-  const canTreat = useGame(({ state }) => state.money >= snack)
+  const cost = friends.levelCost(who, level)
+  const likes = friends.LIKES[who]
+  const has = useGame((now) => friends.has(now, who))
+  const can = has >= cost
+  const canTreat = has > 0
   const owed = friends.owed(who, friend)
   const able = useGame((now) => friends.able(now, friend, who, level))
   const better = useGame((now) => friends.able(now, friend, who, level + 1))
@@ -861,7 +892,7 @@ const FriendRow = ({ who }: { who: Who }) => {
               </small>
             )}
           </span>
-          <strong style={{ '--part': part } as CSSProperties}>{money(cost)}</strong>
+          <Fed crop={likes} many={cost} />
         </button>
         {level + 1 < TOP && (
           <p className="train-next">
@@ -889,7 +920,7 @@ const FriendRow = ({ who }: { who: Who }) => {
                 aria-disabled={!canTreat}
                 onClick={() => act((now) => friends.treat(now, who))}
               >
-                Treat: twice as fast for {friends.TREAT}s, {money(snack)}
+                1 {nameOf(likes).toLowerCase()}: twice as fast for {friends.TREAT}s
               </button>
             )
           )}

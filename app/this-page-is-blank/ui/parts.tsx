@@ -76,8 +76,9 @@ export const Photo = ({
   const rough = useGame((game) => game.care().me < 2)
   const size = rough ? Math.min(48, sharp) : Math.min(FULL, sharp)
   const how = { level, sly }
-  // On the way back they go by too fast to stop for.
-  const hurried = useGame(({ state }) => state.stage === 'ending')
+  // On the way back they go by too fast to stop for, and from far off there's nobody close enough to
+  // notice one that isn't there yet.
+  const hurried = useGame((game) => game.state.stage === 'ending' || game.far())
   const link = useRedone(
     `${name}/${size}/${level}/${sly}`,
     () => photoKept(name, size, how),
